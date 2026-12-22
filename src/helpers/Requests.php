@@ -45,6 +45,36 @@ final class Requests
     }
 
     /**
+     * The address that was asked for, within its site: the path with a slash at the start, and the query string.
+     *
+     * @return array{path: string, query: string}
+     */
+    public static function address(): array
+    {
+        $request = self::web();
+        $path = $request?->getPathInfo() ?? '';
+        $trigger = Craft::$app->getConfig()->getGeneral()->getPageTrigger();
+        if ($request !== null && $request->getPageNum() > 1 && !str_starts_with($trigger, '?')) {
+            $path .= "/$trigger" . $request->getPageNum();
+        }
+
+        return ['path' => Addresses::path($path), 'query' => $request?->getQueryStringWithoutPath() ?? ''];
+    }
+
+    /**
+     * Whether somebody opens a page of the site the normal way, so that an answer other than the page is fine.
+     */
+    public static function isVisit(): bool
+    {
+        $request = self::web();
+
+        return self::isSite()
+            && ($request->getIsGet() || $request->getIsHead())
+            && !$request->getIsActionRequest()
+            && !self::isPreview();
+    }
+
+    /**
      * The element whose page this is.
      */
     public static function element(): ?ElementInterface

@@ -39,6 +39,9 @@ three sites in two languages, sections, nested entries with and without URLs, im
   index being behind can't make a hidden page appear. Files are kept in the cache with a tag for each section.
 - robots.txt, sitemaps and the other files at the root of a host are routes, never files on disk. Sites that
   share a host share them.
+- `services/Redirects` is only asked when Craft is about to say “not found”, so pages that exist cost nothing. Rules
+  marked “even if there's a page” are the exception, and are read from the cache. `services/PageMoves` makes rules
+  when pages move or go; `services/NotFound` counts missing addresses within fixed limits.
 - Everything with a schedule is a step in `services/Scheduler`: safe to repeat, and one failing step doesn't
   stop the others.
 - The control panel's scripts are ES modules without a build step. `text.js` fills in placeholders like
@@ -51,3 +54,7 @@ three sites in two languages, sections, nested entries with and without URLs, im
   not exist on the site being shown.
 - Craft remembers whether there is one site or several. Code that adds a site and carries on in the same
   process has to call `Craft::$app->getIsMultiSite(true)`.
+- Craft doesn't change the addresses of nested entries when their owner's address changes. They keep the old one
+  until they are saved again, and get a redirect then.
+- The control panel adds `site` to its requests by itself, so a list's own filter needs another name. A form field
+  called `redirect` is where Craft goes after saving.

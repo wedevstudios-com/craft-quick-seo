@@ -24,6 +24,40 @@ final class Csv
     }
 
     /**
+     * The rows of a file, by their line. Spreadsheets save CSV files with commas, semicolons or tabs, and older ones
+     * in an old encoding.
+     *
+     * @return array<int, array<int, string>>
+     */
+    public static function decode(string $text, int $maxRows): array
+    {
+        $text = (string)preg_replace('/^\xEF\xBB\xBF/', '', $text);
+        if (str_contains($text, "\0")) {
+            // A spreadsheet or another kind of file.
+            return [];
+        }
+        if (!mb_check_encoding($text, 'UTF-8')) {
+            $text = mb_convert_encoding($text, 'UTF-8', 'Windows-1252');
+        }
+        $first = strtok($text, "\r\n") ?: '';
+        $counts = array_map(static fn(string $character): int => substr_count($first, $character), [',' => ',', ';' => ';', "\t" => "\t"]);
+        arsort($counts);
+        $file = fopen('php://temp', 'r+');
+        fwrite($file, (string)preg_replace('/\r\n?/', "\n", $text));
+        rewind($file);
+        $rows = [];
+        for ($line = 1; count($rows) < $maxRows && ($row = fgetcsv($file, null, (string)array_key_first($counts), '"', '')) !== false; $line++) {
+            $row = array_map(strval(...), $row);
+            if (array_filter($row, static fn(string $cell): bool => trim($cell) !== '') !== []) {
+                // What `encode()` put there to keep a spreadsheet from running the cell.
+                $rows[$line] = array_map(static fn(string $cell): string => (string)preg_replace('/^\'(?=[=+\-@])/', '', $cell), $row);
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
      * Spreadsheets run a cell that starts like a formula, whoever wrote it.
      */
     private static function cell(mixed $value): string

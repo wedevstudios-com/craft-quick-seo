@@ -15,7 +15,7 @@ class CpAsset extends AssetBundle
     {
         $this->sourcePath = __DIR__ . '/dist';
         $this->depends = [CraftCpAsset::class];
-        $this->js = ['field.js', 'defaults.js', 'identity.js', 'content.js'];
+        $this->js = ['field.js', 'defaults.js', 'identity.js', 'content.js', 'redirects.js'];
         $this->jsOptions = ['type' => 'module'];
         $this->css = ['cp.css'];
 

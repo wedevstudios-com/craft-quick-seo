@@ -56,12 +56,16 @@ use wedevstudios\quickseo\services\Head;
 use wedevstudios\quickseo\services\Identities;
 use wedevstudios\quickseo\services\IndexNow;
 use wedevstudios\quickseo\services\Inspector;
+use wedevstudios\quickseo\services\NotFound;
 use wedevstudios\quickseo\services\Overview;
 use wedevstudios\quickseo\services\PageEditor;
 use wedevstudios\quickseo\services\PageIndex;
+use wedevstudios\quickseo\services\PageMoves;
 use wedevstudios\quickseo\services\Pages;
 use wedevstudios\quickseo\services\Placeholders;
 use wedevstudios\quickseo\services\Previews;
+use wedevstudios\quickseo\services\RedirectFiles;
+use wedevstudios\quickseo\services\Redirects;
 use wedevstudios\quickseo\services\RootFiles;
 use wedevstudios\quickseo\services\Scheduler;
 use wedevstudios\quickseo\services\Schemas;
@@ -110,12 +114,16 @@ class Plugin extends BasePlugin
                 'identities' => Identities::class,
                 'indexNow' => IndexNow::class,
                 'inspector' => Inspector::class,
+                'notFound' => NotFound::class,
                 'overview' => Overview::class,
                 'pageEditor' => PageEditor::class,
                 'pageIndex' => PageIndex::class,
+                'pageMoves' => PageMoves::class,
                 'pages' => Pages::class,
                 'placeholders' => Placeholders::class,
                 'previews' => Previews::class,
+                'redirectFiles' => RedirectFiles::class,
+                'redirects' => Redirects::class,
                 'rootFiles' => RootFiles::class,
                 'scheduler' => Scheduler::class,
                 'schemas' => Schemas::class,
@@ -146,6 +154,7 @@ class Plugin extends BasePlugin
         Blitz::register();
         $this->registerPermissions();
         $this->registerSiteRoutes();
+        $this->registerRedirects();
         $this->registerCpRoutes();
         $this->registerCpAdditions();
         // All scheduled work runs from one command, or on Craft 6 from Laravel's scheduler too.
@@ -207,6 +216,11 @@ class Plugin extends BasePlugin
         return $this->get('inspector');
     }
 
+    public function getNotFound(): NotFound
+    {
+        return $this->get('notFound');
+    }
+
     public function getOverview(): Overview
     {
         return $this->get('overview');
@@ -222,6 +236,11 @@ class Plugin extends BasePlugin
         return $this->get('pageIndex');
     }
 
+    public function getPageMoves(): PageMoves
+    {
+        return $this->get('pageMoves');
+    }
+
     public function getPages(): Pages
     {
         return $this->get('pages');
@@ -235,6 +254,16 @@ class Plugin extends BasePlugin
     public function getPreviews(): Previews
     {
         return $this->get('previews');
+    }
+
+    public function getRedirectFiles(): RedirectFiles
+    {
+        return $this->get('redirectFiles');
+    }
+
+    public function getRedirects(): Redirects
+    {
+        return $this->get('redirects');
     }
 
     public function getRootFiles(): RootFiles
@@ -305,6 +334,9 @@ class Plugin extends BasePlugin
         if (Permissions::can(Permissions::VIEW_OVERVIEW)) {
             $items['audit'] = ['label' => Craft::t(self::HANDLE, 'Audit'), 'url' => 'quick-seo/audit/inspector'];
         }
+        if (Permissions::can(Permissions::VIEW_REDIRECTS)) {
+            $items['redirects'] = ['label' => Craft::t(self::HANDLE, 'Redirects'), 'url' => 'quick-seo/redirects'];
+        }
         if (Permissions::can(Permissions::MANAGE_SETTINGS)) {
             $items['defaults'] = ['label' => Craft::t(self::HANDLE, 'Defaults'), 'url' => 'quick-seo/defaults'];
         }
@@ -371,6 +403,28 @@ class Plugin extends BasePlugin
                 }
             });
         }
+    }
+
+    /**
+     * Answers for addresses without a page, and rules for pages that move.
+     */
+    private function registerRedirects(): void
+    {
+        Compat::onMissingPage(static fn(): ?array => self::getInstance()->getRedirects()->answerMissing());
+        Compat::beforePages(static fn(): bool => self::getInstance()->getRedirects()->isReplaced());
+
+        foreach ([Elements::EVENT_BEFORE_SAVE_ELEMENT, Elements::EVENT_BEFORE_UPDATE_SLUG_AND_URI] as $name) {
+            ClassEvents::on(Elements::class, $name, static fn(ElementEvent $event) => self::getInstance()->getPageMoves()->noteBefore($event->element));
+        }
+        foreach ([Elements::EVENT_AFTER_SAVE_ELEMENT, Elements::EVENT_AFTER_UPDATE_SLUG_AND_URI] as $name) {
+            ClassEvents::on(Elements::class, $name, static fn(ElementEvent $event) => self::getInstance()->getPageMoves()->noteAfter($event->element));
+        }
+        ClassEvents::on(Elements::class, Elements::EVENT_BEFORE_DELETE_ELEMENT, static fn(ElementEvent $event) => self::getInstance()->getPageMoves()->noteDeletion($event->element));
+        ClassEvents::on(Elements::class, Elements::EVENT_BEFORE_DELETE_FOR_SITE, static fn(ElementEvent $event) => self::getInstance()->getPageMoves()->noteDeletion($event->element, false));
+        foreach ([Elements::EVENT_AFTER_DELETE_ELEMENT, Elements::EVENT_AFTER_DELETE_FOR_SITE] as $name) {
+            ClassEvents::on(Elements::class, $name, static fn(ElementEvent $event) => self::getInstance()->getPageMoves()->handleDeletion($event->element));
+        }
+        ClassEvents::on(Elements::class, Elements::EVENT_AFTER_RESTORE_ELEMENT, static fn(ElementEvent $event) => self::getInstance()->getPageMoves()->handleRestore($event->element));
     }
 
     private function registerProjectConfigHandlers(): void
@@ -498,11 +552,16 @@ class Plugin extends BasePlugin
                 $event->rules['quick-seo/defaults'] = 'quick-seo/defaults/index';
                 $event->rules['quick-seo/defaults/<scope:(section|entryType|categoryGroup|productType)>/<uid:[a-f0-9\-]{36}>'] = 'quick-seo/defaults/index';
                 $event->rules['quick-seo/identity'] = 'quick-seo/identity/index';
+                $event->rules['quick-seo/redirects'] = 'quick-seo/redirects/index';
+                $event->rules['quick-seo/redirects/not-found'] = 'quick-seo/redirects/not-found';
+                $event->rules['quick-seo/redirects/files'] = 'quick-seo/redirects/files';
+                $event->rules['quick-seo/redirects/new'] = 'quick-seo/redirects/edit';
+                $event->rules['quick-seo/redirects/<id:\d+>'] = 'quick-seo/redirects/edit';
                 $event->rules['quick-seo/setup'] = 'quick-seo/setup/index';
                 $event->rules['quick-seo/setup/<step:(plugins|field|identity|titles|check)>'] = 'quick-seo/setup/index';
                 $event->rules['quick-seo/settings'] = 'quick-seo/settings/index';
                 $event->rules['quick-seo/settings/files'] = 'quick-seo/settings/files';
-                $event->rules['quick-seo/settings/<section:sitemaps|indexnow>'] = 'quick-seo/settings/index';
+                $event->rules['quick-seo/settings/<section:sitemaps|redirects|indexnow>'] = 'quick-seo/settings/index';
             }
         );
     }

@@ -21,7 +21,8 @@ final class Web
     /**
      * @param string $url With the host of one of the test sites
      * @param array<string, string> $headers
-     * @param string $environment The name of the environment the site says it runs in
+     * @param string $environment The name of the environment the site says it runs in. `locked` allows no admin changes;
+     *   `visitors` is like a live site, without developer mode and with a cache that lasts, which the tests can't clear
      */
     public static function get(string $url, array $headers = [], string $environment = 'production', string $method = 'GET'): ResponseInterface
     {
@@ -67,6 +68,40 @@ final class Web
         ]);
     }
 
+    /**
+     * Sends a form with files to an action, as a user.
+     *
+     * @param array<int, array{name: string, contents: string, filename?: string}> $parts
+     */
+    public static function upload(string $username, string $path, array $parts): ResponseInterface
+    {
+        return (new Client())->request('POST', 'http://127.0.0.1:' . self::port('production') . "/admin/$path", [
+            'multipart' => $parts,
+            'headers' => ['Host' => 'test.example.test', 'X-Forwarded-Proto' => 'https', 'X-Test-User' => $username, 'Accept' => 'application/json', 'Sec-Fetch-Site' => 'same-origin', 'Origin' => 'https://test.example.test'],
+            'allow_redirects' => false,
+            'http_errors' => false,
+            'timeout' => 30,
+        ]);
+    }
+
+    /**
+     * The database queries that a request runs, as SQL.
+     *
+     * @return string[]
+     */
+    public static function queries(string $url, array $headers = []): array
+    {
+        $file = getenv('QS_TEST_RUN') . '/storage/' . ($name = 'queries-' . bin2hex(random_bytes(6)) . '.json');
+        self::get($url, ['X-Test-Queries' => $name] + $headers, 'visitors');
+        for ($i = 0; $i < 100 && !is_file($file); $i++) {
+            usleep(20000);
+        }
+        $queries = json_decode((string)file_get_contents($file), true);
+        unlink($file);
+
+        return $queries;
+    }
+
     private static function port(string $environment): int
     {
         if (isset(self::$servers[$environment])) {
@@ -89,7 +124,7 @@ final class Web
                 // The tests have no session to keep a token in.
                 'CRAFT_ENABLE_CSRF_PROTECTION' => 'false',
                 'CRAFT_ALLOW_ADMIN_CHANGES' => $environment === 'locked' ? 'false' : 'true',
-            ] + getenv(),
+            ] + ($environment === 'visitors' ? ['CRAFT_DEV_MODE' => 'false', 'APP_DEBUG' => 'false', 'CACHE_STORE' => 'file'] : []) + getenv(),
         );
         if (!is_resource($process)) {
             throw new RuntimeException('Could not start the web server.');

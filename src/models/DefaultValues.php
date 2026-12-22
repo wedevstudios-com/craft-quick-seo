@@ -35,6 +35,7 @@ final class DefaultValues
         'maxVideoPreview' => -1,
         'sitemap' => true,
         'news' => false,
+        'redirects' => true,
         'schemaType' => 'auto',
     ];
 
@@ -133,7 +134,7 @@ final class DefaultValues
                 $clean[$key] = $text;
             }
         }
-        foreach (['noindex', 'nofollow', 'noimageindex', 'nosnippet', 'sitemap', 'news'] as $key) {
+        foreach (['noindex', 'nofollow', 'noimageindex', 'nosnippet', 'sitemap', 'news', 'redirects'] as $key) {
             $flag = SeoValue::flag($values[$key] ?? null);
             if ($flag !== null) {
                 $clean[$key] = $flag;

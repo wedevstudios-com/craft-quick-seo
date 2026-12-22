@@ -1,0 +1,51 @@
+{# Redirects as files. #}
+{% extends 'quick-seo/redirects/_layout.twig' %}
+{% import '_includes/forms.twig' as forms %}
+
+{% block content %}
+  <div class="qs-settings">
+    {% if canEdit %}
+      <section class="qs-panel" aria-labelledby="import-heading">
+        <h2 id="import-heading">{{ 'Import'|t('quick-seo') }}</h2>
+        <p>{{ 'A CSV file with a row for each redirect: the old address, the new one and, if you like, the status. Files from Retour and most other tools work as they are. Up to {number, number} rows at once.'|t('quick-seo', {number: maxRows}) }}</p>
+        <form class="qs-panel qs-inner" data-import="{{ actionUrl('quick-seo/redirects/import') }}">
+          <div class="field">
+            <div class="heading"><label for="file">{{ 'File'|t('quick-seo') }}</label></div>
+            <input type="file" id="file" name="file" accept=".csv,.txt,.tsv,text/csv" required>
+          </div>
+          {% if sites|length > 1 %}
+            {{ forms.selectField({
+              label: 'Site'|t('quick-seo'),
+              instructions: 'For rows that don’t say one.'|t('quick-seo'),
+              id: 'import-site',
+              name: 'site',
+              options: (mayChangeAll ? [{label: 'All sites'|t('quick-seo'), value: ''}] : [])|merge(sites|map(site => {label: site.name|t('site'), value: site.handle})),
+            }) }}
+          {% else %}
+            {{ hiddenInput('site', (sites|first).handle) }}
+          {% endif %}
+          {{ forms.checkboxField({
+            label: 'Replace redirects there are for the same address'|t('quick-seo'),
+            id: 'replace',
+            name: 'replace',
+            value: 1,
+          }) }}
+          <p><button type="submit" class="btn submit">{{ 'Import'|t('quick-seo') }}</button></p>
+        </form>
+        <div data-imported tabindex="-1" aria-label="{{ 'Result of the import'|t('quick-seo') }}" role="region" hidden></div>
+      </section>
+      <hr>
+    {% endif %}
+    <section class="qs-panel" aria-labelledby="export-heading">
+      <h2 id="export-heading">{{ 'Export'|t('quick-seo') }}</h2>
+      <p>{{ 'All redirects of the sites you can edit, for a spreadsheet or to import them somewhere else.'|t('quick-seo') }}</p>
+      <p><a class="btn" href="{{ actionUrl('quick-seo/redirects/export', {format: 'csv'}) }}" download>{{ 'Export as CSV'|t('quick-seo') }}</a></p>
+    </section>
+    <hr>
+    <section class="qs-panel" aria-labelledby="cloud-heading">
+      <h2 id="cloud-heading">{{ 'For Craft Cloud'|t('quick-seo') }}</h2>
+      <p>{{ 'Craft Cloud can follow redirects before a request reaches your site. Add the “redirects” part of this file to your project’s craft-cloud.yaml and deploy it. Patterns, “gone” pages and addresses that still have a page are left out: the plugin goes on answering those. Visits that Craft Cloud answers aren’t counted here.'|t('quick-seo') }}</p>
+      <p><a class="btn" href="{{ actionUrl('quick-seo/redirects/export', {format: 'cloud'}) }}" download>{{ 'Export for craft-cloud.yaml'|t('quick-seo') }}</a></p>
+    </section>
+  </div>
+{% endblock %}

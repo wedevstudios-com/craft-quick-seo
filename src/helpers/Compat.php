@@ -11,18 +11,22 @@ use craft\db\mysql\QueryBuilder as MysqlQueryBuilder;
 use craft\db\pgsql\QueryBuilder as PgsqlQueryBuilder;
 use craft\elements\db\ElementQueryInterface;
 use craft\elements\User;
+use craft\events\ExceptionEvent;
 use craft\helpers\ArrayHelper;
 use craft\helpers\MoneyHelper;
 use craft\models\Section;
+use craft\web\ErrorHandler;
 use craft\web\View;
 use DateTime;
 use GuzzleHttp\Client;
 use GuzzleHttp\Utils as GuzzleUtils;
 use RuntimeException;
+use Twig\Error\RuntimeError as TwigRuntimeError;
 use wedevstudios\quickseo\compat\craft5\Cache as Craft5Cache;
 use wedevstudios\quickseo\compat\craft5\EditorSidebar as Craft5EditorSidebar;
 use wedevstudios\quickseo\compat\craft5\Mcp as Craft5Mcp;
 use wedevstudios\quickseo\compat\craft5\Migrations as Craft5Migrations;
+use wedevstudios\quickseo\compat\craft5\MissingPages as Craft5MissingPages;
 use wedevstudios\quickseo\compat\craft5\QueueJob as Craft5QueueJob;
 use wedevstudios\quickseo\compat\craft5\TemplateRoots as Craft5TemplateRoots;
 use wedevstudios\quickseo\compat\craft6\Authorization;
@@ -34,6 +38,7 @@ use wedevstudios\quickseo\compat\craft6\Headers;
 use wedevstudios\quickseo\compat\craft6\Locale;
 use wedevstudios\quickseo\compat\craft6\Mcp;
 use wedevstudios\quickseo\compat\craft6\Migrations;
+use wedevstudios\quickseo\compat\craft6\MissingPages;
 use wedevstudios\quickseo\compat\craft6\QueueJob;
 use wedevstudios\quickseo\compat\craft6\Scheduling;
 use wedevstudios\quickseo\compat\craft6\TemplateRoots;
@@ -41,6 +46,7 @@ use wedevstudios\quickseo\compat\craft6\Transforms;
 use wedevstudios\quickseo\elements\Asset;
 use wedevstudios\quickseo\fields\FieldInterface;
 use yii\db\Expression;
+use yii\web\HttpException;
 
 /**
  * The few things that differ between Craft 5 and Craft 6 (through its Yii 2 adapter).
@@ -302,6 +308,42 @@ final class Compat
         if (self::isCraft6()) {
             Scheduling::everyFiveMinutes($name, $task);
         }
+    }
+
+    /**
+     * Asks a callback what visitors get instead of a page that doesn't exist.
+     *
+     * @param callable(): (array{status: int, url: ?string}|null) $answer Null leaves it to Craft
+     */
+    public static function onMissingPage(callable $answer): void
+    {
+        ClassEvents::on(ErrorHandler::class, ErrorHandler::EVENT_BEFORE_HANDLE_EXCEPTION, static function(ExceptionEvent $event) use ($answer): void {
+            $exception = $event->exception instanceof TwigRuntimeError ? $event->exception->getPrevious() : $event->exception;
+            if (!$exception instanceof HttpException || $exception->statusCode !== 404 || (self::isCraft6() && MissingPages::isRendering())) {
+                return;
+            }
+            $found = $answer();
+            if ($found === null) {
+                return;
+            }
+            // Browsers keep permanent redirects forever, and then wouldn't notice that a rule changed.
+            Craft::$app->getResponse()->getHeaders()->set('Cache-Control', 'no-cache');
+            if (self::isCraft6()) {
+                MissingPages::answer($found['status'], $found['url']);
+            } else {
+                Craft5MissingPages::answer($exception, $found['status'], $found['url']);
+            }
+        });
+    }
+
+    /**
+     * Treats a page of the site as missing when a callback says so, before Craft looks for it.
+     *
+     * @param callable(): bool $isMissing
+     */
+    public static function beforePages(callable $isMissing): void
+    {
+        self::isCraft6() ? MissingPages::before($isMissing) : Craft5MissingPages::before($isMissing);
     }
 
     /**

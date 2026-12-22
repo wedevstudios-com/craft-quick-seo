@@ -43,6 +43,7 @@ final class Schema
         ClassEvents::on(Gql::class, Gql::EVENT_REGISTER_GQL_QUERIES, static function(RegisterGqlQueriesEvent $event): void {
             if (GqlHelper::canSchema(self::COMPONENT)) {
                 $event->queries['quickSeo'] = self::query();
+                $event->queries['quickSeoRedirect'] = self::redirectQuery();
             }
         });
         ClassEvents::on(TypeManager::class, TypeManager::EVENT_DEFINE_GQL_TYPE_FIELDS, static function(DefineGqlTypeFieldsEvent $event): void {
@@ -81,6 +82,34 @@ final class Schema
                 return $element !== null && self::canRead($element) ? self::data($element, (int)($arguments['page'] ?? 1)) : null;
             },
             'description' => 'The search and social tags of a public page. Null when there’s no such page.',
+        ];
+    }
+
+    /**
+     * Front ends ask this for addresses they have no page for.
+     *
+     * @return array<string, mixed>
+     */
+    private static function redirectQuery(): array
+    {
+        return [
+            'type' => Types::redirect(),
+            'args' => [
+                'uri' => ['type' => Type::nonNull(Type::string()), 'description' => 'The address that was asked for, without the site’s base path. It can have a query string.'],
+                'site' => ['type' => Type::string(), 'description' => 'The site’s handle. Defaults to the site of the request.'],
+            ],
+            'resolve' => static function(mixed $root, array $arguments): ?array {
+                $sites = Craft::$app->getSites();
+                $site = isset($arguments['site']) ? $sites->getSiteByHandle((string)$arguments['site']) : $sites->getCurrentSite();
+                if ($site === null || !GqlHelper::canSchema("sites.$site->uid")) {
+                    return null;
+                }
+                [$path, $query] = explode('?', (string)$arguments['uri'], 2) + [1 => ''];
+                $answer = Plugin::getInstance()->getRedirects()->resolve($site, rawurldecode($path), $query);
+
+                return $answer !== null ? ['statusCode' => $answer['status'], 'url' => $answer['url']] : null;
+            },
+            'description' => 'Where visitors of an address without a page should go. Null when there’s no redirect.',
         ];
     }
 

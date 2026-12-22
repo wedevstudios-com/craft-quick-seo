@@ -153,10 +153,50 @@ class Install extends Migration
             'dateUpdated' => $this->dateTime()->notNull(),
             'uid' => $this->uid(),
         ]);
+        $this->createTable(Table::REDIRECTS, [
+            'id' => $this->primaryKey(),
+            // Without a site it's for all of them.
+            'siteId' => $this->integer(),
+            'matchType' => $this->string(10)->notNull(),
+            'source' => $this->string(1000)->notNull(),
+            'sourceHash' => $this->char(40)->notNull(),
+            'target' => $this->string(1000),
+            'targetHash' => $this->char(40),
+            'statusCode' => $this->smallInteger()->notNull(),
+            'keepQuery' => $this->boolean()->notNull()->defaultValue(true),
+            'early' => $this->boolean()->notNull()->defaultValue(false),
+            'priority' => $this->smallInteger()->notNull()->defaultValue(0),
+            'origin' => $this->string(10)->notNull(),
+            'enabled' => $this->boolean()->notNull()->defaultValue(true),
+            'hits' => $this->integer()->notNull()->defaultValue(0),
+            'lastHit' => $this->dateTime(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createTable(Table::NOT_FOUND, [
+            'id' => $this->primaryKey(),
+            'siteId' => $this->integer()->notNull(),
+            'path' => $this->string(500)->notNull(),
+            'pathHash' => $this->char(40)->notNull(),
+            'hits' => $this->integer()->notNull()->defaultValue(1),
+            'lastHit' => $this->dateTime()->notNull(),
+            'referrer' => $this->string(),
+            'isIgnored' => $this->boolean()->notNull()->defaultValue(false),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
     }
 
     private function createIndexes(): void
     {
+        $this->createIndex(null, Table::REDIRECTS, ['sourceHash']);
+        $this->createIndex(null, Table::REDIRECTS, ['targetHash']);
+        $this->createIndex(null, Table::REDIRECTS, ['matchType', 'enabled']);
+        $this->createIndex(null, Table::NOT_FOUND, ['pathHash', 'siteId'], true);
+        $this->createIndex(null, Table::NOT_FOUND, ['dateCreated']);
+        $this->createIndex(null, Table::NOT_FOUND, ['lastHit']);
         $this->createIndex(null, Table::PAGES, ['elementId', 'siteId'], true);
         $this->createIndex(null, Table::PAGES, ['siteId', 'source', 'elementId']);
         $this->createIndex(null, Table::PAGES, ['siteId', 'liveFrom']);
@@ -168,6 +208,8 @@ class Install extends Migration
 
     private function addForeignKeys(): void
     {
+        $this->addForeignKey(null, Table::REDIRECTS, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
+        $this->addForeignKey(null, Table::NOT_FOUND, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
         $this->addForeignKey(null, Table::PAGES, ['elementId'], CraftTable::ELEMENTS, ['id'], 'CASCADE', null);
         $this->addForeignKey(null, Table::PAGES, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
         $this->addForeignKey(null, Table::SITES, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');

@@ -11,6 +11,11 @@ use wedevstudios\quickseo\helpers\Text;
  */
 class Settings extends Model
 {
+    /** What visitors to a deleted page get: that it's gone for good, the page above it, or nothing special. */
+    public const DELETED_GONE = 'gone';
+    public const DELETED_PARENT = 'parent';
+    public const DELETED_NOTHING = 'nothing';
+
     /** Whether the plugin adds its tags to every page's head by itself. */
     public bool $automaticHead = true;
 
@@ -43,6 +48,15 @@ class Settings extends Model
 
     /** Whether search engines that take part in IndexNow are told about new, changed and deleted pages. */
     public bool $indexNow = false;
+
+    /** What happens with the addresses of deleted pages. */
+    public string $deletedPages = self::DELETED_GONE;
+
+    /** Whether addresses that visitors ask for and that have no page are listed. */
+    public bool $logNotFound = true;
+
+    /** Days after which an address nobody asked for any more leaves that list. */
+    public int $notFoundDays = 90;
 
     /** Whether uninstalling the plugin deletes its data. */
     public bool $deleteDataOnUninstall = false;
@@ -90,7 +104,9 @@ class Settings extends Model
     protected function defineRules(): array
     {
         return [
-            [['automaticHead', 'alternatesAcrossGroups', 'jsonEndpoint', 'sitemap', 'sitemapImages', 'robotsTxt', 'indexNow', 'deleteDataOnUninstall'], 'boolean'],
+            [['automaticHead', 'alternatesAcrossGroups', 'jsonEndpoint', 'sitemap', 'sitemapImages', 'robotsTxt', 'indexNow', 'logNotFound', 'deleteDataOnUninstall'], 'boolean'],
+            [['deletedPages'], 'in', 'range' => [self::DELETED_GONE, self::DELETED_PARENT, self::DELETED_NOTHING]],
+            [['notFoundDays'], 'integer', 'min' => 1, 'max' => 730],
             [['productionEnvironments', 'sitemapPages'], 'safe'],
         ];
     }

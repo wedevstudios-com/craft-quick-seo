@@ -40,6 +40,7 @@ class Scheduler extends Component
             Craft::$app->getCache()->set(self::LOCK, true, self::LATE);
             $steps = [
                 'indexNow' => static fn(): int => $plugin->getIndexNow()->announceDue(),
+                'notFound' => static fn(): int => $plugin->getNotFound()->purge(),
             ];
             foreach ($steps as $name => $step) {
                 try {

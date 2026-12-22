@@ -1,0 +1,29 @@
+{# What the lists of redirects and of missing addresses share. #}
+
+{# A column's heading that sorts the list. #}
+{% macro heading(label, sort, criteria, path, params, direction = 'descending', class = null) %}
+  <th scope="col"{% if class %} class="{{ class }}"{% endif %}{% if criteria.sort == sort %} aria-sort="{{ direction }}"{% endif %}>
+    <a href="{{ cpUrl(path, params|merge({sort: sort})|filter) }}">{{ label }}{% if criteria.sort == sort %}<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="{{ direction == 'descending' ? 'm6 9 6 6 6-6' : 'm6 15 6-6 6 6' }}"/></svg>{% endif %}</a>
+  </th>
+{% endmacro %}
+
+{% macro pagination(path, params, page, pages, perPage, total, text) %}
+  <nav class="qs-pagination" aria-label="{{ 'Pages of this list'|t('quick-seo') }}">
+    {% if page > 1 %}<a class="btn" rel="prev" href="{{ cpUrl(path, params|merge({page: page - 1})|filter) }}">{{ 'Previous'|t('quick-seo') }}</a>{% endif %}
+    <span>{{ text|t('quick-seo', {first: ((page - 1) * perPage + 1)|number, last: min(page * perPage, total)|number, total: total|number}) }}</span>
+    {% if page < pages %}<a class="btn" rel="next" href="{{ cpUrl(path, params|merge({page: page + 1})|filter) }}">{{ 'Next'|t('quick-seo') }}</a>{% endif %}
+  </nav>
+{% endmacro %}
+
+{% macro siteSelect(sites, current) %}
+  {%- import '_includes/forms.twig' as forms -%}
+  {% if sites|length > 1 %}
+    {{ forms.select({
+      id: 'for',
+      name: 'for',
+      value: current.handle ?? '',
+      options: [{label: 'All sites'|t('quick-seo'), value: ''}]|merge(sites|map(site => {label: site.name|t('site'), value: site.handle})),
+      inputAttributes: {aria: {label: 'Site'|t('quick-seo')}},
+    }) }}
+  {% endif %}
+{% endmacro %}

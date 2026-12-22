@@ -1,0 +1,21 @@
+{# What an import did. #}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% set done = result.added + result.replaced %}
+<div class="qs-panel">
+  {{ ui.note(done > 0 ? 'good' : 'warn', '{added, plural, =0{No redirect added} one{1 redirect added} other{# redirects added}}, {replaced, number} replaced, {skipped, number} left as they were because their address has a redirect already.'|t('quick-seo', {added: result.added, replaced: result.replaced, skipped: result.skipped})) }}
+  {% if result.problems %}
+    <h3>{{ '{number, plural, one{1 row couldn’t be used} other{# rows couldn’t be used}}'|t('quick-seo', {number: result.problems|length}) }}</h3>
+    <div class="qs-table-wrap" tabindex="0" role="region" aria-label="{{ 'Rows that couldn’t be used'|t('quick-seo') }}">
+      <table class="data fullwidth">
+        <thead><tr><th scope="col" class="qs-number">{{ 'Line'|t('quick-seo') }}</th><th scope="col">{{ 'Address'|t('quick-seo') }}</th><th scope="col">{{ 'Reason'|t('quick-seo') }}</th></tr></thead>
+        <tbody>
+          {% for problem in result.problems|slice(0, 100) %}
+            <tr><td class="qs-number">{{ problem.line }}</td><td class="qs-break">{{ problem.source }}</td><td>{{ problem.message }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if result.problems|length > 100 %}<p>{{ 'And {number, number} more.'|t('quick-seo', {number: result.problems|length - 100}) }}</p>{% endif %}
+  {% endif %}
+  {% if done > 0 %}<p><a href="{{ cpUrl('quick-seo/redirects') }}">{{ 'Show all redirects'|t('quick-seo') }}</a></p>{% endif %}
+</div>

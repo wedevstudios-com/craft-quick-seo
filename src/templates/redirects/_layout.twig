@@ -1,0 +1,17 @@
+{# The three screens about redirects, with links between them. #}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
+{% set tabs = {
+  redirects: {label: 'Redirects'|t('quick-seo'), path: 'quick-seo/redirects'},
+  'not-found': {label: 'Not found'|t('quick-seo'), path: 'quick-seo/redirects/not-found'},
+  files: {label: 'Import and export'|t('quick-seo'), path: 'quick-seo/redirects/files'},
+} %}
+<quick-seo-redirects class="qs qs-screen qs-content" data-config="{{ config|merge({rowsUrl: rowsUrl ?? null})|json_encode }}">
+  <nav class="qs-tabnav" aria-label="{{ 'Redirects'|t('quick-seo') }}">
+    {% for key, item in tabs %}
+      <a href="{{ cpUrl(item.path) }}"{% if key == tab %} aria-current="page"{% endif %}>{{ item.label }}{% if key == 'not-found' %} <span data-missing-count{% if missingCount == 0 %} hidden{% endif %}>({{ missingCount|number }})</span>{% endif %}</a>
+    {% endfor %}
+  </nav>
+  {% block content %}{% endblock %}
+  <p class="visually-hidden" role="status" data-status></p>
+</quick-seo-redirects>

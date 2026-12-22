@@ -34,6 +34,17 @@ final class Types
     }
 
     /**
+     * What visitors of an address without a page get.
+     */
+    public static function redirect(): ObjectType
+    {
+        return self::object('QuickSeoRedirect', 'Where visitors of an address should go.', [
+            'statusCode' => Type::int(),
+            'url' => Type::string(),
+        ]);
+    }
+
+    /**
      * What a page outputs.
      */
     public static function page(): ObjectType

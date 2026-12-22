@@ -90,6 +90,9 @@ final class CraftApp
                     \Illuminate\Support\Facades\Auth::onceUsingId($user->id);
                 }
             });
+            $app->booted(static function() use ($runPath): void {
+                self::recordQueries($runPath);
+            });
             $app->handleRequest(\Illuminate\Http\Request::capture());
 
             return;
@@ -100,7 +103,42 @@ final class CraftApp
         if ($user !== null) {
             $app->getUser()->setIdentity($user);
         }
+        self::recordQueries($runPath);
         $app->run();
+    }
+
+    /**
+     * Writes down every query of a request, when Support\Web asks for it in a header.
+     */
+    private static function recordQueries(string $runPath): void
+    {
+        $name = basename((string)($_SERVER['HTTP_X_TEST_QUERIES'] ?? ''));
+        if ($name === '') {
+            return;
+        }
+        $logger = new class() extends \yii\log\Logger {
+            /** @var string[] */
+            public array $queries = [];
+
+            public function log($message, $level, $category = 'application'): void
+            {
+                if ($level === self::LEVEL_PROFILE_BEGIN && str_starts_with($category, 'yii\\db\\Command::')) {
+                    $this->queries[] = (string)$message;
+                }
+            }
+        };
+        Craft::setLogger($logger);
+        $db = Craft::$app->getDb();
+        $db->enableLogging = $db->enableProfiling = true;
+        if (self::isCraft6()) {
+            \Illuminate\Support\Facades\DB::listen(static function($query) use ($logger): void {
+                $logger->queries[] = $query->sql;
+            });
+        }
+        register_shutdown_function(static function() use ($logger, $runPath, $name): void {
+            file_put_contents("$runPath/storage/$name.tmp", json_encode($logger->queries));
+            rename("$runPath/storage/$name.tmp", "$runPath/storage/$name");
+        });
     }
 
     /**

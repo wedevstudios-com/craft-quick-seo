@@ -13,6 +13,12 @@ final class Table
     /** What search engines are told about every page, for overviews and lists. */
     public const PAGES = '{{%quickseo_pages}}';
 
+    /** Where visitors to an address without a page go, or that it's gone for good. */
+    public const REDIRECTS = '{{%quickseo_redirects}}';
+
+    /** Addresses that visitors asked for and that have no page. Nothing about the visitors. */
+    public const NOT_FOUND = '{{%quickseo_notfound}}';
+
     /** What background work has to remember, such as when it last ran. */
     public const STATE = '{{%quickseo_state}}';
 
@@ -30,6 +36,8 @@ final class Table
     public static function data(): array
     {
         return [
+            self::NOT_FOUND,
+            self::REDIRECTS,
             self::INDEX_NOW,
             self::STATE,
             self::PAGES,

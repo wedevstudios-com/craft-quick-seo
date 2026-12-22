@@ -24,6 +24,9 @@ use wedevstudios\quickseo\Plugin;
  */
 class Overview extends Component
 {
+    /** How often a missing address was asked for before the overview mentions it. */
+    private const OFTEN = 10;
+
     /**
      * What to do next, the most important first.
      *
@@ -77,6 +80,15 @@ class Overview extends Component
                 Craft::t('quick-seo', 'Their text could say more clearly what they’re about.'),
                 Craft::t('quick-seo', 'See them'),
                 $content('low-score'),
+            );
+        }
+        if (Permissions::can(Permissions::VIEW_REDIRECTS) && ($missing = Plugin::getInstance()->getNotFound()->count([(int)$site->id], self::OFTEN)) > 0) {
+            $add(
+                'warn',
+                Craft::t('quick-seo', '{number, plural, one{# address without a page is asked for a lot} other{# addresses without a page are asked for a lot}}', ['number' => $missing]),
+                Craft::t('quick-seo', 'Lead people to a page that fits, or ignore it.'),
+                Craft::t('quick-seo', 'See them'),
+                UrlHelper::cpUrl('quick-seo/redirects/not-found', ['for' => $site->handle]),
             );
         }
         usort($steps, static fn(array $a, array $b): int => ['bad' => 0, 'warn' => 1, 'info' => 2][$a['state']] <=> ['bad' => 0, 'warn' => 1, 'info' => 2][$b['state']]);

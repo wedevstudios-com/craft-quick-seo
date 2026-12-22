@@ -25,7 +25,7 @@ use yii\web\Response;
 class SettingsController extends BaseCpController
 {
     /** The screens whose fields are all plugin settings, by their part of the address. */
-    private const SECTIONS = ['general', 'sitemaps', 'indexnow'];
+    private const SECTIONS = ['general', 'sitemaps', 'redirects', 'indexnow'];
 
     /**
      * @param Action<static> $action
@@ -52,6 +52,7 @@ class SettingsController extends BaseCpController
         $variables = match ($section) {
             'sitemaps' => ['hosts' => $this->sitemaps(), 'sites' => $this->siteOptions()],
             'indexnow' => ['log' => $plugin->getIndexNow()->log(), 'isLive' => Indexing::isAllowed(), 'keyUrls' => $this->keyUrls()],
+            'redirects' => [],
             default => [
                 'environment' => Compat::environment(),
                 'isLive' => Indexing::isAllowed(),
@@ -124,6 +125,7 @@ class SettingsController extends BaseCpController
         $sections = [
             'general' => Craft::t('quick-seo', 'General'),
             'sitemaps' => Craft::t('quick-seo', 'Sitemaps'),
+            'redirects' => Craft::t('quick-seo', 'Redirects'),
             'files' => Craft::t('quick-seo', 'robots.txt and other files'),
             'indexnow' => Craft::t('quick-seo', 'IndexNow'),
         ];
