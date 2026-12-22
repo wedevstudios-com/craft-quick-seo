@@ -34,6 +34,21 @@ final class Table
     /** What Google's index says about pages. */
     public const GSC_PAGES = '{{%quickseo_gsc_pages}}';
 
+    /** The addresses that pages link to, and what was there when they were last opened. */
+    public const ADDRESSES = '{{%quickseo_linkchecks}}';
+
+    /** Which page links to which address. */
+    public const LINKS = '{{%quickseo_links}}';
+
+    /** When each site was audited, how far a running audit is, and the score it ended with. */
+    public const AUDITS = '{{%quickseo_audits}}';
+
+    /** What audits found and what's still so, with what people chose to ignore. */
+    public const ISSUES = '{{%quickseo_auditissues}}';
+
+    /** What somebody was told about: when it began, and when it was over. */
+    public const ALERTS = '{{%quickseo_alerts}}';
+
     /** What background work has to remember, such as when it last ran. */
     public const STATE = '{{%quickseo_state}}';
 
@@ -51,6 +66,11 @@ final class Table
     public static function data(): array
     {
         return [
+            self::ALERTS,
+            self::ISSUES,
+            self::AUDITS,
+            self::LINKS,
+            self::ADDRESSES,
             self::GSC_PAGES,
             self::GSC_DAYS,
             self::GSC_KEYS,

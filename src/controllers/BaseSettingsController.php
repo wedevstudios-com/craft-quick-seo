@@ -3,6 +3,7 @@
 namespace wedevstudios\quickseo\controllers;
 
 use Craft;
+use craft\helpers\ProjectConfig;
 use wedevstudios\quickseo\helpers\Permissions;
 use wedevstudios\quickseo\Plugin;
 use yii\base\Action;
@@ -39,6 +40,8 @@ abstract class BaseSettingsController extends BaseCpController
             'general' => Craft::t('quick-seo', 'General'),
             'sitemaps' => Craft::t('quick-seo', 'Sitemaps'),
             'redirects' => Craft::t('quick-seo', 'Redirects'),
+            'audit' => Craft::t('quick-seo', 'Audit'),
+            'alerts' => Craft::t('quick-seo', 'Alerts'),
             'files' => Craft::t('quick-seo', 'robots.txt and other files'),
             'ai' => Craft::t('quick-seo', 'AI search'),
             'indexnow' => Craft::t('quick-seo', 'IndexNow'),
@@ -78,13 +81,22 @@ abstract class BaseSettingsController extends BaseCpController
     }
 
     /**
+     * Saves some of the plugin's settings and leaves the others as they are.
+     *
      * @param array<string, mixed> $values
      */
     protected function store(array $values): bool
     {
         $plugin = Plugin::getInstance();
-        $values = array_intersect_key($values, $plugin->getSettings()->getAttributes());
+        $names = $plugin->getSettings()->getAttributes();
+        $values = array_intersect_key($values, $names);
+        if ($values === []) {
+            return true;
+        }
+        // Craft keeps nothing but what it's given, so what other screens saved comes along. That's what project config
+        // has, not the settings as they are now: config/quick-seo.php can have others for this environment only.
+        $stored = ProjectConfig::unpackAssociativeArrays((array)Craft::$app->getProjectConfig()->get('plugins.' . Plugin::HANDLE . '.settings'));
 
-        return $values === [] || Craft::$app->getPlugins()->savePluginSettings($plugin, $values);
+        return Craft::$app->getPlugins()->savePluginSettings($plugin, $values + array_intersect_key($stored, $names));
     }
 }

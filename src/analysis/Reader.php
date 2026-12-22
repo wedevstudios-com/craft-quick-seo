@@ -9,6 +9,7 @@ use craft\elements\Entry;
 use wedevstudios\quickseo\elements\Asset;
 use wedevstudios\quickseo\fields\FieldInterface;
 use wedevstudios\quickseo\helpers\Compat;
+use wedevstudios\quickseo\helpers\Text;
 use wedevstudios\quickseo\services\Content;
 
 /**
@@ -86,6 +87,9 @@ final class Reader
             $structure->hasTextField = $structure->hasTextField || ($isLong && !$this->content->isSummary($field));
             if (!$isLong && preg_match(self::HEADING_HANDLES, (string)$field->handle)) {
                 $structure->addHeading((string)$value, 0);
+            } elseif ($isLong && ($html = Text::fromMarkdown((string)$value)) !== null) {
+                $structure->hasMarkupField = true;
+                $structure->addHtml($html, $name);
             } else {
                 $structure->addPlain((string)$value);
             }

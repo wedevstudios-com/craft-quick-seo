@@ -81,14 +81,14 @@
       </div>
 
       {% if googlePage %}
-        <quick-seo-google class="qs-google" data-element="{{ googlePage }}" data-site="{{ element.siteId }}" data-asking="{{ 'Asking Google…'|t('quick-seo') }}" data-done="{{ 'Google has answered.'|t('quick-seo') }}" data-failed="{{ 'The figures couldn’t be loaded.'|t('quick-seo') }}">
+        <quick-seo-later class="qs-later" data-load="quick-seo/search-console/page" data-ask="quick-seo/search-console/inspect" data-element="{{ googlePage }}" data-site="{{ element.siteId }}" data-asking="{{ 'Asking Google…'|t('quick-seo') }}" data-done="{{ 'Google has answered.'|t('quick-seo') }}" data-failed="{{ 'The figures couldn’t be loaded.'|t('quick-seo') }}">
           <h2>{{ 'How this page does in Google'|t('quick-seo') }}</h2>
-          <div class="qs-google-answer" data-answer><p class="light">{{ 'Loading…'|t('quick-seo') }}</p></div>
-          <div class="qs-google-ask">
-            <button type="button" class="qs-button" hidden>{{ 'Ask Google about this page'|t('quick-seo') }}</button>
+          <div class="qs-later-answer" data-answer><p class="light" data-loading>{{ 'Loading…'|t('quick-seo') }}</p></div>
+          <div class="qs-later-ask">
+            <button type="button" class="qs-button" data-ask-now hidden>{{ 'Ask Google about this page'|t('quick-seo') }}</button>
             <span role="status"></span>
           </div>
-        </quick-seo-google>
+        </quick-seo-later>
       {% endif %}
     </div>
   </div>
@@ -161,6 +161,13 @@
         <li>{{ ui.icon('good') }}{{ ui.icon('warn') }}{{ ui.icon('bad') }}{{ ui.icon('info') }}<div><strong></strong><span data-detail></span></div></li>
       </template>
     </div>
+    {% if hasLinks %}
+      <quick-seo-later class="qs-later qs-later-links" data-load="quick-seo/analysis/links" data-element="{{ element.id }}" data-site="{{ element.siteId }}" data-failed="{{ 'The links couldn’t be loaded.'|t('quick-seo') }}">
+        <h2>{{ 'Links on your site'|t('quick-seo') }}</h2>
+        <div class="qs-later-answer" data-answer><p class="light" data-loading>{{ 'Loading…'|t('quick-seo') }}</p></div>
+        <span role="status"></span>
+      </quick-seo-later>
+    {% endif %}
   </div>
 
   <div role="tabpanel" aria-labelledby="{{ name }}-tab-advanced"{% if selectedTab != 'advanced' %} hidden="until-found"{% endif %}>

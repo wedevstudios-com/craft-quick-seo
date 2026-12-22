@@ -24,6 +24,9 @@ final class Tasks
             'indexNow' => $plugin->getIndexNow()->send((int)$args['id']),
             'searchConsole' => $plugin->getSearchConsole()->syncStep((int)$args['siteId'], (bool)$args['isStart'], (int)$args['try']),
             'inspectPages' => $plugin->getIndexMonitor()->step((string)$args['property'], (int)$args['try']),
+            'audit' => $plugin->getAudits()->step((int)$args['id']),
+            'pageSpeed' => $plugin->getPageSpeed()->step((int)$args['siteId'], (int)$args['from'], (int)$args['try']),
+            'sendAlert' => $plugin->getAlerts()->send((int)$args['id'], (bool)$args['isOver'], (string)$args['channel']),
             'scheduler' => $plugin->getScheduler()->run(),
             default => throw new InvalidArgumentException("Unknown task: $task"),
         };

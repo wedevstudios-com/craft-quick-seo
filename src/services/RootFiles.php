@@ -54,6 +54,16 @@ class RootFiles extends Component
     }
 
     /**
+     * robots.txt as visitors get it, wherever it comes from; null when there's none.
+     */
+    public function shownRobots(Site $site): ?string
+    {
+        $answer = $this->fetch(Hosts::root($site) . 'robots.txt');
+
+        return ($answer['status'] ?? null) === 200 ? $answer['body'] : null;
+    }
+
+    /**
      * The kinds of AI crawlers that are kept out of a site's host.
      *
      * @return string[]

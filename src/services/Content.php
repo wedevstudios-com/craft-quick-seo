@@ -128,7 +128,7 @@ class Content extends Component
             return '';
         }
         if (is_scalar($value)) {
-            return Text::plain((string)$value);
+            return Text::plain(Text::fromMarkdown((string)$value) ?? (string)$value);
         }
         if ($value instanceof ElementQueryInterface) {
             return implode(', ', array_filter(array_map(static fn(ElementInterface $related): string => (string)$related->title, (clone $value)->limit(10)->all())));

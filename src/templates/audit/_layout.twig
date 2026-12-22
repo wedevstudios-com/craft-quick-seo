@@ -1,0 +1,34 @@
+{# The audit's four screens, with links between them. #}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
+{% set tabs = {
+  findings: {label: 'Findings'|t('quick-seo'), path: 'quick-seo/audit'},
+  links: {label: 'Links'|t('quick-seo'), path: 'quick-seo/audit/links'},
+  pagespeed: {label: 'PageSpeed'|t('quick-seo'), path: 'quick-seo/audit/pagespeed'},
+  inspector: {label: 'Page inspector'|t('quick-seo'), path: 'quick-seo/audit/inspector'},
+} %}
+{% set strings = {
+  done: 'The audit is done.'|t('quick-seo'),
+  measured: 'Google has measured your pages.'|t('quick-seo'),
+  failed: 'That didn’t work. Try again.'|t('quick-seo'),
+} %}
+<quick-seo-audit class="qs qs-screen qs-overview" data-config="{{ config|merge({strings: strings})|json_encode }}">
+  {{ ui.sites(sites, site, tabs[tab].path) }}
+  <nav class="qs-tabnav" aria-label="{{ 'Audit'|t('quick-seo') }}">
+    {% for key, item in tabs %}
+      <a href="{{ cpUrl(item.path, sites|length > 1 ? {site: site.handle} : {}) }}"{% if key == tab %} aria-current="page"{% endif %}>{{ item.label }}</a>
+    {% endfor %}
+  </nav>
+  {% if tab != 'inspector' %}
+    <div class="qs-card qs-running" data-running{% if not running %} hidden{% endif %}>
+      <p id="audit-progress"><strong>{{ 'The audit is running.'|t('quick-seo') }}</strong> <span data-progress-text>{{ running.text ?? '' }}</span></p>
+      <progress aria-labelledby="audit-progress"{% if running and running.total %} max="{{ running.total }}" value="{{ running.done }}"{% endif %}></progress>
+      <p class="light">{{ 'You can leave this page meanwhile.'|t('quick-seo') }}</p>
+    </div>
+    <div class="qs-note qs-running" data-state="info" data-done hidden>
+      {{- ui.icon('info') }}<span>{{ 'There are new results.'|t('quick-seo') }} <a class="qs-inline" href="{{ craft.app.request.absoluteUrl }}">{{ 'Show them'|t('quick-seo') }}</a></span>
+    </div>
+  {% endif %}
+  {% block content %}{% endblock %}
+  <p class="visually-hidden" role="status" data-status></p>
+</quick-seo-audit>

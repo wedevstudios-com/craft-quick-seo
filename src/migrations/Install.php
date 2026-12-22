@@ -134,6 +134,7 @@ class Install extends Migration
             'score' => $this->smallInteger(),
             'readability' => $this->smallInteger(),
             'issues' => $this->text(),
+            'keywords' => $this->text(),
             'dateCreated' => $this->dateTime()->notNull(),
             'dateUpdated' => $this->dateTime()->notNull(),
             'uid' => $this->uid(),
@@ -186,6 +187,9 @@ class Install extends Migration
             'pathHash' => $this->char(40)->notNull(),
             'hits' => $this->integer()->notNull()->defaultValue(1),
             'lastHit' => $this->dateTime()->notNull(),
+            // The last day somebody asked, and how often that day.
+            'day' => $this->date()->notNull(),
+            'dayHits' => $this->integer()->notNull()->defaultValue(1),
             'referrer' => $this->string(),
             'isIgnored' => $this->boolean()->notNull()->defaultValue(false),
             'dateCreated' => $this->dateTime()->notNull(),
@@ -251,6 +255,83 @@ class Install extends Migration
             'dateUpdated' => $this->dateTime()->notNull(),
             'uid' => $this->uid(),
         ]);
+        $this->createTable(Table::ADDRESSES, [
+            'id' => $this->primaryKey(),
+            // The site that links there. Each has its own list, so audits of two sites don't get in each other's way.
+            'forSiteId' => $this->integer()->notNull(),
+            'hash' => $this->char(40)->notNull(),
+            'url' => $this->text()->notNull(),
+            'host' => $this->string()->notNull(),
+            // The site it's on, when it's one of the install's own, and the element whose page it is.
+            'siteId' => $this->integer(),
+            'elementId' => $this->integer(),
+            'state' => $this->string(10)->notNull(),
+            'status' => $this->smallInteger(),
+            'problem' => $this->string(20),
+            'target' => $this->text(),
+            'hops' => $this->smallInteger()->notNull()->defaultValue(0),
+            'fails' => $this->smallInteger()->notNull()->defaultValue(0),
+            'dateChecked' => $this->dateTime(),
+            // The audit that saw it last, and on how many pages.
+            'auditId' => $this->integer(),
+            'pages' => $this->integer()->notNull()->defaultValue(0),
+        ]);
+        $this->createTable(Table::LINKS, [
+            'id' => $this->primaryKey(),
+            'siteId' => $this->integer()->notNull(),
+            // The page that has the link: an element's, or one that only has an address.
+            'elementId' => $this->integer(),
+            'fromId' => $this->integer(),
+            'addressId' => $this->integer()->notNull(),
+            // Whether it's in the element's fields. If not, an audit saw it on the page.
+            'inContent' => $this->boolean()->notNull(),
+            'auditId' => $this->integer(),
+        ]);
+        $this->createTable(Table::AUDITS, [
+            'id' => $this->primaryKey(),
+            'siteId' => $this->integer()->notNull(),
+            'state' => $this->string(10)->notNull(),
+            'phase' => $this->string(10)->notNull(),
+            // The element that comes next, so that a job that runs twice does nothing twice.
+            'cursor' => $this->integer(),
+            'total' => $this->integer()->notNull()->defaultValue(0),
+            'done' => $this->integer()->notNull()->defaultValue(0),
+            'found' => $this->integer()->notNull()->defaultValue(0),
+            'isComplete' => $this->boolean()->notNull()->defaultValue(false),
+            'score' => $this->smallInteger(),
+            'problem' => $this->string(20),
+            'dateFinished' => $this->dateTime(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createTable(Table::ISSUES, [
+            'id' => $this->primaryKey(),
+            'siteId' => $this->integer()->notNull(),
+            'kind' => $this->string(30)->notNull(),
+            'hash' => $this->char(40)->notNull(),
+            // Without one, it's about the whole site.
+            'elementId' => $this->integer(),
+            'source' => $this->string(60),
+            'data' => $this->text(),
+            'number' => $this->integer()->notNull()->defaultValue(1),
+            'isOpen' => $this->boolean()->notNull()->defaultValue(true),
+            'isIgnored' => $this->boolean()->notNull()->defaultValue(false),
+            'auditId' => $this->integer()->notNull(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createTable(Table::ALERTS, [
+            'id' => $this->primaryKey(),
+            'siteId' => $this->integer()->notNull(),
+            'kind' => $this->string(20)->notNull(),
+            'data' => $this->text(),
+            'dateResolved' => $this->dateTime(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
     }
 
     private function createIndexes(): void
@@ -261,6 +342,7 @@ class Install extends Migration
         $this->createIndex(null, Table::NOT_FOUND, ['pathHash', 'siteId'], true);
         $this->createIndex(null, Table::NOT_FOUND, ['dateCreated']);
         $this->createIndex(null, Table::NOT_FOUND, ['lastHit']);
+        $this->createIndex(null, Table::NOT_FOUND, ['siteId', 'day']);
         $this->createIndex(null, Table::AI_TRAFFIC, ['day', 'siteId', 'source', 'pathHash'], true);
         $this->createIndex(null, Table::AI_TRAFFIC, ['siteId', 'day']);
         $this->createIndex(null, Table::GSC_SITES, ['siteId'], true);
@@ -269,6 +351,18 @@ class Install extends Migration
         $this->createIndex(null, Table::GSC_DAYS, ['keyId', 'day']);
         $this->createIndex(null, Table::GSC_PAGES, ['siteId', 'elementId'], true);
         $this->createIndex(null, Table::GSC_PAGES, ['siteId', 'state']);
+        $this->createIndex(null, Table::ADDRESSES, ['forSiteId', 'hash'], true);
+        $this->createIndex(null, Table::ADDRESSES, ['hash']);
+        $this->createIndex(null, Table::ADDRESSES, ['elementId', 'siteId']);
+        $this->createIndex(null, Table::ADDRESSES, ['auditId', 'state']);
+        $this->createIndex(null, Table::LINKS, ['elementId', 'siteId']);
+        $this->createIndex(null, Table::LINKS, ['addressId']);
+        $this->createIndex(null, Table::LINKS, ['fromId']);
+        $this->createIndex(null, Table::AUDITS, ['siteId', 'state']);
+        $this->createIndex(null, Table::ISSUES, ['siteId', 'hash'], true);
+        $this->createIndex(null, Table::ISSUES, ['siteId', 'kind']);
+        $this->createIndex(null, Table::ISSUES, ['elementId']);
+        $this->createIndex(null, Table::ALERTS, ['siteId', 'kind']);
         $this->createIndex(null, Table::PAGES, ['elementId', 'siteId'], true);
         $this->createIndex(null, Table::PAGES, ['siteId', 'source', 'elementId']);
         $this->createIndex(null, Table::PAGES, ['siteId', 'liveFrom']);
@@ -288,6 +382,17 @@ class Install extends Migration
         $this->addForeignKey(null, Table::GSC_DAYS, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
         $this->addForeignKey(null, Table::GSC_PAGES, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
         $this->addForeignKey(null, Table::GSC_PAGES, ['elementId'], CraftTable::ELEMENTS, ['id'], 'CASCADE', null);
+        $this->addForeignKey(null, Table::ADDRESSES, ['forSiteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
+        $this->addForeignKey(null, Table::ADDRESSES, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
+        $this->addForeignKey(null, Table::ADDRESSES, ['elementId'], CraftTable::ELEMENTS, ['id'], 'CASCADE', null);
+        $this->addForeignKey(null, Table::LINKS, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
+        $this->addForeignKey(null, Table::LINKS, ['elementId'], CraftTable::ELEMENTS, ['id'], 'CASCADE', null);
+        $this->addForeignKey(null, Table::LINKS, ['fromId'], Table::ADDRESSES, ['id'], 'CASCADE', null);
+        $this->addForeignKey(null, Table::LINKS, ['addressId'], Table::ADDRESSES, ['id'], 'CASCADE', null);
+        $this->addForeignKey(null, Table::AUDITS, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
+        $this->addForeignKey(null, Table::ISSUES, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
+        $this->addForeignKey(null, Table::ISSUES, ['elementId'], CraftTable::ELEMENTS, ['id'], 'CASCADE', null);
+        $this->addForeignKey(null, Table::ALERTS, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
         $this->addForeignKey(null, Table::PAGES, ['elementId'], CraftTable::ELEMENTS, ['id'], 'CASCADE', null);
         $this->addForeignKey(null, Table::PAGES, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
         $this->addForeignKey(null, Table::SITES, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');

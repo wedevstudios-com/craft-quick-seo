@@ -44,6 +44,8 @@ class Scheduler extends Component
                 'searchConsole' => static fn(): int => $plugin->getSearchConsole()->syncDue(),
                 'searchConsoleDays' => static fn(): int => $plugin->getSearchConsole()->purge(),
                 'indexMonitor' => static fn(): int => $plugin->getIndexMonitor()->queueDue(),
+                'audits' => static fn(): int => $plugin->getAudits()->queueDue(),
+                'alerts' => static fn(): int => $plugin->getAlerts()->check(),
                 'aiTraffic' => static fn(): int => $plugin->getAiTraffic()->purge(),
             ];
             foreach ($steps as $name => $step) {

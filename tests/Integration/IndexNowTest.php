@@ -209,7 +209,7 @@ it('serves the key', function() {
 it('does scheduled work once at a time, and goes on when a step fails', function() {
     $scheduler = Plugin::getInstance()->getScheduler();
     expect($scheduler->lastRun())->toBeNull()
-        ->and($scheduler->run())->toBe(['indexNow' => 0, 'notFound' => 0, 'searchConsole' => 0, 'searchConsoleDays' => 0, 'indexMonitor' => 0, 'aiTraffic' => 0])
+        ->and($scheduler->run())->toBe(['indexNow' => 0, 'notFound' => 0, 'searchConsole' => 0, 'searchConsoleDays' => 0, 'indexMonitor' => 0, 'audits' => 0, 'alerts' => 0, 'aiTraffic' => 0])
         ->and($scheduler->lastRun())->toBeGreaterThan(time() - 10);
 
     Plugin::getInstance()->set('indexNow', new class() extends IndexNow {
@@ -218,7 +218,7 @@ it('does scheduled work once at a time, and goes on when a step fails', function
             throw new RuntimeException('Broken');
         }
     });
-    expect($scheduler->run())->toBe(['indexNow' => 'Broken', 'notFound' => 0, 'searchConsole' => 0, 'searchConsoleDays' => 0, 'indexMonitor' => 0, 'aiTraffic' => 0]);
+    expect($scheduler->run())->toBe(['indexNow' => 'Broken', 'notFound' => 0, 'searchConsole' => 0, 'searchConsoleDays' => 0, 'indexMonitor' => 0, 'audits' => 0, 'alerts' => 0, 'aiTraffic' => 0]);
 });
 
 it('catches up while somebody uses the control panel', function() {

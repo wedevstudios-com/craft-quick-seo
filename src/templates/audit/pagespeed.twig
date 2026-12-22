@@ -1,0 +1,89 @@
+{# How fast Google finds the home page and a page of each section. #}
+{% extends 'quick-seo/audit/_layout.twig' %}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% set words = {good: 'Good'|t('quick-seo'), warn: 'Needs work'|t('quick-seo'), bad: 'Poor'|t('quick-seo')} %}
+
+{% block content %}
+  <div class="qs-report">
+    {% if not isSetUp %}
+      <section class="qs-card" aria-labelledby="speed-heading">
+        <h2 id="speed-heading">{{ 'See how fast your pages are'|t('quick-seo') }}</h2>
+        <p>{{ 'Google PageSpeed Insights loads a page like a phone does and says what slows it down. For well-visited sites it also shows how fast the page was for real people. It’s free, with an API key of your own.'|t('quick-seo') }}</p>
+        {% if canSetUp %}
+          <p><a class="btn submit" href="{{ cpUrl('quick-seo/settings/audit') }}#pagespeed">{{ 'Set up PageSpeed'|t('quick-seo') }}</a></p>
+        {% else %}
+          <p>{{ 'Ask an administrator to set it up.'|t('quick-seo') }}</p>
+        {% endif %}
+      </section>
+    {% else %}
+      {% if not isPublic %}{{ ui.note('info', 'Google can only measure pages on the public internet, and this copy of the site isn’t.'|t('quick-seo')) }}{% endif %}
+      {% if isMeasuring %}{{ ui.note('info', 'Google is measuring your pages. That takes some minutes.'|t('quick-seo')) }}{% endif %}
+      {% if not pages %}
+        <section class="qs-card" aria-labelledby="speed-heading">
+          <h2 id="speed-heading">{{ 'Not measured yet'|t('quick-seo') }}</h2>
+          <p>{{ 'Google measures the home page and the newest page of each large section, since pages of a section mostly share a template. That happens after an audit, once a month at most, or whenever you ask.'|t('quick-seo') }}</p>
+        </section>
+      {% endif %}
+      {% for page in pages %}
+        {% set view = page.view %}
+        <section class="qs-card" aria-labelledby="page-{{ loop.index }}">
+          <div class="qs-card-head">
+            <h2 id="page-{{ loop.index }}">{% if page.editUrl %}<a href="{{ page.editUrl }}">{{ page.title }}</a>{% else %}{{ page.title }}{% endif %}</h2>
+            <a class="light" href="{{ page.url }}" target="_blank" rel="noopener">{{ page.url }}</a>
+          </div>
+          {% if view.isWaiting ?? false %}
+            <p>{{ 'Waiting for Google.'|t('quick-seo') }}</p>
+          {% elseif view.problem ?? false %}
+            {{ ui.note('warn', view.problem) }}
+          {% else %}
+            <div class="qs-speed">
+              <div class="qs-health" data-state="{{ view.kind }}">
+                <p class="qs-ring" style="--value: {{ view.score }}"><strong>{{ view.score }}</strong><span class="visually-hidden"> {{ 'out of 100'|t('quick-seo') }}</span></p>
+                <div>
+                  {{ ui.status(view.kind, words[view.kind]) }}
+                  {% if view.change is not null and view.change != 0 %}
+                    <p class="light">{{ view.change > 0
+                      ? '{number, plural, one{# point} other{# points}} up since last time'|t('quick-seo', {number: view.change})
+                      : '{number, plural, one{# point} other{# points}} down since last time'|t('quick-seo', {number: view.change|abs}) }}</p>
+                  {% endif %}
+                </div>
+              </div>
+              <div class="qs-group">
+                <h3>{{ 'For real visitors'|t('quick-seo') }}</h3>
+                {% if view.metrics %}
+                  <dl class="qs-facts-list">
+                    {% for metric in view.metrics %}
+                      <div><dt>{{ metric.label }}</dt><dd><strong>{{ metric.value }}</strong> {{ ui.status(metric.kind, words[metric.kind]) }}</dd></div>
+                    {% endfor %}
+                  </dl>
+                  <p class="light">{{ view.isSite
+                    ? 'For the whole site, since too few people opened this page. From people with Chrome in the last 28 days.'|t('quick-seo')
+                    : 'From people with Chrome in the last 28 days.'|t('quick-seo') }}</p>
+                {% else %}
+                  <p>{{ 'Google has no figures: too few people with Chrome came here in the last 28 days.'|t('quick-seo') }}</p>
+                {% endif %}
+              </div>
+              {% if view.lab %}
+                <div class="qs-group">
+                  <h3>{{ 'In Google’s test'|t('quick-seo') }}</h3>
+                  <dl class="qs-facts-list">
+                    {% for label, value in view.lab %}<div><dt>{{ label }}</dt><dd><strong>{{ value }}</strong></dd></div>{% endfor %}
+                  </dl>
+                </div>
+              {% endif %}
+            </div>
+            {% if view.tips %}
+              <div>
+                <h3>{{ 'What would help most'|t('quick-seo') }}</h3>
+                <ul class="qs-queries qs-tips">
+                  {% for tip in view.tips %}<li>{{ tip.title }}{% if tip.value %} <span class="light">{{ tip.value }}</span>{% endif %}</li>{% endfor %}
+                </ul>
+              </div>
+            {% endif %}
+          {% endif %}
+        </section>
+      {% endfor %}
+      {% if date and pages %}<p class="light">{{ 'Measured on {date} with Google PageSpeed Insights, as on a phone.'|t('quick-seo', {date: date|date('medium')}) }}</p>{% endif %}
+    {% endif %}
+  </div>
+{% endblock %}

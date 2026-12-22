@@ -11,6 +11,7 @@ use craft\helpers\Json;
 use craft\helpers\UrlHelper;
 use craft\models\Site;
 use DateTime;
+use wedevstudios\quickseo\audit\Kinds;
 use wedevstudios\quickseo\db\Table;
 use wedevstudios\quickseo\helpers\Indexing;
 use wedevstudios\quickseo\helpers\OtherPlugins;
@@ -52,6 +53,7 @@ class Overview extends Component
                 }
             }
         }
+        $this->addAlerts($site, $check, $add);
         foreach (OtherPlugins::withTags() as $name) {
             $add('warn', Craft::t('quick-seo', '{plugin} adds tags to your pages too', ['plugin' => $name]), Craft::t('quick-seo', 'Search engines then find everything twice. Switch one of them off.'));
         }
@@ -97,6 +99,43 @@ class Overview extends Component
         usort($steps, static fn(array $a, array $b): int => ['bad' => 0, 'warn' => 1, 'info' => 2][$a['state']] <=> ['bad' => 0, 'warn' => 1, 'info' => 2][$b['state']]);
 
         return $steps;
+    }
+
+    /**
+     * What the last audit and the alerts say that matters most.
+     *
+     * @param array{date: string, url: string, error: ?string, robots: ?string, sitemap: ?string}|null $check
+     * @param callable(string, string, string, ?string, ?string): void $add
+     */
+    private function addAlerts(Site $site, ?array $check, callable $add): void
+    {
+        $plugin = Plugin::getInstance();
+        $places = [
+            Alerts::HOME => true,
+            Alerts::SITEMAP => !isset($check['sitemap']),
+            Alerts::MISSING => Permissions::can(Permissions::VIEW_REDIRECTS),
+            Alerts::TRAFFIC => Permissions::can(Permissions::VIEW_SEARCH_CONSOLE),
+        ];
+        foreach ($plugin->getAlerts()->open((int)$site->id) as $alert) {
+            if ($places[$alert['kind']] ?? false) {
+                $words = Alerts::describe($alert['kind'], $alert['data'], false);
+                $isBad = in_array($alert['kind'], [Alerts::HOME, Alerts::SITEMAP], true);
+                $add($isBad ? 'bad' : 'warn', $words['title'], $words['text'], $words['path'] !== 'quick-seo' ? Craft::t('quick-seo', 'See more') : null, $words['path'] !== 'quick-seo' ? UrlHelper::cpUrl($words['path'], ['site' => $site->handle]) : null);
+            }
+        }
+        $user = Craft::$app->getUser()->getIdentity();
+        $counts = $plugin->getAuditIssues()->counts((int)$site->id, $user !== null ? $plugin->getPageIndex()->sourcesFor($user) : []);
+        // The check of the head has the files already.
+        $kinds = array_diff(array_intersect(array_keys($counts), Kinds::all(Kinds::BAD)), ['robots', 'sitemap']);
+        if ($kinds !== []) {
+            $add(
+                'bad',
+                Craft::t('quick-seo', '{number, plural, one{The audit has an important finding} other{The audit has # important findings}}', ['number' => count($kinds)]),
+                implode(' · ', array_map(static fn(string $kind): string => Kinds::describe($kind)['title'], array_slice($kinds, 0, 3))),
+                Craft::t('quick-seo', 'Open the audit'),
+                UrlHelper::cpUrl('quick-seo/audit', ['site' => $site->handle]),
+            );
+        }
     }
 
     /**
@@ -194,6 +233,7 @@ class Overview extends Component
             $step(Craft::t('quick-seo', 'Tags appear in the page head'), $check !== null && $check['error'] === null, true, 'quick-seo/setup/check'),
             $step(Craft::t('quick-seo', 'Sitemap and robots.txt can be read'), $check !== null && !isset($check['robots']) && !isset($check['sitemap']) && $plugin->getSettings()->sitemap, $canSetUp, 'quick-seo/settings/sitemaps'),
             $step(Craft::t('quick-seo', 'Search Console'), $plugin->getGoogle()->isConnected() && $plugin->getSearchConsole()->stateOf((int)$site->id) !== null, Permissions::can(Permissions::MANAGE_CONNECTIONS), 'quick-seo/settings/google'),
+            $step(Craft::t('quick-seo', 'Alerts when something goes wrong'), $plugin->getAlerts()->channels() !== [], $canSetUp, 'quick-seo/settings/alerts'),
         ];
     }
 

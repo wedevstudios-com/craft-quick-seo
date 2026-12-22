@@ -770,8 +770,8 @@
 .qs-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .qs-copy code { padding: 6px 10px; border-radius: var(--qs-radius); background: var(--qs-soft); overflow-wrap: anywhere; user-select: all; }
 
-.qs-google { display: grid; gap: 10px; }
-.qs-google-answer {
+.qs-later { display: grid; gap: 10px; }
+.qs-later-answer {
   display: grid;
   gap: 12px;
   padding: 14px 16px;
@@ -781,7 +781,11 @@
 
   & p { margin: 0; }
 }
-.qs-google-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.qs-later-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.qs-later-links { margin-block-start: 28px; }
+.qs-link-list { display: grid; gap: 8px; margin: 6px 0 0; padding: 0; list-style: none; }
+.qs-link-list li { overflow-wrap: anywhere; }
+.qs-link-list q { display: block; color: var(--qs-muted); }
 /* Craft 6 has no styles for a plain button in a field. */
 .qs-button {
   min-block-size: 32px;
@@ -796,7 +800,7 @@
   &:hover { background: light-dark(#bfcad7, #525e6b); }
   &:focus-visible { outline: 2px solid var(--qs-link); outline-offset: 2px; }
 }
-.qs-google-ask [aria-disabled="true"] { opacity: .6; cursor: progress; }
+.qs-later-ask [aria-disabled="true"] { opacity: .6; cursor: progress; }
 .qs-page-figures {
   display: flex;
   flex-wrap: wrap;
@@ -974,4 +978,99 @@
 .slideout.cp-legacy:has(quick-seo-redirect) {
   & > .so-body { flex: 1; padding: var(--c-spacing-lg, 24px); overflow: hidden auto; }
   & > .so-footer { display: flex; justify-content: flex-end; padding: var(--c-spacing-sm, 8px) var(--c-spacing-lg, 24px); border-block-start: 1px solid var(--qs-line); }
+}
+
+/* Audit */
+quick-seo-audit { display: block; }
+[data-audit-act][hidden] { display: none !important; }
+:is([data-audit-act], [data-ignore], [data-more], [data-test-alert])[aria-disabled="true"] { opacity: .6; cursor: progress; }
+.qs-running {
+  margin-block-end: 18px;
+
+  & progress { inline-size: 100%; accent-color: var(--qs-link); }
+}
+.qs-findings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+
+  & h3 { margin-block-end: 4px; }
+  & details { border-block-end: 1px solid var(--qs-line); }
+  & details > [data-kind-rows] { padding-block-end: 14px; }
+  & [data-kind-rows] > p { margin-block-start: 10px; }
+  & summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 4px 14px;
+    padding-block: 13px;
+    border-radius: var(--qs-radius);
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker { display: none; }
+    &:focus-visible { outline: 2px solid var(--qs-link); outline-offset: 2px; }
+    &:hover .qs-chevron { background: var(--qs-track); }
+  }
+  & details[open] .qs-chevron svg { rotate: 180deg; }
+}
+.qs-finding-icon { align-self: start; color: var(--qs-state); }
+.qs-finding-name > * { display: block; }
+.qs-chevron {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: var(--qs-radius);
+  background: var(--qs-tag);
+}
+.qs-col-ignore { inline-size: 1%; text-align: end; white-space: nowrap; }
+/* On a phone the table scrolls sideways instead of breaking addresses into pieces of a few letters. */
+:is(.qs-findings, .qs-report) .qs-table-wrap :is(th, td).qs-break { min-inline-size: 9rem; }
+.qs .qs-elsewhere { min-inline-size: 640px; }
+.qs-speed { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); align-items: start; gap: 18px 28px; }
+.qs-facts-list {
+  display: grid;
+  margin: 0;
+
+  & div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding-block: 5px; border-block-end: 1px solid var(--qs-line); }
+  & dt { font-weight: 400; }
+  & dd { display: flex; align-items: center; gap: 8px; margin: 0; }
+}
+.qs-tips { display: grid; gap: 6px; list-style: disc; }
+.qs-health {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 20px;
+
+  & > div { display: grid; flex: 1 1 110px; justify-items: start; gap: 6px; }
+}
+/* The number says it; the ring around it is only a picture of the number. */
+.qs-ring {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 104px;
+  block-size: 104px;
+
+  & strong { font-size: 2em; }
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(var(--qs-state) calc(var(--value) * 1%), var(--qs-track) 0);
+    mask: radial-gradient(closest-side, transparent calc(100% - 11px), #000 calc(100% - 10px));
+  }
+}
+
+@container (width < 520px) {
+  .qs-findings summary { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .qs-finding-count { grid-column: 2; grid-row: 2; color: var(--qs-muted); }
+  .qs-chevron { grid-column: 3; grid-row: 1 / span 2; }
+}
+@media (forced-colors: active) {
+  .qs-ring::before { background: conic-gradient(Highlight calc(var(--value) * 1%), GrayText 0); forced-color-adjust: none; }
+  .qs-chevron { border: 1px solid ButtonText; }
 }

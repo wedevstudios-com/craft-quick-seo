@@ -18,10 +18,14 @@ class InspectorController extends BaseCpController
         $url = trim((string)$this->request->getQueryParam('url', ''));
 
         return $this->asCpScreen()
-            ->title(Craft::t('quick-seo', 'Page inspector'))
+            ->title(Craft::t('quick-seo', 'Audit'))
             ->selectedSubnavItem('audit')
             ->crumbs([['label' => Craft::t('quick-seo', 'SEO'), 'url' => 'quick-seo']])
             ->contentTemplate('quick-seo/inspector/index', [
+                'tab' => 'inspector',
+                'site' => $this->requestedSite(),
+                'sites' => [],
+                'config' => [],
                 'url' => $url,
                 'result' => $url !== '' ? Plugin::getInstance()->getInspector()->inspect($url) : null,
                 'sourceLabels' => self::sourceLabels(),

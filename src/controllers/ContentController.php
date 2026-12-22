@@ -66,7 +66,7 @@ class ContentController extends BaseCpController
                 'criteria' => $criteria,
                 'filters' => $this->filters($counts),
                 'counts' => $counts,
-                'places' => $this->places($sources),
+                'places' => Plugin::getInstance()->getPageIndex()->places($sources),
                 'sorts' => [
                     'changed' => Craft::t('quick-seo', 'Last changed'),
                     'title' => Craft::t('quick-seo', 'Name'),
@@ -131,7 +131,7 @@ class ContentController extends BaseCpController
         $site = $this->requestedSite();
         $index = Plugin::getInstance()->getPageIndex();
         $criteria = $this->criteria($index->sourcesFor($this->user()));
-        $labels = $this->places(null);
+        $labels = Plugin::getInstance()->getPageIndex()->places(null);
         $lines = [['ID', 'Site', 'URL', 'Name', 'Section', 'Search title', 'Title written by hand', 'Search description', 'Description from', 'Hidden from search', 'In sitemap', 'Score']];
         for ($offset = 0; ; $offset += 500) {
             $rows = $index->find($site->id, $criteria, 500, $offset)['rows'];
@@ -170,7 +170,7 @@ class ContentController extends BaseCpController
         return [
             'filter' => in_array($text('show'), PageIndex::FILTERS, true) ? $text('show') : null,
             'search' => mb_substr($text('search'), 0, 100),
-            'source' => isset($this->places($sources)[$text('source')]) ? $text('source') : null,
+            'source' => isset(Plugin::getInstance()->getPageIndex()->places($sources)[$text('source')]) ? $text('source') : null,
             'sort' => in_array($text('sort'), PageIndex::SORTS, true) ? $text('sort') : 'changed',
             'sources' => $sources,
         ];
@@ -194,27 +194,6 @@ class ContentController extends BaseCpController
     }
 
     /**
-     * What pages can belong to, by the index's name for it.
-     *
-     * @param string[]|null $sources
-     * @return array<string, string>
-     */
-    private function places(?array $sources): array
-    {
-        $labels = [];
-        foreach (Plugin::getInstance()->getDefaults()->places() as $list) {
-            foreach ($list['places'] as $place) {
-                $source = "{$place['scope']}:{$place['uid']}";
-                if (!in_array($place['scope'], ['site', 'entryType'], true) && ($sources === null || in_array($source, $sources, true))) {
-                    $labels[$source] = $place['label'];
-                }
-            }
-        }
-
-        return $labels;
-    }
-
-    /**
      * @param array<int, array<string, mixed>> $rows
      * @param User|null $editor The user, when they may use the inputs
      * @return array<int, array<string, mixed>>
@@ -222,7 +201,7 @@ class ContentController extends BaseCpController
     private function rows(array $rows, Site $site, ?User $editor): array
     {
         $elements = ElementRows::load($rows, (int)$site->id);
-        $labels = $this->places(null);
+        $labels = Plugin::getInstance()->getPageIndex()->places(null);
         $list = [];
         foreach ($rows as $row) {
             $element = $elements[$row['elementId']] ?? null;

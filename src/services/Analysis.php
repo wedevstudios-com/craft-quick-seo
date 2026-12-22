@@ -15,6 +15,7 @@ use wedevstudios\quickseo\analysis\Messages;
 use wedevstudios\quickseo\analysis\Reader;
 use wedevstudios\quickseo\analysis\Report;
 use wedevstudios\quickseo\analysis\SearchChecks;
+use wedevstudios\quickseo\analysis\Structure;
 use wedevstudios\quickseo\analysis\TextChecks;
 use wedevstudios\quickseo\elements\Asset;
 use wedevstudios\quickseo\fields\SeoField;
@@ -39,7 +40,7 @@ class Analysis extends Component
     public function forElement(ElementInterface $element, ?array $summary = null): Report
     {
         $summary ??= Plugin::getInstance()->getPages()->summary($element);
-        [$facts, $checks, $ease, $words] = $this->readText($element);
+        [$facts, $checks, $ease, $structure] = $this->readText($element);
         $page = [
             'title' => $summary['title'],
             'description' => $summary['description'],
@@ -47,7 +48,7 @@ class Analysis extends Component
             'keywords' => SeoField::valueOf($element)->keywords,
         ];
 
-        return new Report([...SearchChecks::run($page, $facts), ...$checks], SearchChecks::others($page, $facts), $ease, $words);
+        return new Report([...SearchChecks::run($page, $facts), ...$checks], SearchChecks::others($page, $facts), $ease, $structure->words, [...array_values($structure->internalLinks), ...array_values($structure->externalLinks)]);
     }
 
     /**
@@ -91,6 +92,14 @@ class Analysis extends Component
     }
 
     /**
+     * What an element's own fields say, in order.
+     */
+    public function read(ElementInterface $element): Structure
+    {
+        return Reader::read($element, Plugin::getInstance()->getContent(), $this->hosts());
+    }
+
+    /**
      * What never changes while someone types.
      *
      * @return array{weights: array<string, int>, good: int, fair: int, imageType: string, messages: array<string, array{string, string}>, strings: array<string, mixed>}
@@ -101,13 +110,13 @@ class Analysis extends Component
     }
 
     /**
-     * @return array{array{address: ?string, intro: string, sentences: string[], headings: string[], alts: string[], forms: array<int, array{string, string}>}, Check[], ?int, int}
+     * @return array{array{address: ?string, intro: string, sentences: string[], headings: string[], alts: string[], forms: array<int, array{string, string}>}, Check[], ?int, Structure}
      */
     private function readText(ElementInterface $element): array
     {
         $content = Plugin::getInstance()->getContent();
         $language = Language::of((string)$element->getSite()->language);
-        $structure = Reader::read($element, $content, $this->hosts());
+        $structure = $this->read($element);
         $uri = (string)$element->uri;
         // The home page's address has no words, and a new draft has none of its own yet.
         $address = $uri !== '' && $uri !== Element::HOMEPAGE_URI && !str_contains($uri, '__temp_') ? $uri : null;
@@ -117,7 +126,7 @@ class Analysis extends Component
         $age = (new DateTime())->diff($changed);
         $checks = new TextChecks($structure, $language, $isArticle ? $content->authors($element) : null, $age->y * 12 + $age->m);
 
-        return [SearchChecks::facts($structure, $address, $language), $checks->run(), $checks->ease(), $structure->words];
+        return [SearchChecks::facts($structure, $address, $language), $checks->run(), $checks->ease(), $structure];
     }
 
     /**

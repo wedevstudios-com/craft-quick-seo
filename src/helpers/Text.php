@@ -2,6 +2,8 @@
 
 namespace wedevstudios\quickseo\helpers;
 
+use yii\helpers\Markdown;
+
 /**
  * Text helpers: cleaning what comes in, and turning content into plain text.
  */
@@ -37,6 +39,16 @@ final class Text
         $text = html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
         return trim((string)preg_replace('/[\s\x{00A0}\x{200B}\x{FEFF}]+/u', ' ', $text));
+    }
+
+    /**
+     * The HTML of a plain text that's written in Markdown, as many sites print such fields; null for any other text.
+     */
+    public static function fromMarkdown(string $text): ?string
+    {
+        $isMarkdown = preg_match('/!?\[[^\]\n]*\]\([^)\s]+(?:\s+"[^"\n]*")?\)|^#{1,6}\s+\S|(?<!\*)\*\*[^*\s][^*\n]*\*\*/mu', mb_scrub($text, 'UTF-8')) === 1;
+
+        return $isMarkdown ? Markdown::process(mb_scrub($text, 'UTF-8'), 'gfm') : null;
     }
 
     /**

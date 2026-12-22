@@ -55,6 +55,16 @@ three sites in two languages, sections, nested entries with and without URLs, im
 - Reports end on the last day Google has final figures for, never today, so its delay can't look like a drop.
 - Google's reasons for leaving a page out are words, not codes. `src/data/index-states.php` has those known now;
   any other is shown as Google writes it.
+- `services/Audits` opens every public page of a site as a visitor would, in steps of some seconds that can stop anywhere
+  or run twice. `audit/Probe` opens addresses: for other websites only public ones, connected to the very IP address that
+  was checked. `audit/PageChecks` judges one page, and what takes all pages (shared titles, pages nobody links to) is
+  worked out at the end. `audit/Kinds` lists everything an audit can find; `services/AuditIssues` keeps the findings, so
+  that one that's ignored stays ignored.
+- `services/Links` knows which page links where, from the fields when a page is saved and from the page itself when an
+  audit opens it. `services/LinkChecks` asks other websites, one at a time for each, whether their page is still there.
+- `services/Alerts` sends one message when something goes wrong and one when it's over. A webhook's address is a secret:
+  it's only ever the name of an environment variable, and no message or log has the address.
+- `services/PageSpeed` asks Google about a few pages. The key goes in a header, never in the address.
 - Everything with a schedule is a step in `services/Scheduler`: safe to repeat, and one failing step doesn't
   stop the others.
 - The control panel's scripts are ES modules without a build step. `text.js` fills in placeholders like
@@ -90,4 +100,11 @@ three sites in two languages, sections, nested entries with and without URLs, im
 - Craft 5 tells scripts about saved drafts with `Craft.ElementEditor`'s `afterSaveDraft`; Craft 6's entry page doesn't.
 - On Craft 6 the control panel's content is always inside a form of Craft's. A form of the plugin's own in there works,
   because the page is put together by a script, but selectors like `form:has(…)` find Craft's too.
+- `Plugins::savePluginSettings()` keeps only the settings it's given. Screens save through
+  `BaseSettingsController::store()`, which adds what the others have saved.
+- The queue on Craft 6 runs one job for each request from the browser, so a long audit moves on without a worker only
+  while somebody has its screen open.
+- Craft 6 has Guzzle 8 and Craft 5 has Guzzle 7. What's in an exception differs, so `audit/Probe` notes answers and errors
+  while they come in.
+- Many sites print plain text fields as Markdown, so `Text::fromMarkdown()` reads such a text as visitors see it.
 - Craft's `Query::scalar()` turns decimal numbers into whole ones.

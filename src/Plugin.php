@@ -46,8 +46,11 @@ use wedevstudios\quickseo\integrations\Blitz;
 use wedevstudios\quickseo\models\Settings;
 use wedevstudios\quickseo\schema\ProductItem;
 use wedevstudios\quickseo\services\AiTraffic;
+use wedevstudios\quickseo\services\Alerts;
 use wedevstudios\quickseo\services\Alternates;
 use wedevstudios\quickseo\services\Analysis;
+use wedevstudios\quickseo\services\AuditIssues;
+use wedevstudios\quickseo\services\Audits;
 use wedevstudios\quickseo\services\Breadcrumbs;
 use wedevstudios\quickseo\services\Caches;
 use wedevstudios\quickseo\services\Content;
@@ -60,6 +63,8 @@ use wedevstudios\quickseo\services\Identities;
 use wedevstudios\quickseo\services\IndexMonitor;
 use wedevstudios\quickseo\services\IndexNow;
 use wedevstudios\quickseo\services\Inspector;
+use wedevstudios\quickseo\services\LinkChecks;
+use wedevstudios\quickseo\services\Links;
 use wedevstudios\quickseo\services\LlmsTxt;
 use wedevstudios\quickseo\services\MarkdownViews;
 use wedevstudios\quickseo\services\NotFound;
@@ -68,6 +73,7 @@ use wedevstudios\quickseo\services\PageEditor;
 use wedevstudios\quickseo\services\PageIndex;
 use wedevstudios\quickseo\services\PageMoves;
 use wedevstudios\quickseo\services\Pages;
+use wedevstudios\quickseo\services\PageSpeed;
 use wedevstudios\quickseo\services\Placeholders;
 use wedevstudios\quickseo\services\Previews;
 use wedevstudios\quickseo\services\RedirectFiles;
@@ -112,8 +118,11 @@ class Plugin extends BasePlugin
         return [
             'components' => [
                 'aiTraffic' => AiTraffic::class,
+                'alerts' => Alerts::class,
                 'alternates' => Alternates::class,
                 'analysis' => Analysis::class,
+                'auditIssues' => AuditIssues::class,
+                'audits' => Audits::class,
                 'breadcrumbs' => Breadcrumbs::class,
                 'caches' => Caches::class,
                 'content' => Content::class,
@@ -126,6 +135,8 @@ class Plugin extends BasePlugin
                 'indexMonitor' => IndexMonitor::class,
                 'indexNow' => IndexNow::class,
                 'inspector' => Inspector::class,
+                'linkChecks' => LinkChecks::class,
+                'links' => Links::class,
                 'llmsTxt' => LlmsTxt::class,
                 'markdownViews' => MarkdownViews::class,
                 'notFound' => NotFound::class,
@@ -134,6 +145,7 @@ class Plugin extends BasePlugin
                 'pageIndex' => PageIndex::class,
                 'pageMoves' => PageMoves::class,
                 'pages' => Pages::class,
+                'pageSpeed' => PageSpeed::class,
                 'placeholders' => Placeholders::class,
                 'previews' => Previews::class,
                 'redirectFiles' => RedirectFiles::class,
@@ -342,6 +354,36 @@ class Plugin extends BasePlugin
         return $this->get('sitemaps');
     }
 
+    public function getAlerts(): Alerts
+    {
+        return $this->get('alerts');
+    }
+
+    public function getAudits(): Audits
+    {
+        return $this->get('audits');
+    }
+
+    public function getAuditIssues(): AuditIssues
+    {
+        return $this->get('auditIssues');
+    }
+
+    public function getLinkChecks(): LinkChecks
+    {
+        return $this->get('linkChecks');
+    }
+
+    public function getLinks(): Links
+    {
+        return $this->get('links');
+    }
+
+    public function getPageSpeed(): PageSpeed
+    {
+        return $this->get('pageSpeed');
+    }
+
     public function getCpNavItem(): ?array
     {
         $item = parent::getCpNavItem();
@@ -388,7 +430,7 @@ class Plugin extends BasePlugin
             $items['content'] = ['label' => Craft::t(self::HANDLE, 'Content'), 'url' => 'quick-seo/content'];
         }
         if (Permissions::can(Permissions::VIEW_OVERVIEW)) {
-            $items['audit'] = ['label' => Craft::t(self::HANDLE, 'Audit'), 'url' => 'quick-seo/audit/inspector'];
+            $items['audit'] = ['label' => Craft::t(self::HANDLE, 'Audit'), 'url' => 'quick-seo/audit'];
         }
         if (Permissions::can(Permissions::VIEW_REDIRECTS)) {
             $items['redirects'] = ['label' => Craft::t(self::HANDLE, 'Redirects'), 'url' => 'quick-seo/redirects'];
@@ -521,6 +563,8 @@ class Plugin extends BasePlugin
         ClassEvents::on(Sites::class, Sites::EVENT_AFTER_SAVE_SITE, static function(): void {
             self::getInstance()->getCaches()->invalidateAll();
             self::getInstance()->getAnalysis()->forgetSites();
+            self::getInstance()->getAudits()->forgetSites();
+            self::getInstance()->getLinks()->forgetSites();
             self::getInstance()->getPageIndex()->rebuild();
         });
     }
@@ -626,6 +670,9 @@ class Plugin extends BasePlugin
                 $event->rules['quick-seo/content'] = 'quick-seo/content/index';
                 $event->rules['quick-seo/ai-search'] = 'quick-seo/ai-search/index';
                 $event->rules['quick-seo/search-console'] = 'quick-seo/search-console/index';
+                $event->rules['quick-seo/audit'] = 'quick-seo/audit/index';
+                $event->rules['quick-seo/audit/links'] = 'quick-seo/audit/links';
+                $event->rules['quick-seo/audit/pagespeed'] = 'quick-seo/audit/page-speed';
                 $event->rules['quick-seo/audit/inspector'] = 'quick-seo/inspector/index';
                 $event->rules['quick-seo/defaults'] = 'quick-seo/defaults/index';
                 $event->rules['quick-seo/defaults/<scope:(section|entryType|categoryGroup|productType)>/<uid:[a-f0-9\-]{36}>'] = 'quick-seo/defaults/index';
@@ -642,7 +689,7 @@ class Plugin extends BasePlugin
                 $event->rules['quick-seo/settings/ai'] = 'quick-seo/settings/ai';
                 $event->rules['quick-seo/settings/google'] = 'quick-seo/google/index';
                 $event->rules['quick-seo/settings/google/callback'] = 'quick-seo/google/callback';
-                $event->rules['quick-seo/settings/<section:sitemaps|redirects|indexnow>'] = 'quick-seo/settings/index';
+                $event->rules['quick-seo/settings/<section:sitemaps|redirects|indexnow|audit|alerts>'] = 'quick-seo/settings/index';
             }
         );
     }

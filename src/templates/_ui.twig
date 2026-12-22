@@ -67,16 +67,16 @@
   {% endif %}
 {% endmacro %}
 
-{# A page's score as a state. #}
-{% macro score(score) %}
+{# A score as a state. #}
+{% macro score(score, withNumber = true) %}
   {%- import _self as ui -%}
   {%- if score is null -%}
     <span class="qs-status" data-state="none">{{ 'Not scored yet'|t('quick-seo') }}</span>
   {%- elseif score >= 70 -%}
-    {{ ui.status('good', 'Good'|t('quick-seo'), score) }}
+    {{ ui.status('good', 'Good'|t('quick-seo'), withNumber ? score) }}
   {%- elseif score >= 40 -%}
-    {{ ui.status('warn', 'Needs work'|t('quick-seo'), score) }}
+    {{ ui.status('warn', 'Needs work'|t('quick-seo'), withNumber ? score) }}
   {%- else -%}
-    {{ ui.status('bad', 'Poor'|t('quick-seo'), score) }}
+    {{ ui.status('bad', 'Poor'|t('quick-seo'), withNumber ? score) }}
   {%- endif -%}
 {%- endmacro %}

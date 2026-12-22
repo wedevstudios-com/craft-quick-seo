@@ -70,7 +70,8 @@ it('finds pages without a description, hidden pages and pages with the same titl
     setSeo('history', ['title' => 'Same title', 'noindex' => true]);
     indexAll();
 
-    expect(found(['filter' => 'no-description']))->toContain('History')->not->toContain('About us')
+    // Nobody sees the description of a hidden page.
+    expect(found(['filter' => 'no-description']))->not->toContain('History')->not->toContain('About us')
         ->and(found(['filter' => 'hidden']))->toBe(['History'])
         // What search engines can't see doesn't compete.
         ->and(array_values(array_diff(found(['filter' => 'same-title']), ['News'])))->toEqualCanonicalizing(['About us', 'Team'])

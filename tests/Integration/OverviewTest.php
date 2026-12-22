@@ -56,7 +56,7 @@ it('lists what to do, the worst first', function() {
 it('knows what is set up', function() {
     Craft::$app->getUser()->setIdentity(savedUserWith('viewer', 'accessCp', Permissions::VIEW_OVERVIEW));
     $setup = array_column(overviewOf('setup'), null, 'label');
-    expect(array_column($setup, 'isDone'))->toBe([true, false, Plugin::getInstance()->getDefaults()->areChanged(), false, false, false])
+    expect(array_column($setup, 'isDone'))->toBe([true, false, Plugin::getInstance()->getDefaults()->areChanged(), false, false, false, false])
         // Nobody gets links to screens they can't open.
         ->and($setup['Site name and logo']['url'])->toBeNull();
 
@@ -68,7 +68,10 @@ it('knows what is set up', function() {
     Plugin::getInstance()->getOverview()->checkHead(Craft::$app->getSites()->getPrimarySite());
     Plugin::getInstance()->getDefaults()->save('site', null, null, ['separator' => '|']);
     Plugin::getInstance()->getIdentities()->save(SeedProject::siteId('default'), SiteIdentity::from(['name' => 'Northwind', 'logo' => SeedProject::element('launch')->getFieldValue('qsImage')->one()->id]));
-    expect(array_column(overviewOf('setup'), 'isDone'))->toBe([true, true, true, true, true, false]);
+    expect(array_column(overviewOf('setup'), 'isDone'))->toBe([true, true, true, true, true, false, false]);
+
+    Plugin::getInstance()->getSettings()->alertEmails = 'seo@example.test';
+    expect(array_column(overviewOf('setup'), 'isDone', 'label')['Alerts when something goes wrong'])->toBeTrue();
 });
 
 it('adds the SEO field to entry types that miss it', function() {

@@ -9,6 +9,7 @@ use wedevstudios\quickseo\analysis\Reader;
 use wedevstudios\quickseo\analysis\Structure;
 use wedevstudios\quickseo\fields\SeoField;
 use wedevstudios\quickseo\helpers\Permissions;
+use wedevstudios\quickseo\helpers\Text;
 use wedevstudios\quickseo\Plugin;
 use wedevstudios\quickseo\services\Analysis;
 use wedevstudios\quickseo\services\Content;
@@ -185,6 +186,30 @@ it('reads rich text of CKEditor as it’s stored', function() {
         ->and(array_column($structure->headings(), 'text'))->toBe(['Tools'])
         ->and(array_map(count(...), [$structure->internalLinks, $structure->externalLinks, $structure->images]))->toBe([1, 0, 1]);
 })->skip(fn() => !class_exists(RichText::class) || CraftApp::isCraft6(), 'CKEditor isn’t installed.');
+
+it('reads plain text that’s written in Markdown as a visitor sees it', function(string $text, ?string $plain) {
+    $html = Text::fromMarkdown($text);
+
+    expect($html === null ? null : Text::plain($html))->toBe($plain);
+})->with([
+    'a link' => ['See [last year’s](/about/old-routes "Old") routes.', 'See last year’s routes.'],
+    'a picture' => ['A ride ![Bikes](/bikes.jpg)', 'A ride'],
+    'a heading' => ["## Tools\n\nBring a pump.", 'Tools Bring a pump.'],
+    'strong words' => ['Bring **two** tubes.', 'Bring two tubes.'],
+    'plain text' => ["Two * three * four, #1 of [all] (really).\n\nSee /about.", null],
+    'broken text' => ["[a](\xB1) b", 'a b'],
+]);
+
+it('reads Markdown in a plain text field', function() {
+    $field = new craft\fields\PlainText(['handle' => 'body', 'name' => 'Body', 'multiline' => true]);
+    $structure = readRichText($field, "## Tools\n\nYou need [a brush](/about/brushes) and ![](/oil.jpg) oil.\n\n- One\n- Two\n");
+
+    expect(array_column($structure->headings(), 'text'))->toBe(['Tools'])
+        ->and($structure->text())->toContain('You need a brush and')->not->toContain('brushes')
+        ->and(array_map(count(...), [$structure->internalLinks, $structure->images]))->toBe([1, 1])
+        ->and($structure->lists)->toBe(1)
+        ->and(readRichText($field, 'Only words.')->hasMarkupField)->toBeFalse();
+});
 
 it('reads Craft 6’s Markdown', function() {
     $class = 'CraftCms\\Cms\\Field\\Markdown';

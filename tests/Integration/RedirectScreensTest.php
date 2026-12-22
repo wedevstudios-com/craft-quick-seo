@@ -108,7 +108,7 @@ it('keeps people to the sites they may edit', function() {
     $german = ruleInPlace(['source' => '/nur-deutsch', 'siteId' => SeedProject::siteId('qsDe')]);
     $now = Db::prepareDateForDb(new DateTime());
     foreach (['default' => '/missing-default', 'qsDe' => '/fehlt'] as $site => $path) {
-        Db::insert(Table::NOT_FOUND, ['siteId' => SeedProject::siteId($site), 'path' => $path, 'pathHash' => Addresses::hash($path), 'hits' => 1, 'lastHit' => $now]);
+        Db::insert(Table::NOT_FOUND, ['siteId' => SeedProject::siteId($site), 'path' => $path, 'pathHash' => Addresses::hash($path), 'hits' => 1, 'lastHit' => $now, 'day' => gmdate('Y-m-d')]);
     }
     asGermanEditor(function(string $name, int $siteId) use ($default, $all, $german) {
         $list = (string)Web::cp($name, 'quick-seo/redirects')->getBody();

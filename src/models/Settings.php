@@ -5,6 +5,7 @@ namespace wedevstudios\quickseo\models;
 use Craft;
 use craft\base\Model;
 use wedevstudios\quickseo\helpers\Text;
+use wedevstudios\quickseo\services\Alerts;
 
 /**
  * The plugin's general settings. They are in project config, and `config/quick-seo.php` can override them.
@@ -16,6 +17,12 @@ class Settings extends Model
     public const DELETED_GONE = 'gone';
     public const DELETED_PARENT = 'parent';
     public const DELETED_NOTHING = 'nothing';
+
+    /** When sites are audited by themselves. */
+    public const AUDIT_NEVER = 'never';
+    public const AUDIT_DAILY = 'daily';
+    public const AUDIT_WEEKLY = 'weekly';
+    public const AUDIT_MONTHLY = 'monthly';
 
     /** Whether the plugin adds its tags to every page's head by itself. */
     public bool $automaticHead = true;
@@ -80,6 +87,24 @@ class Settings extends Model
     /** Whether Google's index is asked about each page, a part of them every day. */
     public bool $indexMonitor = true;
 
+    /** How often sites are audited by themselves. */
+    public string $auditSchedule = self::AUDIT_WEEKLY;
+
+    /** Whether audits open the pages on other websites that this one links to, to see if they're still there. */
+    public bool $checkLinks = true;
+
+    /** The environment variable that has the key for Google's PageSpeed Insights. */
+    public string $pageSpeedKey = '$QUICK_SEO_PAGESPEED_KEY';
+
+    /** Who gets alerts: e-mail addresses, or an environment variable that has them, with commas between. */
+    public string $alertEmails = '';
+
+    /** The environment variable that has the address of a webhook that gets alerts, in Slack, Discord or elsewhere. */
+    public string $alertWebhook = '';
+
+    /** @var string[] What nobody is alerted about. */
+    public array $mutedAlerts = [];
+
     /** Whether uninstalling the plugin deletes its data. */
     public bool $deleteDataOnUninstall = false;
 
@@ -104,7 +129,22 @@ class Settings extends Model
             }
             $values['sitemapPages'] = array_values($pages);
         }
+        if (isset($values['mutedAlerts'])) {
+            $values['mutedAlerts'] = array_values(array_intersect(Alerts::KINDS, (array)$values['mutedAlerts']));
+        }
         parent::setAttributes($values, $safeOnly);
+    }
+
+    private function checkEmails(): void
+    {
+        if (preg_match('/^\$\w+$/', $this->alertEmails)) {
+            return;
+        }
+        foreach (array_filter(array_map(trim(...), explode(',', $this->alertEmails))) as $address) {
+            if (!filter_var($address, FILTER_VALIDATE_EMAIL)) {
+                $this->addError('alertEmails', Craft::t('quick-seo', '“{address}” isn’t an email address.', ['address' => $address]));
+            }
+        }
     }
 
     /**
@@ -126,13 +166,18 @@ class Settings extends Model
     protected function defineRules(): array
     {
         return [
-            [['automaticHead', 'alternatesAcrossGroups', 'jsonEndpoint', 'sitemap', 'sitemapImages', 'robotsTxt', 'indexNow', 'logNotFound', 'llmsTxt', 'markdownViews', 'apiCatalog', 'aiTraffic', 'indexMonitor', 'deleteDataOnUninstall'], 'boolean'],
-            [['googleClientId', 'googleClientSecret'], 'trim'],
+            [['automaticHead', 'alternatesAcrossGroups', 'jsonEndpoint', 'sitemap', 'sitemapImages', 'robotsTxt', 'indexNow', 'logNotFound', 'llmsTxt', 'markdownViews', 'apiCatalog', 'aiTraffic', 'indexMonitor', 'checkLinks', 'deleteDataOnUninstall'], 'boolean'],
+            [['googleClientId', 'googleClientSecret', 'pageSpeedKey', 'alertEmails', 'alertWebhook'], 'trim'],
             [['googleClientId'], 'string', 'max' => 200],
             [['googleClientSecret'], 'match', 'pattern' => '/^\$\w+$/', 'message' => Craft::t('quick-seo', 'Enter the name of an environment variable, such as {example}. The secret itself would end up in your project config files.', ['example' => '$QUICK_SEO_GOOGLE_CLIENT_SECRET'])],
+            [['pageSpeedKey'], 'match', 'pattern' => '/^\$\w+$/', 'message' => Craft::t('quick-seo', 'Enter the name of an environment variable, such as {example}. The key itself would end up in your project config files.', ['example' => '$QUICK_SEO_PAGESPEED_KEY'])],
+            [['alertWebhook'], 'match', 'pattern' => '/^\$\w+$/', 'message' => Craft::t('quick-seo', 'Enter the name of an environment variable, such as {example}. Whoever knows the address itself can post there.', ['example' => '$QUICK_SEO_ALERT_WEBHOOK'])],
+            [['alertEmails'], 'string', 'max' => 500],
+            [['alertEmails'], $this->checkEmails(...)],
+            [['auditSchedule'], 'in', 'range' => [self::AUDIT_NEVER, self::AUDIT_DAILY, self::AUDIT_WEEKLY, self::AUDIT_MONTHLY]],
             [['deletedPages'], 'in', 'range' => [self::DELETED_GONE, self::DELETED_PARENT, self::DELETED_NOTHING]],
             [['notFoundDays'], 'integer', 'min' => 1, 'max' => 730],
-            [['productionEnvironments', 'sitemapPages'], 'safe'],
+            [['productionEnvironments', 'sitemapPages', 'mutedAlerts'], 'safe'],
         ];
     }
 }

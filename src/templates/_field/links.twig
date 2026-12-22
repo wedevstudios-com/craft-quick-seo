@@ -1,0 +1,53 @@
+{# The links to and from one page, and which ones would make sense. Loaded by the field's script. #}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% macro page(row) %}
+  <a href="{{ row.editUrl ?? row.url }}"{% if not row.editUrl %} target="_blank" rel="noopener"{% endif %}>{{ row.title }}</a>
+{%- endmacro %}
+{% if problems %}
+  <div>
+    <h3>{{ 'Links to correct'|t('quick-seo') }}</h3>
+    <ul class="qs-checks">
+      {% for problem in problems %}
+        <li data-state="{{ problem.level }}">{{ ui.icon(problem.level) }}<div>{{ problem.url }}<span>{{ problem.detail }}</span></div></li>
+      {% endfor %}
+    </ul>
+    <p class="light">{{ 'From the last audit.'|t('quick-seo') }}</p>
+  </div>
+{% endif %}
+<div>
+  <h3>{{ 'Pages that link here'|t('quick-seo') }}</h3>
+  {% if total %}
+    <p>{{ '{number, plural, one{# page links} other{# pages link}} here in the text.'|t('quick-seo', {number: total}) }}{% if isInTemplates %} {{ 'So does a menu or a list.'|t('quick-seo') }}{% endif %}</p>
+    <ul class="qs-link-list">
+      {% for row in pages|slice(0, 5) %}<li>{{ _self.page(row) }}</li>{% endfor %}
+    </ul>
+    {% if total > min(5, pages|length) and pages %}<p class="light">{{ 'and {number, plural, one{# more} other{# more}}'|t('quick-seo', {number: total - min(5, pages|length)}) }}</p>{% endif %}
+  {% elseif isInTemplates %}
+    <p>{{ 'None in the text. A menu or a list has a link.'|t('quick-seo') }}</p>
+  {% else %}
+    <p>{{ 'None that Quick SEO knows of. Links in menus and lists are counted once an audit has seen them.'|t('quick-seo') }}</p>
+  {% endif %}
+</div>
+{% if mentions %}
+  <div>
+    <h3>{{ 'Pages that could link here'|t('quick-seo') }}</h3>
+    <p>{{ 'They mention what this page is about, without a link to it.'|t('quick-seo') }}</p>
+    <ul class="qs-link-list">
+      {% for row in mentions %}<li>{{ _self.page(row) }} <q>{{ row.passage }}</q></li>{% endfor %}
+    </ul>
+  </div>
+{% endif %}
+{% if targets %}
+  <div>
+    <h3>{{ 'Pages to link to from here'|t('quick-seo') }}</h3>
+    <p>{{ 'Your text mentions their focus keywords.'|t('quick-seo') }}</p>
+    <ul class="qs-link-list">
+      {% for row in targets %}<li>{{ _self.page(row) }} <q>{{ row.passage }}</q></li>{% endfor %}
+    </ul>
+  </div>
+{% endif %}
+{% if not mentions and not targets %}
+  <p class="light">{{ hasKeywords
+    ? 'There are no suggestions: no other page mentions this one’s focus keywords without a link, and this one mentions no other page’s.'|t('quick-seo')
+    : 'With focus keywords on your pages, Quick SEO suggests which ones could link to each other.'|t('quick-seo') }}</p>
+{% endif %}

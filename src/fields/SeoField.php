@@ -249,6 +249,7 @@ class SeoField extends SeoFieldBase
             'rules' => $plugin->getAnalysis()->rules(),
             'analysis' => $plugin->getAnalysis()->forEditor($element),
             'googlePage' => self::isInGoogle($element) ? $element->getCanonicalId() : null,
+            'hasLinks' => $element->id !== null && !$element->getIsUnpublishedDraft() && $element->uri !== null,
             'canEditAdvanced' => Permissions::can(Permissions::EDIT_ADVANCED),
             'canEditSchema' => Permissions::can(Permissions::EDIT_CUSTOM_SCHEMA),
             'maxKeywords' => SeoValue::MAX_KEYWORDS,

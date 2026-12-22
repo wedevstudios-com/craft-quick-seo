@@ -55,9 +55,9 @@ function fetchFigures(string $site = 'default', int $steps = 100): int
 }
 
 /** The text of a screen. Craft 6 sends its HTML inside JSON. */
-function screenText(string $name, string $path): string
+function screenText(string $name, string $path, ?array $form = null): string
 {
-    $html = (string)Web::cp($name, $path)->getBody();
+    $html = (string)Web::cp($name, $path, $form)->getBody();
     $html = (string)preg_replace_callback('/\\\\u([0-9a-f]{4})/i', static fn(array $match): string => mb_chr((int)hexdec($match[1])), $html);
 
     return html_entity_decode(stripslashes($html));
@@ -438,7 +438,7 @@ it('shows the figures to those who may see them', function() {
                 ->not->toContain('settings/google')
                 ->and(screenText($name, 'quick-seo/search-console?state=duplicate'))->not->toContain('Google read the page')
                 ->and(screenText($name, 'quick-seo'))->toContain('Google Search, last 28 days')->toContain('isn’t in Google’s index')
-                ->and(screenText($name, "content/entries/qsPages/$about->id"))->toContain('quick-seo-google');
+                ->and(screenText($name, "content/entries/qsPages/$about->id"))->toContain('quick-seo/search-console/page');
 
             $answer = $page($name, (int)$about->id);
             expect($answer->getStatusCode())->toBe(200)
@@ -450,7 +450,7 @@ it('shows the figures to those who may see them', function() {
         asUser([Permissions::VIEW_OVERVIEW, ...mayEditSection('qsPages')], function(string $name) use ($about, $page) {
             expect($page($name, (int)$about->id)->getStatusCode())->toBe(403)
                 ->and(screenText($name, 'quick-seo'))->not->toContain('Google Search, last')
-                ->and(screenText($name, "content/entries/qsPages/$about->id"))->not->toContain('quick-seo-google');
+                ->and(screenText($name, "content/entries/qsPages/$about->id"))->not->toContain('quick-seo/search-console/page');
         });
     } finally {
         searchConsole()->forget();

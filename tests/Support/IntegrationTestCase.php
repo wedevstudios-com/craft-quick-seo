@@ -24,6 +24,9 @@ abstract class IntegrationTestCase extends TestCase
     /** The plugin's project config before the test. Craft keeps changes in memory, where no rollback reaches. */
     private mixed $config = null;
 
+    /** @var array<string, mixed> The plugin's settings before the test, which has the same model as all others */
+    private array $settings = [];
+
     public static function setUpBeforeClass(): void
     {
         parent::setUpBeforeClass();
@@ -36,6 +39,7 @@ abstract class IntegrationTestCase extends TestCase
         CraftApp::boot();
         $this->transaction = Craft::$app->getDb()->beginTransaction();
         $this->config = Craft::$app->getProjectConfig()->get(Plugin::PROJECT_CONFIG_PATH);
+        $this->settings = Plugin::getInstance()->getSettings()->getAttributes();
         self::stayOffline();
     }
 
@@ -56,6 +60,9 @@ abstract class IntegrationTestCase extends TestCase
             $this->transaction->rollBack();
         }
         $this->transaction = null;
+        foreach ($this->settings as $name => $value) {
+            Plugin::getInstance()->getSettings()->$name = $value;
+        }
         self::forgetCachedData();
         self::resetPluginServices();
         Craft::$app->getUser()->setIdentity(null);

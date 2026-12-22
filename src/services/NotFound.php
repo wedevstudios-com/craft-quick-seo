@@ -12,6 +12,7 @@ use wedevstudios\quickseo\db\Table;
 use wedevstudios\quickseo\helpers\Addresses;
 use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\PublicPages;
+use wedevstudios\quickseo\helpers\State;
 use wedevstudios\quickseo\models\Redirect;
 use wedevstudios\quickseo\Plugin;
 use yii\db\Expression;
@@ -35,6 +36,9 @@ class NotFound extends Component
     private const LOCK = 'quick-seo:not-found';
     private const ROOM = 100;
 
+    /** How many days are compared to tell what's usual. */
+    private const DAYS = 15;
+
     /** Pages that a missing address is compared with, the last changed first. */
     private const COMPARED = 5000;
     private const ALIKE = 0.62;
@@ -55,14 +59,19 @@ class NotFound extends Component
         $hash = Addresses::hash($path);
         $now = new DateTime();
         $row = (new Query())->select(['id', 'lastHit'])->from(Table::NOT_FOUND)->where(['pathHash' => $hash, 'siteId' => $site->id])->one();
-        $values = ['lastHit' => Db::prepareDateForDb($now), 'referrer' => self::origin($referrer)];
+        $today = gmdate('Y-m-d', $now->getTimestamp());
+        $values = ['lastHit' => Db::prepareDateForDb($now), 'referrer' => self::origin($referrer), 'day' => $today];
         if ($row) {
             // Once a second is enough to see that it's asked for a lot.
             if ((string)$row['lastHit'] >= $values['lastHit']) {
                 return false;
             }
             // The last known origin says more than a visit without one.
-            Db::update(Table::NOT_FOUND, ['hits' => new Expression('[[hits]] + 1')] + array_filter($values), ['id' => $row['id']]);
+            Db::update(Table::NOT_FOUND, [
+                'hits' => new Expression('[[hits]] + 1'),
+                // MySQL works from left to right, so this comes before the day itself.
+                'dayHits' => new Expression('CASE WHEN [[day]] = :today THEN [[dayHits]] + 1 ELSE 1 END', [':today' => $today]),
+            ] + array_filter($values), ['id' => $row['id']]);
 
             return true;
         }
@@ -89,6 +98,39 @@ class NotFound extends Component
         }
 
         return true;
+    }
+
+    /**
+     * How often visitors asked for missing pages of a site on each of the last days. The log only knows the last day of
+     * each address, so the numbers are written down while they're there.
+     *
+     * @return array<string, int> By day, the oldest first
+     */
+    public function days(int $siteId): array
+    {
+        $days = array_filter((array)(State::get("missing-days:$siteId") ?? []), is_int(...));
+        $now = (new Query())->select(['day', 'SUM([[dayHits]])'])->from(Table::NOT_FOUND)->where(['siteId' => $siteId])->andWhere(['>=', 'day', gmdate('Y-m-d', time() - 86400)])->groupBy(['day'])->pairs();
+        foreach ($now as $day => $hits) {
+            $day = substr((string)$day, 0, 10);
+            $days[$day] = max($days[$day] ?? 0, (int)$hits);
+        }
+        // A day on which nobody asked counts too.
+        $days += [gmdate('Y-m-d') => 0];
+        ksort($days);
+        $days = array_slice($days, -self::DAYS, null, true);
+        State::set("missing-days:$siteId", $days);
+
+        return $days;
+    }
+
+    /**
+     * The missing addresses of a site that were asked for the most today.
+     *
+     * @return string[]
+     */
+    public function mostToday(int $siteId, int $limit): array
+    {
+        return (new Query())->select(['path'])->from(Table::NOT_FOUND)->where(['siteId' => $siteId, 'day' => gmdate('Y-m-d'), 'isIgnored' => false])->orderBy(['dayHits' => SORT_DESC, 'id' => SORT_ASC])->limit($limit)->column();
     }
 
     /**

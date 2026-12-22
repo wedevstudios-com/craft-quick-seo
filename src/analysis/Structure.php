@@ -31,10 +31,10 @@ final class Structure
     /** @var array<int, array{id: ?int, name: string, place: string, alt: ?string, inText: bool}> Without an alternative text, `alt` is null */
     public array $images = [];
 
-    /** @var array<string, true> The addresses of other pages of the site */
+    /** @var array<string, string> The addresses of other pages of the site, or references to them, as they were written */
     public array $internalLinks = [];
 
-    /** @var array<string, true> The addresses on other sites */
+    /** @var array<string, string> The addresses on other sites */
     public array $externalLinks = [];
 
     public int $lists = 0;
@@ -87,7 +87,7 @@ final class Structure
         if (preg_match('/^\{([\w-]+(?:\\\\[\w\\\\-]+)?):/', $url, $match)) {
             // A reference to an element, which Craft turns into its address. Files aren't pages.
             if (!str_ends_with(strtolower($match[1]), 'asset')) {
-                $this->internalLinks[strtolower(explode('||', trim($url, '{}'))[0])] = true;
+                $this->internalLinks[strtolower(explode('||', trim($url, '{}'))[0])] = $url;
             }
 
             return;
@@ -96,12 +96,12 @@ final class Structure
         $host = strtolower((string)parse_url($url, PHP_URL_HOST));
         if ($host !== '' && preg_match('#^(https?:)?//#i', $url)) {
             if (in_array($host, $this->hosts, true)) {
-                $this->internalLinks[$url] = true;
+                $this->internalLinks[$url] = $url;
             } else {
-                $this->externalLinks[$url] = true;
+                $this->externalLinks[$url] = $url;
             }
         } elseif ($host === '' && $url !== '' && !preg_match('/^[a-z][a-z0-9+.-]*:/i', $url)) {
-            $this->internalLinks[$url] = true;
+            $this->internalLinks[$url] = $url;
         }
     }
 

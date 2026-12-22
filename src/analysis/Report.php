@@ -11,12 +11,14 @@ final class Report
      * @param Check[] $checks
      * @param array<int, array{keyword: string, missing: string[]}> $others Where the other focus keywords are missing
      * @param int|null $ease How easy the text is to read, from 0 to 100
+     * @param string[] $links What the text links to, as it's written there
      */
     public function __construct(
         public readonly array $checks,
         public readonly array $others = [],
         public readonly ?int $ease = null,
         public readonly int $words = 0,
+        public readonly array $links = [],
     ) {
     }
 

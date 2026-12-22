@@ -17,8 +17,10 @@ use craft\helpers\ElementHelper;
 use craft\helpers\Json;
 use craft\helpers\StringHelper;
 use DateTime;
+use wedevstudios\quickseo\analysis\Report;
 use wedevstudios\quickseo\db\Table;
 use wedevstudios\quickseo\elements\Asset;
+use wedevstudios\quickseo\fields\SeoField;
 use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\PublicPages;
 use wedevstudios\quickseo\helpers\Urls;
@@ -193,7 +195,9 @@ class PageIndex extends Component
                 $key = "$element->id:$element->siteId";
                 $old = $before[$key] ?? null;
                 unset($before[$key]);
-                $new = $this->describe($element);
+                $page = Plugin::getInstance()->getPages()->summary($element);
+                $report = Plugin::getInstance()->getAnalysis()->forElement($element, $page);
+                $new = $this->describe($element, $page, $report);
                 if ($old === null || array_replace($new, array_intersect_key($old, $new)) !== $new) {
                     Db::upsert(Table::PAGES, ['elementId' => $element->id, 'siteId' => $element->siteId] + $new);
                     foreach (array_filter([$old, $new], static fn(?array $row): bool => $row !== null && $row['inSitemap']) as $row) {
@@ -201,11 +205,13 @@ class PageIndex extends Component
                     }
                     array_push($urls, ...self::changedUrls((int)$element->siteId, $old, $new));
                 }
+                Plugin::getInstance()->getLinks()->index($element, $report->links);
             }
             // What's left has no page any more.
             foreach ($before as $key => $old) {
                 [$id, $siteId] = array_map(intval(...), explode(':', $key));
                 Db::delete(Table::PAGES, ['elementId' => $id, 'siteId' => $siteId]);
+                Plugin::getInstance()->getLinks()->forget($id, $siteId);
                 $places["$siteId $old[source]"] = [$siteId, $old['source']];
                 array_push($urls, ...self::changedUrls($siteId, $old, null));
             }
@@ -301,10 +307,12 @@ class PageIndex extends Component
      */
     public function counts(int $siteId, ?array $sources = null): array
     {
+        $no = Compat::isPgsql() ? 'false' : '0';
         $count = static fn(string $condition): string => "COALESCE(SUM(CASE WHEN $condition THEN 1 ELSE 0 END), 0)";
         $row = $this->query($siteId, $sources)->select([
             'all' => 'COUNT(*)',
-            'no-description' => $count("[[p.descriptionSource]] IN ('content', 'none')"),
+            // Only the pages that search results can show need one.
+            'no-description' => $count("[[p.descriptionSource]] IN ('content', 'none') AND [[p.noindex]] = $no AND [[p.isCopy]] = $no"),
             'hidden' => $count('[[p.noindex]] = ' . (Compat::isPgsql() ? 'true' : '1')),
             'low-score' => $count('[[p.score]] < ' . self::FAIR_SCORE),
             'scored' => 'COUNT([[p.score]])',
@@ -409,6 +417,27 @@ class PageIndex extends Component
     }
 
     /**
+     * What pages can belong to, by the index's name for it.
+     *
+     * @param string[]|null $sources
+     * @return array<string, string>
+     */
+    public function places(?array $sources = null): array
+    {
+        $labels = [];
+        foreach (Plugin::getInstance()->getDefaults()->places() as $list) {
+            foreach ($list['places'] as $place) {
+                $source = "{$place['scope']}:{$place['uid']}";
+                if (!in_array($place['scope'], ['site', 'entryType'], true) && ($sources === null || in_array($source, $sources, true))) {
+                    $labels[$source] = $place['label'];
+                }
+            }
+        }
+
+        return $labels;
+    }
+
+    /**
      * Whether an element has a page of its own that isn't switched off.
      */
     private function isPage(ElementInterface $element): bool
@@ -423,12 +452,12 @@ class PageIndex extends Component
     /**
      * What a row says about a page, as it is in the database.
      *
+     * @param array<string, mixed> $page What {@see Pages::summary()} says
      * @return array<string, mixed>
      */
-    private function describe(ElementInterface $element): array
+    private function describe(ElementInterface $element, array $page, Report $report): array
     {
-        $page = Plugin::getInstance()->getPages()->summary($element);
-        $report = Plugin::getInstance()->getAnalysis()->forElement($element, $page);
+        $keywords = SeoField::valueOf($element)->keywords;
         $video = Plugin::getInstance()->getSitemaps()->videoOf($element);
         // A page that waited for its day is new on that day, whenever it was written.
         $changed = max($element->dateUpdated, $element->postDate ?? $element->dateUpdated);
@@ -452,6 +481,7 @@ class PageIndex extends Component
             'score' => $report->score(),
             'readability' => $report->ease,
             'issues' => implode(' ', $report->problems()),
+            'keywords' => $keywords !== [] ? implode("\n", $keywords) : null,
         ];
     }
 
@@ -544,7 +574,7 @@ class PageIndex extends Component
     private function filter(Query $query, ?string $filter, int $siteId): Query
     {
         return match ($filter) {
-            'no-description' => $query->andWhere(['p.descriptionSource' => ['content', 'none']]),
+            'no-description' => $query->andWhere(['p.descriptionSource' => ['content', 'none'], 'p.noindex' => false, 'p.isCopy' => false]),
             'hidden' => $query->andWhere(['p.noindex' => true]),
             'low-score' => $query->andWhere(['<', 'p.score', self::FAIR_SCORE]),
             // Google only sees the pages it may show.

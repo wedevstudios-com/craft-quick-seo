@@ -154,6 +154,8 @@ final class Values
             }
         } elseif (is_object($value) && method_exists($value, 'getRawContent')) {
             $html = (string)$value->getRawContent();
+        } elseif (is_string($value)) {
+            $html = Text::fromMarkdown($value) ?? '';
         }
         if ($html === '') {
             $text = is_string($value) ? $value : $this->text($value, $field);

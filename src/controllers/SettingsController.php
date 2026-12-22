@@ -5,6 +5,8 @@ namespace wedevstudios\quickseo\controllers;
 use Craft;
 use craft\models\Site;
 use DateTime;
+use Throwable;
+use wedevstudios\quickseo\errors\AlertException;
 use wedevstudios\quickseo\helpers\AiCrawlers;
 use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\Hosts;
@@ -14,6 +16,7 @@ use wedevstudios\quickseo\models\DefaultValues;
 use wedevstudios\quickseo\models\Form;
 use wedevstudios\quickseo\models\Settings;
 use wedevstudios\quickseo\Plugin;
+use wedevstudios\quickseo\services\Alerts;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
@@ -24,7 +27,7 @@ use yii\web\Response;
 class SettingsController extends BaseSettingsController
 {
     /** The screens whose fields are all plugin settings, by their part of the address. */
-    private const SECTIONS = ['general', 'sitemaps', 'redirects', 'indexnow'];
+    private const SECTIONS = ['general', 'sitemaps', 'redirects', 'audit', 'alerts', 'indexnow'];
 
     /**
      * @param Settings|null $settings What was typed, when saving it failed
@@ -39,6 +42,8 @@ class SettingsController extends BaseSettingsController
             'sitemaps' => ['hosts' => $this->sitemaps(), 'sites' => $this->siteOptions()],
             'indexnow' => ['log' => $plugin->getIndexNow()->log(), 'isLive' => Indexing::isAllowed(), 'keyUrls' => $this->keyUrls()],
             'redirects' => [],
+            'audit' => ['hasKey' => $plugin->getPageSpeed()->isSetUp()],
+            'alerts' => ['kinds' => Alerts::kinds(), 'channels' => $plugin->getAlerts()->channels(), 'lastRun' => $plugin->getScheduler()->lastRun()],
             default => [
                 'environment' => Compat::environment(),
                 'isLive' => Indexing::isAllowed(),
@@ -55,11 +60,43 @@ class SettingsController extends BaseSettingsController
         $this->requireChanges();
         $plugin = Plugin::getInstance();
         $section = (string)$this->request->getBodyParam('section', 'general');
-        if (!$this->store((array)$this->request->getBodyParam('settings', []))) {
+        $values = (array)$this->request->getBodyParam('settings', []);
+        $wanted = $this->request->getBodyParam('alertKinds');
+        if (is_array($wanted)) {
+            // The form has what somebody wants to know, the setting what they don't: a new kind is on.
+            $values['mutedAlerts'] = array_values(array_filter(Alerts::KINDS, static fn(string $kind): bool => !($wanted[$kind] ?? false)));
+        }
+        if (!$this->store($values)) {
             return $this->asModelFailure($plugin->getSettings(), Craft::t('quick-seo', 'Couldn’t save the settings.'), 'settings', [], ['section' => $section]);
         }
 
         return $this->asModelSuccess($plugin->getSettings(), Craft::t('quick-seo', 'Settings saved.'), 'settings');
+    }
+
+    /**
+     * Sends a message that only shows whether it arrives. That changes nothing, so it's also there on the live site.
+     */
+    public function actionTestAlert(): Response
+    {
+        $this->requirePostRequest();
+        $this->requireAcceptsJson();
+        $alerts = Plugin::getInstance()->getAlerts();
+        $channel = (string)$this->request->getRequiredBodyParam('channel');
+        if (!in_array($channel, $alerts->channels(), true)) {
+            return $this->asFailure(Craft::t('quick-seo', 'Nothing is set up to send it to.'));
+        }
+        try {
+            $alerts->test($channel);
+        } catch (Throwable $e) {
+            // The message can have the webhook's address, which is a secret.
+            Craft::warning('A test alert didn’t go out: ' . $e::class, 'quick-seo');
+
+            return $this->asFailure($e instanceof AlertException ? $e->getMessage() : ($channel === Alerts::EMAIL
+                ? Craft::t('quick-seo', 'It couldn’t be sent. Check Craft’s email settings.')
+                : Craft::t('quick-seo', 'There was no answer from the webhook.')));
+        }
+
+        return $this->asSuccess($channel === Alerts::EMAIL ? Craft::t('quick-seo', 'Sent. Look in the inbox.') : Craft::t('quick-seo', 'Sent. The webhook accepted it.'));
     }
 
     /**

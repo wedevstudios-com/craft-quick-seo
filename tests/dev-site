@@ -70,6 +70,8 @@ if ($action === 'remove') {
 }
 
 if ($action === 'update') {
+    // All or nothing: PostgreSQL undoes changed tables too.
+    $transaction = Craft::$app->getDb()->beginTransaction();
     $kept = [];
     foreach (Table::data() as $table) {
         if ($table !== Table::PAGES && Craft::$app->getDb()->tableExists($table, true)) {
@@ -89,6 +91,7 @@ if ($action === 'update') {
             Craft::$app->getDb()->createCommand()->resetSequence($table)->execute();
         }
     }
+    $transaction->commit();
     (new wedevstudios\quickseo\services\PageIndex())->rebuild();
     $editor = User::find()->username('qs-editor')->status(null)->one();
     if ($editor !== null) {

@@ -43,7 +43,7 @@ it('keeps one row for an address of a site, and no visitor data', function() {
         ->and($rows[0]['path'])->toBe('/Old-Catalog')
         ->and($rows[0]['referrer'])->toBe('google.com')
         ->and((int)$rows[1]['siteId'])->toBe(SeedProject::siteId('qsDe'))
-        ->and(array_keys($rows[0]))->toEqualCanonicalizing(['id', 'siteId', 'path', 'pathHash', 'hits', 'lastHit', 'referrer', 'isIgnored', 'dateCreated', 'dateUpdated', 'uid']);
+        ->and(array_keys($rows[0]))->toEqualCanonicalizing(['id', 'siteId', 'path', 'pathHash', 'hits', 'lastHit', 'day', 'dayHits', 'referrer', 'isIgnored', 'dateCreated', 'dateUpdated', 'uid']);
 });
 
 it('says where visitors came from without saying who they are', function(?string $referrer, ?string $origin) {
@@ -112,9 +112,9 @@ it('makes room by forgetting the least important addresses', function() {
     $rows = [];
     for ($i = 0; $i < NotFound::MAX_ROWS; $i++) {
         $path = "/page-$i";
-        $rows[] = [SeedProject::siteId('default'), $path, Addresses::hash($path), $i < 50 ? 9 : 1, $now, $i >= 4990, $now, $now, craft\helpers\StringHelper::UUID()];
+        $rows[] = [SeedProject::siteId('default'), $path, Addresses::hash($path), $i < 50 ? 9 : 1, $now, substr($now, 0, 10), $i >= 4990, $now, $now, craft\helpers\StringHelper::UUID()];
     }
-    Craft::$app->getDb()->createCommand()->batchInsert(Table::NOT_FOUND, ['siteId', 'path', 'pathHash', 'hits', 'lastHit', 'isIgnored', 'dateCreated', 'dateUpdated', 'uid'], $rows)->execute();
+    Craft::$app->getDb()->createCommand()->batchInsert(Table::NOT_FOUND, ['siteId', 'path', 'pathHash', 'hits', 'lastHit', 'day', 'isIgnored', 'dateCreated', 'dateUpdated', 'uid'], $rows)->execute();
     expect(miss('/new'))->toBeTrue()
         ->and(notFound()->count())->toBeLessThan(NotFound::MAX_ROWS)
         ->and((int)(new Query())->from(Table::NOT_FOUND)->count())->toBeLessThanOrEqual(NotFound::MAX_ROWS)
