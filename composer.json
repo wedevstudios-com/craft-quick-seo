@@ -1,0 +1,99 @@
+{
+    "name": "wedevstudios/craft-quick-seo",
+    "description": "Meta tags, structured data, sitemaps, redirects, content analysis, Search Console, site audits and AI-search controls for Craft CMS.",
+    "type": "craft-plugin",
+    "keywords": [
+        "craft",
+        "cms",
+        "craftcms",
+        "craft-plugin",
+        "seo",
+        "meta",
+        "open graph",
+        "json-ld",
+        "structured data",
+        "sitemap",
+        "redirects",
+        "404",
+        "robots.txt",
+        "llms.txt",
+        "indexnow",
+        "search console",
+        "hreflang"
+    ],
+    "license": "proprietary",
+    "authors": [
+        {
+            "name": "WeDevStudios",
+            "homepage": "https://wedevstudios.com"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/wedevstudios-com/craft-quick-seo/issues?state=open",
+        "source": "https://github.com/wedevstudios-com/craft-quick-seo",
+        "docs": "https://github.com/wedevstudios-com/craft-quick-seo/blob/main/docs/README.md"
+    },
+    "require": {
+        "php": "^8.2",
+        "ext-dom": "*",
+        "ext-intl": "*",
+        "ext-mbstring": "*",
+        "craftcms/cms": "^5.12.0 || ^6.0.0-beta.5"
+    },
+    "require-dev": {
+        "craftcms/ckeditor": "^5.0",
+        "craftcms/commerce": "^5.7",
+        "craftcms/ecs": "dev-main",
+        "craftcms/phpstan": "dev-main",
+        "pestphp/pest": "^3.8 || ^4.0 || ^5.0",
+        "phpstan/phpstan": "^2.1",
+        "vlucas/phpdotenv": "^5.4"
+    },
+    "suggest": {
+        "craftcms/yii2-adapter": "Required on Craft CMS 6. It can't be installed on Craft CMS 5."
+    },
+    "autoload": {
+        "psr-4": {
+            "wedevstudios\\quickseo\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "wedevstudios\\quickseo\\tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "name": "Quick SEO",
+        "handle": "quick-seo",
+        "developer": "WeDevStudios",
+        "developerUrl": "https://wedevstudios.com",
+        "documentationUrl": "https://github.com/wedevstudios-com/craft-quick-seo/blob/main/docs/README.md",
+        "changelogUrl": "https://raw.githubusercontent.com/wedevstudios-com/craft-quick-seo/main/CHANGELOG.md",
+        "class": "wedevstudios\\quickseo\\Plugin"
+    },
+    "scripts": {
+        "check-cs": "ecs check --ansi",
+        "fix-cs": "ecs check --ansi --fix",
+        "phpstan": "phpstan --memory-limit=1G",
+        "phpstan:craft6": "../../craft6/vendor/bin/phpstan analyse -c phpstan.craft6.neon --memory-limit=2G --autoload-file=../../craft6/vendor/autoload.php",
+        "test": "pest",
+        "test:pgsql": "QS_TEST_DB=pgsql pest",
+        "test:mysql": "QS_TEST_DB=mysql pest",
+        "test:craft6": "php tests/pest-craft6",
+        "test:js": "node --test \"tests/js/**/*.test.mjs\"",
+        "test:all": "php tests/run-all",
+        "check": "php tests/run-all --with-checks"
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "config": {
+        "sort-packages": true,
+        "platform-check": false,
+        "allow-plugins": {
+            "craftcms/plugin-installer": true,
+            "yiisoft/yii2-composer": true,
+            "pestphp/pest-plugin": true,
+            "php-http/discovery": true
+        }
+    }
+}

@@ -1,0 +1,92 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Puts the seed project (see Support\SeedProject) on a development site, with two users to sign in as:
+ * `qs-admin`, and `qs-editor` with some of the plugin's permissions. `remove` takes all of it away again.
+ *
+ * Usage: php tests/dev-site seed|remove craft5|craft6
+ * The sites are found at ../.. and ../../craft6, or at QS_CRAFT5_ROOT and QS_CRAFT6_ROOT. The users'
+ * passwords come from QS_DEV_PASSWORD in tests/.env.
+ */
+
+declare(strict_types=1);
+
+use craft\elements\User;
+use wedevstudios\quickseo\helpers\Permissions;
+use wedevstudios\quickseo\tests\Support\SeedProject;
+
+$pluginRoot = dirname(__DIR__);
+[, $action, $version] = $_SERVER['argv'] + [null, '', ''];
+if (!in_array($action, ['seed', 'remove'], true) || !in_array($version, ['craft5', 'craft6'], true)) {
+    fwrite(STDERR, "Usage: php tests/dev-site seed|remove craft5|craft6\n");
+    exit(1);
+}
+
+if ($version === 'craft5') {
+    $site = getenv('QS_CRAFT5_ROOT') ?: dirname($pluginRoot, 2);
+    require $site . '/bootstrap.php';
+    require CRAFT_VENDOR_PATH . '/craftcms/cms/bootstrap/console.php';
+    [$webPath, $templatePath, $port] = [$site . '/web', $site . '/templates', 8080];
+} else {
+    $site = getenv('QS_CRAFT6_ROOT') ?: dirname($pluginRoot, 2) . '/craft6';
+    [$webPath, $templatePath, $port] = [$site . '/public', $site . '/resources/views', 8081];
+    putenv("APP_URL=http://localhost:$port");
+    $_ENV['APP_URL'] = $_SERVER['APP_URL'] = "http://localhost:$port";
+    require $site . '/vendor/autoload.php';
+    $app = require $site . '/bootstrap/app.php';
+    $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+    $app->make('Craft');
+}
+require __DIR__ . '/bootstrap-craft6.php';
+require __DIR__ . '/Support/users.php';
+Dotenv\Dotenv::createUnsafeImmutable(__DIR__)->safeLoad();
+
+if ($action === 'remove') {
+    foreach (User::find()->username('qs-*')->status(null)->all() as $user) {
+        Craft::$app->getElements()->deleteElement($user, true);
+    }
+    SeedProject::remove();
+    if (is_file("$templatePath/qs/entry.twig")) {
+        unlink("$templatePath/qs/entry.twig");
+        rmdir("$templatePath/qs");
+    }
+    // Craft writes these files at the end of a request, which this script doesn't have.
+    Craft::$app->getProjectConfig()->writeYamlFiles(true);
+    echo "Removed the seed project from $version.\n";
+    exit;
+}
+
+$password = getenv('QS_DEV_PASSWORD');
+if (!$password) {
+    fwrite(STDERR, "Set QS_DEV_PASSWORD in tests/.env.\n");
+    exit(1);
+}
+if (!is_dir("$templatePath/qs")) {
+    mkdir("$templatePath/qs");
+}
+copy(__DIR__ . '/_craft/templates/qs/entry.twig', "$templatePath/qs/entry.twig");
+SeedProject::create($webPath, "http://localhost:$port/", "http://uk.localhost:$port/");
+
+foreach (['qs-admin', 'qs-editor'] as $username) {
+    $user = User::find()->username($username)->status(null)->one();
+    if ($user === null) {
+        $user = new User(['username' => $username, 'email' => "$username@example.test"]);
+        $user->newPassword = $password;
+        $user->active = true;
+        $user->admin = $username === 'qs-admin';
+        SeedProject::save($user);
+    }
+}
+$permissions = ['accessCp', 'accessPlugin-quick-seo', Permissions::VIEW_OVERVIEW, Permissions::EDIT_ADVANCED, Permissions::VIEW_REDIRECTS];
+foreach (Craft::$app->getSites()->getAllSites() as $craftSite) {
+    $permissions[] = "editSite:$craftSite->uid";
+}
+foreach (['qsHome', 'qsNewsIndex', 'qsPages', 'qsNews'] as $handle) {
+    $uid = Craft::$app->getEntries()->getSectionByHandle($handle)->uid;
+    array_push($permissions, "viewEntries:$uid", "saveEntries:$uid", "viewPeerEntries:$uid", "savePeerEntries:$uid", "createEntries:$uid");
+}
+Craft::$app->getUserPermissions()->saveUserPermissions($user->id, array_map('strtolower', $permissions));
+// Craft writes these files at the end of a request, which this script doesn't have.
+Craft::$app->getProjectConfig()->writeYamlFiles(true);
+echo "Added the seed project to $version.\n";

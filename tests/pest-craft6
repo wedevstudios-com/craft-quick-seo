@@ -1,0 +1,60 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Runs the plugin's Pest suite on the Craft 6 test site's packages.
+ *
+ * Pest takes its root folder from the project that owns its autoloader, so the Craft 6 site's own Pest
+ * binary would look for tests in that site. This runner loads that site's autoloader (Craft 6, Laravel, the
+ * Yii 2 adapter, Pest) but gives Pest this plugin's folder as the root.
+ *
+ * Usage: php tests/pest-craft6 [pest options]
+ * The Craft 6 site is found at ../../craft6, or at QS_CRAFT6_ROOT.
+ */
+
+declare(strict_types=1);
+
+use Pest\Kernel;
+use Pest\Panic;
+use Pest\TestSuite;
+use Symfony\Component\Console\Input\ArgvInput;
+use Symfony\Component\Console\Output\ConsoleOutput;
+
+$pluginRoot = dirname(__DIR__);
+$craft6Root = getenv('QS_CRAFT6_ROOT') ?: dirname($pluginRoot, 2) . '/craft6';
+$autoload = $craft6Root . '/vendor/autoload.php';
+
+if (!is_file($autoload)) {
+    fwrite(STDERR, "Craft 6 test site not found at $craft6Root. Set QS_CRAFT6_ROOT.\n");
+    exit(1);
+}
+
+$_SERVER['COLLISION_PRINTER'] = 'DefaultPrinter';
+putenv('QS_CRAFT6_ROOT=' . $craft6Root);
+
+$arguments = $originalArguments = $_SERVER['argv'];
+if (!in_array('-c', $arguments, true) && !array_filter($arguments, fn($a) => str_starts_with((string)$a, '--configuration'))) {
+    $arguments[] = $originalArguments[] = '--configuration=' . $pluginRoot . '/phpunit.craft6.xml';
+}
+
+// Pest reads its plugin list relative to the Composer bin folder; use the Craft 6 site's list.
+$GLOBALS['_composer_bin_dir'] = $craft6Root . '/vendor/bin';
+
+require $autoload;
+
+// The plugin's test namespace (Pest loads tests/Pest.php before PHPUnit's bootstrap file).
+require __DIR__ . '/bootstrap-craft6.php';
+
+$input = new ArgvInput();
+$testSuite = TestSuite::getInstance($pluginRoot, $input->getParameterOption('--test-directory', 'tests'));
+$output = new ConsoleOutput(ConsoleOutput::VERBOSITY_NORMAL, $input->getParameterOption('--colors', 'always') !== 'never');
+
+try {
+    $kernel = Kernel::boot($testSuite, $input, $output);
+    $result = $kernel->handle($originalArguments, $arguments);
+    $kernel->terminate();
+} catch (Throwable $e) {
+    Panic::with($e);
+}
+
+exit($result);

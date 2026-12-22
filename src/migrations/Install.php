@@ -1,0 +1,121 @@
+<?php
+
+namespace wedevstudios\quickseo\migrations;
+
+use Craft;
+use craft\db\Migration;
+use craft\db\Query;
+use craft\db\Table as CraftTable;
+use craft\helpers\Db;
+use craft\helpers\Json;
+use DateTime;
+use wedevstudios\quickseo\db\Table;
+use wedevstudios\quickseo\helpers\Compat;
+use wedevstudios\quickseo\Plugin;
+
+/**
+ * Creates the complete Quick SEO schema.
+ */
+class Install extends Migration
+{
+    public function safeUp(): bool
+    {
+        // Data kept when the plugin was uninstalled: use it as it is.
+        if ($this->db->tableExists(Table::SITES, true)) {
+            $this->reattach();
+
+            return true;
+        }
+
+        $this->createTables();
+        $this->createIndexes();
+        $this->addForeignKeys();
+
+        return true;
+    }
+
+    public function safeDown(): bool
+    {
+        // Redirects and site identity are content, so they stay unless the settings say otherwise.
+        if (!Plugin::getInstance()->getSettings()->deleteDataOnUninstall) {
+            $this->keep();
+
+            return true;
+        }
+
+        $this->dropTableIfExists(Table::KEPT);
+        Craft::$app->getProjectConfig()->remove(Plugin::PROJECT_CONFIG_PATH, 'Uninstall Quick SEO');
+        foreach (Table::data() as $table) {
+            $this->dropTableIfExists($table);
+        }
+
+        return true;
+    }
+
+    /**
+     * Keeps the tables and notes which of the plugin's migrations the data has had: Craft forgets them on
+     * uninstall.
+     */
+    private function keep(): void
+    {
+        $plugin = Plugin::getInstance();
+
+        $this->dropTableIfExists(Table::KEPT);
+        $this->createTable(Table::KEPT, [
+            'id' => $this->primaryKey(),
+            'migrations' => $this->text()->notNull(),
+            'schemaVersion' => $this->string(15),
+            'dateKept' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->insert(Table::KEPT, [
+            'migrations' => Json::encode(array_values(Compat::appliedMigrations($plugin->getMigrator()))),
+            'schemaVersion' => $plugin->schemaVersion,
+            'dateKept' => Db::prepareDateForDb(new DateTime()),
+        ]);
+    }
+
+    /**
+     * Installing over kept data: runs the migrations released since it was kept, and nothing else. Without
+     * the note (data kept by hand, say), the data is taken to be up to date.
+     */
+    private function reattach(): void
+    {
+        $had = null;
+        if ($this->db->tableExists(Table::KEPT, true)) {
+            $row = (new Query())->select(['migrations'])->from(Table::KEPT)->orderBy(['id' => SORT_DESC])->one();
+            $had = $row ? (array)Json::decode((string)$row['migrations']) : null;
+        }
+        if ($had === null) {
+            Craft::warning('Quick SEO found its tables without a note of their migrations, and takes them to be up to date.', __METHOD__);
+        } else {
+            Compat::runMigrationsExcept(Plugin::getInstance()->getMigrator(), array_map('strval', $had));
+        }
+        $this->dropTableIfExists(Table::KEPT);
+    }
+
+    private function createTables(): void
+    {
+        $this->createTable(Table::SITES, [
+            'id' => $this->primaryKey(),
+            'siteId' => $this->integer()->notNull(),
+            'identity' => $this->text(),
+            'description' => $this->text(),
+            'socialImageId' => $this->integer(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+    }
+
+    private function createIndexes(): void
+    {
+        $this->createIndex(null, Table::SITES, ['siteId'], true);
+    }
+
+    private function addForeignKeys(): void
+    {
+        $this->addForeignKey(null, Table::SITES, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
+        $this->addForeignKey(null, Table::SITES, ['socialImageId'], CraftTable::ASSETS, ['id'], 'SET NULL', null);
+    }
+}

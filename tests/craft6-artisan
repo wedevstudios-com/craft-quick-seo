@@ -1,0 +1,19 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * The Craft 6 test site's `artisan`, with the config and storage folders of one test run in place of the
+ * site's own (see Support\Craft6Site). Support\CraftApp calls it to install Craft before the tests boot it.
+ */
+
+declare(strict_types=1);
+
+use Symfony\Component\Console\Input\ArgvInput;
+use wedevstudios\quickseo\tests\Support\Craft6Site;
+
+$craft6Root = (string)getenv('QS_CRAFT6_ROOT');
+require $craft6Root . '/vendor/autoload.php';
+require __DIR__ . '/Support/Craft6Site.php';
+
+define('LARAVEL_START', microtime(true));
+exit(Craft6Site::application($craft6Root, (string)getenv('QS_TEST_RUN'))->handleCommand(new ArgvInput()));

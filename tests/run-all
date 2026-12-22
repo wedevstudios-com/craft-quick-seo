@@ -1,0 +1,55 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Runs the whole suite on every combination at once: Craft 5 and Craft 6, on PostgreSQL and MariaDB. Each has
+ * its own database, config and storage folder. Prints each one's summary, and the output of any that fail.
+ *
+ * Usage: php tests/run-all [--with-checks] [pest options]
+ * --with-checks adds the coding standard, both static analyses and the JavaScript tests (composer check).
+ */
+
+declare(strict_types=1);
+
+$root = dirname(__DIR__);
+$craft6 = getenv('QS_CRAFT6_ROOT') ?: dirname($root, 2) . '/craft6';
+$options = array_slice($_SERVER['argv'], 1);
+$withChecks = in_array('--with-checks', $options, true);
+$options = array_values(array_diff($options, ['--with-checks']));
+
+$jobs = [];
+foreach (['Craft 5' => 'vendor/bin/pest', 'Craft 6' => 'tests/pest-craft6'] as $craft => $script) {
+    foreach (['pgsql', 'mysql'] as $driver) {
+        $jobs["$craft, $driver"] = [[PHP_BINARY, $script, '--colors=never', ...$options], ['QS_TEST_DB' => $driver]];
+    }
+}
+if ($withChecks) {
+    $jobs['Coding standard'] = [[PHP_BINARY, '-d', 'error_reporting=8191', '-d', 'display_errors=0', 'vendor/bin/ecs', 'check', '--no-progress-bar', '--no-ansi'], []];
+    $jobs['PHPStan, Craft 5'] = [[PHP_BINARY, 'vendor/bin/phpstan', '--memory-limit=1G', '--no-progress', '--no-ansi'], []];
+    $jobs['PHPStan, Craft 6'] = [[PHP_BINARY, "$craft6/vendor/bin/phpstan", 'analyse', '-c', 'phpstan.craft6.neon', '--memory-limit=2G', '--no-progress', '--no-ansi', "--autoload-file=$craft6/vendor/autoload.php"], []];
+    if (glob("$root/tests/js/*.test.mjs")) {
+        $jobs['JavaScript'] = [['node', '--test', '--test-reporter=tap', 'tests/js/**/*.test.mjs'], []];
+    }
+}
+
+$running = [];
+foreach ($jobs as $name => [$command, $env]) {
+    $log = tempnam(sys_get_temp_dir(), 'quick-seo-');
+    $process = proc_open($command, [1 => ['file', $log, 'w'], 2 => ['redirect', 1]], $pipes, $root, $env + getenv());
+    $running[$name] = [$process, $log];
+}
+
+$failed = false;
+foreach ($running as $name => [$process, $log]) {
+    $exitCode = proc_close($process);
+    $output = (string)file_get_contents($log);
+    unlink($log);
+    $failed = $failed || $exitCode !== 0;
+    if ($exitCode !== 0) {
+        echo "\n===== $name =====\n", trim($output), "\n\n";
+    }
+    preg_match_all('/^\s*((?:Tests:|OK \(|# tests |# pass ).*)$/m', $output, $summary);
+    printf("%-17s %s  %s\n", $name, $exitCode === 0 ? 'passed' : 'FAILED', implode(' ', array_map('trim', $summary[1])));
+}
+
+exit($failed ? 1 : 0);

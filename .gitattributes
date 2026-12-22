@@ -1,0 +1,11 @@
+# Left out of the package Composer installs.
+/.github export-ignore
+/tests export-ignore
+/ecs.php export-ignore
+/phpstan.neon export-ignore
+/phpstan.craft6.neon export-ignore
+/phpunit.xml export-ignore
+/phpunit.craft6.xml export-ignore
+/DEVELOPMENT.md export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore

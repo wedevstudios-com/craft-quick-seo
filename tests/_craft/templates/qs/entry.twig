@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="{{ craft.app.language }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+</head>
+<body>
+  {% set element = entry ?? category ?? product ?? null %}
+  <main>
+    <h1>{{ element.title }}</h1>
+    {% if element.qsBody ?? null %}{{ element.qsBody|md }}{% endif %}
+  </main>
+</body>
+</html>

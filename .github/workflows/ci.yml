@@ -1,0 +1,137 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Coding standard and static analysis
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: curl, dom, intl, mbstring, pdo_pgsql, pdo_mysql, zip, gd
+          coverage: none
+      - run: composer update --no-interaction --no-progress
+      - run: vendor/bin/ecs check --no-progress-bar
+      - run: vendor/bin/phpstan --memory-limit=1G --no-progress
+
+  javascript:
+    name: JavaScript
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test "tests/js/**/*.test.mjs"
+
+  craft5:
+    name: Craft 5 · PHP ${{ matrix.php }} · ${{ matrix.db }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.5']
+        db: [pgsql, mysql]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: qs_test
+          POSTGRES_PASSWORD: qs_test
+          POSTGRES_DB: quickseo_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      mariadb:
+        image: mariadb:lts
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: quickseo_test
+          MARIADB_USER: qs_test
+          MARIADB_PASSWORD: qs_test
+        ports: ['3306:3306']
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      QS_TEST_DB: ${{ matrix.db }}
+      QS_TEST_PGSQL_HOST: 127.0.0.1
+      QS_TEST_PGSQL_PORT: 5432
+      QS_TEST_PGSQL_DATABASE: quickseo_test
+      QS_TEST_PGSQL_USER: qs_test
+      QS_TEST_PGSQL_PASSWORD: qs_test
+      QS_TEST_MYSQL_HOST: 127.0.0.1
+      QS_TEST_MYSQL_PORT: 3306
+      QS_TEST_MYSQL_DATABASE: quickseo_test
+      QS_TEST_MYSQL_USER: qs_test
+      QS_TEST_MYSQL_PASSWORD: qs_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, dom, intl, mbstring, pdo_pgsql, pdo_mysql, zip, gd
+          coverage: none
+      - run: composer update --no-interaction --no-progress
+      - run: vendor/bin/pest
+
+  craft6:
+    name: Craft 6 beta · PHP 8.5 · ${{ matrix.db }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [pgsql, mysql]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: qs_test
+          POSTGRES_PASSWORD: qs_test
+          POSTGRES_DB: quickseo_test6
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      mariadb:
+        image: mariadb:lts
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: quickseo_test6
+          MARIADB_USER: qs_test
+          MARIADB_PASSWORD: qs_test
+        ports: ['3306:3306']
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      QS_TEST_DB: ${{ matrix.db }}
+      QS_CRAFT6_ROOT: ${{ github.workspace }}/../craft6
+      QS_TEST_PGSQL_HOST: 127.0.0.1
+      QS_TEST_PGSQL_PORT: 5432
+      QS_TEST_PGSQL_DATABASE6: quickseo_test6
+      QS_TEST_PGSQL_USER: qs_test
+      QS_TEST_PGSQL_PASSWORD: qs_test
+      QS_TEST_MYSQL_HOST: 127.0.0.1
+      QS_TEST_MYSQL_PORT: 3306
+      QS_TEST_MYSQL_DATABASE6: quickseo_test6
+      QS_TEST_MYSQL_USER: qs_test
+      QS_TEST_MYSQL_PASSWORD: qs_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: curl, dom, intl, mbstring, pdo_pgsql, pdo_mysql, zip, gd
+          coverage: none
+      - run: .github/scripts/setup-craft6.sh "$GITHUB_WORKSPACE" "$QS_CRAFT6_ROOT"
+      - name: Static analysis against Craft 6
+        if: matrix.db == 'pgsql'
+        run: $QS_CRAFT6_ROOT/vendor/bin/phpstan analyse -c phpstan.craft6.neon --memory-limit=2G --no-progress --autoload-file=$QS_CRAFT6_ROOT/vendor/autoload.php
+      - run: php tests/pest-craft6

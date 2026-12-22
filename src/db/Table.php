@@ -1,0 +1,27 @@
+<?php
+
+namespace wedevstudios\quickseo\db;
+
+/**
+ * The plugin's table names.
+ */
+final class Table
+{
+    /** Each site's identity and default social image: content, editable where admin changes are off. */
+    public const SITES = '{{%quickseo_sites}}';
+
+    /** A note of the applied migrations, written when the plugin is uninstalled and its data stays. */
+    public const KEPT = '{{%quickseo_kept}}';
+
+    /**
+     * Every table that holds the plugin's data, in the order they can be dropped.
+     *
+     * @return string[]
+     */
+    public static function data(): array
+    {
+        return [
+            self::SITES,
+        ];
+    }
+}

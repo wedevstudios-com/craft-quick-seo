@@ -1,0 +1,10 @@
+/vendor
+/node_modules
+/composer.lock
+/.phpstan-cache
+/.phpstan-cache-craft6
+/.phpunit.cache
+/tests/.env
+/.test-runs
+.DS_Store
+/.idea

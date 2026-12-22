@@ -1,0 +1,16 @@
+includes:
+    - vendor/craftcms/phpstan/phpstan.neon
+
+parameters:
+    level: 6
+    paths:
+        - src
+    excludePaths:
+        # Craft 6 code, analysed by phpstan.craft6.neon
+        - src/compat/craft6
+    tmpDir: .phpstan-cache
+    treatPhpDocTypesAsCertain: false
+    ignoreErrors:
+        # Craft's own APIs return untyped arrays (rules, config, element sources); requiring value types on
+        # every override adds noise without catching bugs.
+        - identifier: missingType.iterableValue
