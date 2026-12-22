@@ -5,10 +5,12 @@ namespace wedevstudios\quickseo\controllers;
 use Craft;
 use craft\models\Site;
 use DateTime;
+use wedevstudios\quickseo\helpers\AiCrawlers;
 use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\Hosts;
 use wedevstudios\quickseo\helpers\Indexing;
 use wedevstudios\quickseo\helpers\Permissions;
+use wedevstudios\quickseo\helpers\PublicApi;
 use wedevstudios\quickseo\models\DefaultValues;
 use wedevstudios\quickseo\models\Form;
 use wedevstudios\quickseo\models\Settings;
@@ -117,6 +119,53 @@ class SettingsController extends BaseCpController
     }
 
     /**
+     * What AI companies may do with a host's pages, and what's there for their tools.
+     */
+    public function actionAi(): Response
+    {
+        $plugin = Plugin::getInstance();
+        $files = $plugin->getRootFiles();
+        $site = $this->host((string)$this->request->getParam('for', ''));
+        $crawlers = [];
+        foreach (AiCrawlers::all() as $name => $crawler) {
+            $crawlers[$crawler['kind']][$name] = $crawler['operator'];
+        }
+
+        return $this->screen('ai', [
+            'settings' => $plugin->getSettings(),
+            'site' => $site,
+            'hosts' => Hosts::all(),
+            'root' => Hosts::root($site),
+            'crawlers' => $crawlers,
+            'blocked' => $files->blockedAi($site),
+            'typed' => $files->typedAi($site),
+            'served' => $files->robots($site),
+            'isLive' => Indexing::isAllowed(),
+            'onDisk' => array_values(array_filter(['robots.txt', 'llms.txt', '.well-known/api-catalog'], $files->isOnDisk(...))),
+            'api' => PublicApi::url($site),
+        ], 'quick-seo/settings/save-ai', ['for' => $site->handle]);
+    }
+
+    public function actionSaveAi(): ?Response
+    {
+        $this->requireChanges();
+        $plugin = Plugin::getInstance();
+        $site = $this->host((string)$this->request->getBodyParam('for', ''));
+        if (!$this->store((array)$this->request->getBodyParam('settings', []))) {
+            return $this->asModelFailure($plugin->getSettings(), Craft::t('quick-seo', 'Couldn’t save the settings.'), 'settings');
+        }
+        $stored = $values = $plugin->getDefaults()->get('site', null, $site->uid);
+        foreach (array_intersect_key((array)$this->request->getBodyParam('allowed', []), DefaultValues::AI) as $kind => $isAllowed) {
+            $values[DefaultValues::AI[$kind]] = $isAllowed ? null : DefaultValues::BLOCK;
+        }
+        if (array_filter($values, static fn(mixed $value): bool => $value !== null) !== $stored) {
+            $plugin->getDefaults()->save('site', null, $site->uid, $values);
+        }
+
+        return $this->asModelSuccess($plugin->getSettings(), Craft::t('quick-seo', 'Settings saved.'), 'settings');
+    }
+
+    /**
      * @param array<string, mixed> $variables
      * @param array<string, string> $params What the screen's address needs
      */
@@ -127,6 +176,7 @@ class SettingsController extends BaseCpController
             'sitemaps' => Craft::t('quick-seo', 'Sitemaps'),
             'redirects' => Craft::t('quick-seo', 'Redirects'),
             'files' => Craft::t('quick-seo', 'robots.txt and other files'),
+            'ai' => Craft::t('quick-seo', 'AI search'),
             'indexnow' => Craft::t('quick-seo', 'IndexNow'),
         ];
         $readOnly = !$this->allowsAdminChanges();

@@ -19,6 +19,7 @@ final class PageSeo
      * @param array<string, string> $verification Codes by service
      * @param array<int, array{id: ?int, title: string, url: string}> $breadcrumbs From the home page to this one
      * @param array<int, array<string, mixed>> $schema Structured data nodes
+     * @param string|null $markdown Where the page can be had as Markdown
      */
     public function __construct(
         public readonly int $siteId,
@@ -36,6 +37,7 @@ final class PageSeo
         public readonly array $verification = [],
         public readonly array $breadcrumbs = [],
         public readonly array $schema = [],
+        public readonly ?string $markdown = null,
     ) {
     }
 

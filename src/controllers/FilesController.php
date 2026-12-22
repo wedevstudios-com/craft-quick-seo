@@ -3,15 +3,17 @@
 namespace wedevstudios\quickseo\controllers;
 
 use Craft;
+use craft\helpers\Json;
 use craft\models\Site;
 use craft\web\Controller;
+use wedevstudios\quickseo\helpers\PublicApi;
 use wedevstudios\quickseo\Plugin;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
 /**
- * The files at the root of a host: sitemaps, robots.txt, ads.txt, security.txt and the IndexNow key. Site URL
- * rules lead here; see {@see \wedevstudios\quickseo\Plugin::siteRules()}.
+ * The files at the root of a host: sitemaps, robots.txt, ads.txt, security.txt, llms.txt, the API catalogue and the
+ * IndexNow key. Site URL rules lead here; see {@see \wedevstudios\quickseo\Plugin::siteRules()}.
  */
 class FilesController extends Controller
 {
@@ -62,6 +64,25 @@ class FilesController extends Controller
     public function actionIndexNowKey(): Response
     {
         return $this->file(Plugin::getInstance()->getSettings()->indexNow ? Plugin::getInstance()->getIndexNow()->key() : null);
+    }
+
+    public function actionLlms(): Response
+    {
+        return $this->file(Plugin::getInstance()->getLlmsTxt()->text($this->site()), 'text/markdown');
+    }
+
+    /**
+     * The API catalogue of RFC 9727, for the host's public GraphQL API.
+     */
+    public function actionApiCatalog(): Response
+    {
+        $catalog = Plugin::getInstance()->getSettings()->apiCatalog ? PublicApi::catalog($this->site()) : null;
+        $response = $this->file($catalog !== null ? Json::encode($catalog) : null);
+        $response->getHeaders()
+            ->set('Content-Type', 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"')
+            ->set('Link', '<' . PublicApi::catalogUrl($this->site()) . '>; rel="api-catalog"');
+
+        return $response;
     }
 
     private function site(): Site

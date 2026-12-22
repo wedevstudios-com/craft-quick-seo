@@ -114,8 +114,8 @@ class DefaultsController extends BaseCpController
         $stored = $defaults->get($scope, $uid, $site?->uid);
         $mapped = (string)$this->request->getBodyParam('mappedType', '');
         $values['schemaMap'] = $stored['schemaMap'] ?? [];
-        // The files have a screen of their own.
-        $values = array_diff_key($values, array_flip(DefaultValues::FILES)) + array_intersect_key($stored, array_flip(DefaultValues::FILES));
+        $others = array_flip(DefaultValues::OTHER_SCREENS);
+        $values = array_diff_key($values, $others) + array_intersect_key($stored, $others);
         if ($mapped !== '') {
             $texts = (array)$this->request->getBodyParam('mappingText', []);
             $map = [];

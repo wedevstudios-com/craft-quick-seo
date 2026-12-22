@@ -45,6 +45,7 @@ use wedevstudios\quickseo\helpers\Requests;
 use wedevstudios\quickseo\integrations\Blitz;
 use wedevstudios\quickseo\models\Settings;
 use wedevstudios\quickseo\schema\ProductItem;
+use wedevstudios\quickseo\services\AiTraffic;
 use wedevstudios\quickseo\services\Alternates;
 use wedevstudios\quickseo\services\Analysis;
 use wedevstudios\quickseo\services\Breadcrumbs;
@@ -57,6 +58,8 @@ use wedevstudios\quickseo\services\Head;
 use wedevstudios\quickseo\services\Identities;
 use wedevstudios\quickseo\services\IndexNow;
 use wedevstudios\quickseo\services\Inspector;
+use wedevstudios\quickseo\services\LlmsTxt;
+use wedevstudios\quickseo\services\MarkdownViews;
 use wedevstudios\quickseo\services\NotFound;
 use wedevstudios\quickseo\services\Overview;
 use wedevstudios\quickseo\services\PageEditor;
@@ -104,6 +107,7 @@ class Plugin extends BasePlugin
     {
         return [
             'components' => [
+                'aiTraffic' => AiTraffic::class,
                 'alternates' => Alternates::class,
                 'analysis' => Analysis::class,
                 'breadcrumbs' => Breadcrumbs::class,
@@ -116,6 +120,8 @@ class Plugin extends BasePlugin
                 'identities' => Identities::class,
                 'indexNow' => IndexNow::class,
                 'inspector' => Inspector::class,
+                'llmsTxt' => LlmsTxt::class,
+                'markdownViews' => MarkdownViews::class,
                 'notFound' => NotFound::class,
                 'overview' => Overview::class,
                 'pageEditor' => PageEditor::class,
@@ -161,6 +167,11 @@ class Plugin extends BasePlugin
         $this->registerCpAdditions();
         // All scheduled work runs from one command, or on Craft 6 from Laravel's scheduler too.
         Compat::scheduleEveryFiveMinutes('quick-seo:scheduler', static fn() => self::getInstance()->getScheduler()->run());
+    }
+
+    public function getAiTraffic(): AiTraffic
+    {
+        return $this->get('aiTraffic');
     }
 
     public function getAlternates(): Alternates
@@ -221,6 +232,16 @@ class Plugin extends BasePlugin
     public function getInspector(): Inspector
     {
         return $this->get('inspector');
+    }
+
+    public function getLlmsTxt(): LlmsTxt
+    {
+        return $this->get('llmsTxt');
+    }
+
+    public function getMarkdownViews(): MarkdownViews
+    {
+        return $this->get('markdownViews');
     }
 
     public function getNotFound(): NotFound
@@ -344,6 +365,9 @@ class Plugin extends BasePlugin
         if (Permissions::can(Permissions::VIEW_REDIRECTS)) {
             $items['redirects'] = ['label' => Craft::t(self::HANDLE, 'Redirects'), 'url' => 'quick-seo/redirects'];
         }
+        if (Permissions::can(Permissions::VIEW_OVERVIEW)) {
+            $items['ai-search'] = ['label' => Craft::t(self::HANDLE, 'AI search'), 'url' => 'quick-seo/ai-search'];
+        }
         if (Permissions::can(Permissions::MANAGE_SETTINGS)) {
             $items['defaults'] = ['label' => Craft::t(self::HANDLE, 'Defaults'), 'url' => 'quick-seo/defaults'];
         }
@@ -379,9 +403,12 @@ class Plugin extends BasePlugin
             if (!$plugin->getHead()->isIndexable()) {
                 Compat::setHeader('X-Robots-Tag', 'noindex, nofollow');
             }
+            $status = Craft::$app->getResponse()->getStatusCode();
             if ($plugin->getSettings()->automaticHead) {
-                $event->output = $plugin->getHead()->inject($event->output, Craft::$app->getResponse()->getStatusCode());
+                $event->output = $plugin->getHead()->inject($event->output, $status);
             }
+            $event->output = $plugin->getMarkdownViews()->answer($event->output, $status);
+            $plugin->getAiTraffic()->noteRequest($status);
         });
     }
 
@@ -538,6 +565,12 @@ class Plugin extends BasePlugin
         if ($settings->robotsTxt) {
             $rules['robots.txt'] = 'quick-seo/files/robots';
         }
+        if ($settings->llmsTxt) {
+            $rules['llms.txt'] = 'quick-seo/files/llms';
+        }
+        if ($settings->apiCatalog) {
+            $rules['.well-known/api-catalog'] = 'quick-seo/files/api-catalog';
+        }
         if ($settings->indexNow) {
             $rules[$this->getIndexNow()->key() . '.txt'] = 'quick-seo/files/index-now-key';
         }
@@ -560,6 +593,7 @@ class Plugin extends BasePlugin
             static function(RegisterUrlRulesEvent $event): void {
                 $event->rules['quick-seo'] = 'quick-seo/overview/index';
                 $event->rules['quick-seo/content'] = 'quick-seo/content/index';
+                $event->rules['quick-seo/ai-search'] = 'quick-seo/ai-search/index';
                 $event->rules['quick-seo/audit/inspector'] = 'quick-seo/inspector/index';
                 $event->rules['quick-seo/defaults'] = 'quick-seo/defaults/index';
                 $event->rules['quick-seo/defaults/<scope:(section|entryType|categoryGroup|productType)>/<uid:[a-f0-9\-]{36}>'] = 'quick-seo/defaults/index';
@@ -573,6 +607,7 @@ class Plugin extends BasePlugin
                 $event->rules['quick-seo/setup/<step:(plugins|field|identity|titles|check)>'] = 'quick-seo/setup/index';
                 $event->rules['quick-seo/settings'] = 'quick-seo/settings/index';
                 $event->rules['quick-seo/settings/files'] = 'quick-seo/settings/files';
+                $event->rules['quick-seo/settings/ai'] = 'quick-seo/settings/ai';
                 $event->rules['quick-seo/settings/<section:sitemaps|redirects|indexnow>'] = 'quick-seo/settings/index';
             }
         );

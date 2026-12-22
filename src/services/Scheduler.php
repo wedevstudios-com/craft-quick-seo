@@ -41,6 +41,7 @@ class Scheduler extends Component
             $steps = [
                 'indexNow' => static fn(): int => $plugin->getIndexNow()->announceDue(),
                 'notFound' => static fn(): int => $plugin->getNotFound()->purge(),
+                'aiTraffic' => static fn(): int => $plugin->getAiTraffic()->purge(),
             ];
             foreach ($steps as $name => $step) {
                 try {

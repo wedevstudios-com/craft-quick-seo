@@ -96,16 +96,24 @@ class NotFound extends Component
      */
     public static function isWorthNoting(string $path, ?string $userAgent, ?string $referrer = null): bool
     {
-        $patterns = self::$patterns ??= require dirname(__DIR__) . '/data/not-found.php';
-        $userAgent = trim((string)$userAgent);
+        $patterns = self::patterns();
 
         return $path !== '/'
             && mb_strlen($path) <= 500
-            && str_starts_with($userAgent, 'Mozilla/')
-            && !preg_match("$patterns[bots]i", $userAgent)
+            && self::isBrowser($userAgent)
             && !preg_match("$patterns[paths]iu", $path)
             && !preg_match("$patterns[personal]iu", $path)
             && (self::origin($referrer) !== null || !preg_match("$patterns[scripts]i", $path));
+    }
+
+    /**
+     * Whether a request says it's from a person's browser.
+     */
+    public static function isBrowser(?string $userAgent): bool
+    {
+        $userAgent = trim((string)$userAgent);
+
+        return str_starts_with($userAgent, 'Mozilla/') && !preg_match(self::patterns()['bots'] . 'i', $userAgent);
     }
 
     /**
@@ -327,10 +335,18 @@ class NotFound extends Component
         }
         $page = Addresses::within((string)$referrer);
         if ($page !== null) {
-            return preg_match(self::$patterns['personal'] . 'iu', $page['path']) ? null : mb_substr($page['path'], 0, 255);
+            return preg_match(self::patterns()['personal'] . 'iu', $page['path']) ? null : mb_substr($page['path'], 0, 255);
         }
 
         return strtolower((string)preg_replace('/^www\./i', '', $host));
+    }
+
+    /**
+     * @return array{bots: string, paths: string, scripts: string, personal: string}
+     */
+    private static function patterns(): array
+    {
+        return self::$patterns ??= require dirname(__DIR__) . '/data/not-found.php';
     }
 
     /**

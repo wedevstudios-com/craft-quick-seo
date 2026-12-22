@@ -187,6 +187,19 @@ class Install extends Migration
             'dateUpdated' => $this->dateTime()->notNull(),
             'uid' => $this->uid(),
         ]);
+        $this->createTable(Table::AI_TRAFFIC, [
+            'id' => $this->primaryKey(),
+            'day' => $this->date()->notNull(),
+            'siteId' => $this->integer()->notNull(),
+            'kind' => $this->string(10)->notNull(),
+            'source' => $this->string(40)->notNull(),
+            'path' => $this->string(500)->notNull(),
+            'pathHash' => $this->char(40)->notNull(),
+            'hits' => $this->integer()->notNull()->defaultValue(1),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
     }
 
     private function createIndexes(): void
@@ -197,6 +210,8 @@ class Install extends Migration
         $this->createIndex(null, Table::NOT_FOUND, ['pathHash', 'siteId'], true);
         $this->createIndex(null, Table::NOT_FOUND, ['dateCreated']);
         $this->createIndex(null, Table::NOT_FOUND, ['lastHit']);
+        $this->createIndex(null, Table::AI_TRAFFIC, ['day', 'siteId', 'source', 'pathHash'], true);
+        $this->createIndex(null, Table::AI_TRAFFIC, ['siteId', 'day']);
         $this->createIndex(null, Table::PAGES, ['elementId', 'siteId'], true);
         $this->createIndex(null, Table::PAGES, ['siteId', 'source', 'elementId']);
         $this->createIndex(null, Table::PAGES, ['siteId', 'liveFrom']);
@@ -210,6 +225,7 @@ class Install extends Migration
     {
         $this->addForeignKey(null, Table::REDIRECTS, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
         $this->addForeignKey(null, Table::NOT_FOUND, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
+        $this->addForeignKey(null, Table::AI_TRAFFIC, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
         $this->addForeignKey(null, Table::PAGES, ['elementId'], CraftTable::ELEMENTS, ['id'], 'CASCADE', null);
         $this->addForeignKey(null, Table::PAGES, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
         $this->addForeignKey(null, Table::SITES, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');

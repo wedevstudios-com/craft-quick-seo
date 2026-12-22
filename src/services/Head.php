@@ -68,6 +68,9 @@ class Head extends Component
         foreach ($page->noindex ? [] : $page->alternates as $alternate) {
             $add('link', ['rel' => 'alternate', 'hreflang' => $alternate['hreflang'], 'href' => $alternate['url']]);
         }
+        if ($page->markdown !== null) {
+            $add('link', ['rel' => 'alternate', 'type' => 'text/markdown', 'href' => $page->markdown]);
+        }
 
         $social = $page->social;
         if ($social !== []) {

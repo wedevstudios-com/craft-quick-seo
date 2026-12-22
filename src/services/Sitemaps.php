@@ -107,6 +107,57 @@ class Sitemaps extends Component
     }
 
     /**
+     * The pages of a site that changed last, by what they belong to: those anyone can see and search engines may list.
+     *
+     * @param int $each How many of each section, category group and product type
+     * @param int $limit How many in all
+     * @return array<string, array<int, array{title: string, url: string, description: string}>> By name; pages of their
+     * own have none
+     */
+    public function newest(Site $site, int $each, int $limit): array
+    {
+        $numbered = $this->open((new Query())->from(['p' => Table::PAGES]), (int)$site->id)
+            ->select(['p.elementId', 'number' => 'ROW_NUMBER() OVER (PARTITION BY [[p.source]] ORDER BY [[p.lastmod]] DESC, [[p.elementId]] DESC)']);
+        $ids = (new Query())->select(['n.elementId'])->from(['n' => $numbered])->where(['<=', 'n.number', $each])->orderBy(['n.number' => SORT_ASC, 'n.elementId' => SORT_ASC])->limit($limit)->column();
+        $rows = $this->listed($site, $this->rows((int)$site->id)
+            ->addSelect(['p.description', 'p.descriptionSource'])
+            ->andWhere(['p.elementId' => $ids])
+            ->orderBy(['p.lastmod' => SORT_DESC, 'p.elementId' => SORT_DESC])
+            ->all());
+        $sources = $this->sources();
+        $groups = ['' => []] + array_fill_keys(array_column(array_filter($sources, static fn(array $source): bool => $source[0] !== 'pages'), 2), []);
+        foreach ($rows as $row) {
+            [$kind, , $label] = $sources[(string)$row['source']] ?? ['others', '', Craft::t('quick-seo', 'Other pages')];
+            $page = [
+                'title' => (string)$row['title'],
+                'url' => Urls::page((string)$row['uri'], (int)$site->id),
+                'description' => $row['descriptionSource'] !== 'none' ? (string)$row['description'] : '',
+            ];
+            if ($row['uri'] === Element::HOMEPAGE_URI) {
+                array_unshift($groups[''], $page);
+            } else {
+                $groups[$kind === 'pages' ? '' : $label][] = $page;
+            }
+        }
+
+        return array_filter($groups);
+    }
+
+    /**
+     * Remembers something made from a site's pages until one of them changes.
+     *
+     * @param callable(): string $make
+     */
+    public function keep(Site $site, string $key, callable $make): string
+    {
+        return Plugin::getInstance()->getCaches()->keep(
+            "$key:$site->id:" . md5(Hosts::root($site)),
+            fn(): array => [$make(), $this->lifetime($site)],
+            [self::tag("site:$site->id")],
+        );
+    }
+
+    /**
      * Forgets the files that show some places, on every site: pages also name their versions in other languages.
      *
      * @param array<int, array{int, string}> $places Site IDs and sources

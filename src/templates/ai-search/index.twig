@@ -1,0 +1,126 @@
+{# What AI assistants and crawlers do on a site, and who may come in. #}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% import 'quick-seo/_chart.twig' as chart %}
+{% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
+
+{% set kinds = {
+  visit: 'Sends visitors'|t('quick-seo'),
+  training: 'Trains models'|t('quick-seo'),
+  search: 'AI search'|t('quick-seo'),
+  user: 'Opens pages for people'|t('quick-seo'),
+} %}
+
+<div class="qs qs-screen qs-overview"><div class="qs-report">
+  {{ ui.sites(sites, site, 'quick-seo/ai-search') }}
+  {% if not isCounting %}
+    {{ ui.note('info', 'Counting is off, so there are no new numbers.'|t('quick-seo')) }}
+  {% endif %}
+  <nav class="qs-segments qs-periods" aria-label="{{ 'Period'|t('quick-seo') }}">
+    {% for period in periods %}
+      <a href="{{ cpUrl('quick-seo/ai-search', {site: site.handle, days: period}) }}"{% if period == days %} aria-current="true"{% endif %}>{{ 'Last {days} days'|t('quick-seo', {days: period}) }}</a>
+    {% endfor %}
+  </nav>
+
+  <div class="qs-halves">
+    {% for key, text in {
+      visits: ['Visits from AI assistants'|t('quick-seo'), 'Visits'|t('quick-seo')],
+      fetches: ['Pages fetched by AI crawlers'|t('quick-seo'), 'Fetches'|t('quick-seo')],
+    } %}
+      <section class="qs-card" aria-labelledby="{{ key }}-heading">
+        <h2 id="{{ key }}-heading">{{ text[0] }}</h2>
+        <p class="qs-figure">{{ attribute(report, key)|number }}</p>
+        {% if days < 90 %}<p class="light">{{ chart.change(attribute(report, key), report.before[key] ?? null, days) }}</p>{% endif %}
+        {% if attribute(report, key) %}
+          {{ chart.days("#{key}-table", text[0], [text[1]], charts[key]) }}
+        {% endif %}
+      </section>
+    {% endfor %}
+  </div>
+  {{ ui.note('info', 'These are the least there were: a page that a cache or a CDN answers never gets to Craft, so it isn’t counted. No IP addresses and no browsers are stored, and the numbers are deleted after 90 days.'|t('quick-seo')) }}
+
+  <div class="qs-cards">
+    <section class="qs-card" aria-labelledby="pages-heading">
+      <h2 id="pages-heading">{{ 'Pages'|t('quick-seo') }}</h2>
+      {% if pages %}
+        <div class="qs-table-wrap" tabindex="0" role="region" aria-label="{{ 'Visits and fetches of each page'|t('quick-seo') }}">
+          <table class="data fullwidth">
+            <thead>
+              <tr>
+                <th scope="col">{{ 'Page'|t('quick-seo') }}</th>
+                <th scope="col" class="qs-number">{{ 'Visits'|t('quick-seo') }}</th>
+                <th scope="col" class="qs-number">{{ 'Fetches'|t('quick-seo') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for page in pages %}
+                <tr>
+                  <th scope="row" class="qs-break">
+                    {% if page.path == '' %}
+                      {{ 'Other pages, counted together on busy days'|t('quick-seo') }}
+                    {% else %}
+                      <a href="{{ siteUrl(page.path|trim('/', 'left'), null, null, site.id) }}" target="_blank" rel="noopener">{{ page.title ?? page.path }}</a>
+                      {% if page.title %}<span class="qs-place">{{ page.path }}</span>{% endif %}
+                    {% endif %}
+                  </th>
+                  <td class="qs-number">{{ page.visits|number }}</td>
+                  <td class="qs-number">{{ page.fetches|number }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p>{{ 'Nothing was counted in this period.'|t('quick-seo') }}</p>
+      {% endif %}
+    </section>
+
+    <div class="qs-stack">
+      <section class="qs-card" aria-labelledby="access-heading">
+        <h2 id="access-heading">{{ 'Who may come in'|t('quick-seo') }}</h2>
+        {% if isServed and not isLive %}<p>{{ 'This isn’t the live site, so robots.txt keeps out everyone but Google and Bing here. On the live site it’s as follows.'|t('quick-seo') }}</p>{% endif %}
+        {% if isServed %}<ul class="qs-setup">
+          {% for kind, label in {
+            training: 'Crawlers that train models'|t('quick-seo'),
+            search: 'AI search engines'|t('quick-seo'),
+            user: 'Assistants that open pages for people'|t('quick-seo'),
+          } %}
+            {% set isOut = kind in blocked %}
+            <li data-state="{{ isOut ? 'info' : 'good' }}">
+              {{ ui.icon(isOut ? 'remove' : 'good', 18) }}
+              <span>{{ label }}<span class="qs-place">{{ isOut ? 'Kept out in robots.txt'|t('quick-seo') : 'Let in like everyone else'|t('quick-seo') }}</span></span>
+            </li>
+          {% endfor %}
+        </ul>{% else %}<p>{{ 'Quick SEO doesn’t serve robots.txt on this site, so your own file decides.'|t('quick-seo') }}</p>{% endif %}
+        {% if canSetUp %}<p><a class="btn" href="{{ cpUrl('quick-seo/settings/ai', {for: site.handle}) }}">{{ 'Change'|t('quick-seo') }}<span class="qs-hidden"> {{ 'who may come in'|t('quick-seo') }}</span></a></p>{% endif %}
+      </section>
+
+      <section class="qs-card" aria-labelledby="sources-heading">
+        <h2 id="sources-heading">{{ 'Who came'|t('quick-seo') }}</h2>
+        {% if sources %}
+          <table class="data fullwidth">
+            <thead>
+              <tr>
+                <th scope="col">{{ 'Name'|t('quick-seo') }}</th>
+                <th scope="col" class="qs-number">{{ 'Number'|t('quick-seo') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for source in sources %}
+                <tr>
+                  <th scope="row">
+                    {{ source.name }}
+                    <span class="qs-place">{{ [source.operator, kinds[source.kind] ?? null]|filter|join(' · ') }}</span>
+                    {% if source.isKeptOut %}{{ ui.tag('robots.txt asks it to stay out'|t('quick-seo')) }}{% endif %}
+                  </th>
+                  <td class="qs-number">{{ source.hits|number }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p>{{ 'Nobody yet.'|t('quick-seo') }}</p>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+</div></div>

@@ -8,10 +8,12 @@ use craft\models\Site;
 use DateTimeImmutable;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\RequestOptions;
+use wedevstudios\quickseo\helpers\AiCrawlers;
 use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\Hosts;
 use wedevstudios\quickseo\helpers\Indexing;
 use wedevstudios\quickseo\helpers\RobotsTxt;
+use wedevstudios\quickseo\models\DefaultValues;
 use wedevstudios\quickseo\Plugin;
 
 /**
@@ -23,6 +25,12 @@ class RootFiles extends Component
     public const DEFAULT_RULES = "User-agent: *\nDisallow:";
 
     private const MAX_BYTES = 600000;
+
+    private const AI_COMMENTS = [
+        AiCrawlers::TRAINING => '# Crawlers that collect pages for training AI models',
+        AiCrawlers::SEARCH => '# Crawlers of AI search engines',
+        AiCrawlers::USER => '# Assistants that open a page for somebody',
+    ];
 
     /**
      * robots.txt for the host of a site.
@@ -36,13 +44,63 @@ class RootFiles extends Component
                 . "User-agent: Googlebot\nUser-agent: Bingbot\nDisallow:\n\n"
                 . "User-agent: *\nDisallow: /\n";
         }
-        $text = $this->text($site, 'robotsTxt') ?? self::DEFAULT_RULES;
+        $text = $this->withAiRules($site, $this->text($site, 'robotsTxt') ?? self::DEFAULT_RULES);
         $line = $this->sitemapLine($site);
         if ($line !== null && !str_contains($text, $line)) {
             $text .= "\n\n$line";
         }
 
         return "$text\n";
+    }
+
+    /**
+     * The kinds of AI crawlers that are kept out of a site's host.
+     *
+     * @return string[]
+     */
+    public function blockedAi(Site $site): array
+    {
+        $values = Plugin::getInstance()->getDefaults()->forSite((int)Hosts::main($site)->id);
+
+        return array_keys(array_filter(DefaultValues::AI, static fn(string $key): bool => $values->get($key) === DefaultValues::BLOCK));
+    }
+
+    /**
+     * The AI crawlers that somebody typed rules for, which count instead of the choice for their kind.
+     *
+     * @return string[]
+     */
+    public function typedAi(Site $site): array
+    {
+        $typed = RobotsTxt::agents((string)$this->text($site, 'robotsTxt'));
+
+        return array_values(array_filter(array_keys(AiCrawlers::all()), static fn(string $name): bool => in_array(strtolower($name), $typed, true)));
+    }
+
+    /**
+     * Keeps the AI crawlers out that shouldn't come in, and says so in a line for everyone too: that's all there is
+     * for crawlers that aren't known by name.
+     */
+    private function withAiRules(Site $site, string $text): string
+    {
+        $blocked = $this->blockedAi($site);
+        $typed = $this->typedAi($site);
+        $signals = $groups = [];
+        if (in_array(AiCrawlers::SEARCH, $blocked, true)) {
+            $signals[] = 'ai-input';
+        }
+        if (in_array(AiCrawlers::TRAINING, $blocked, true)) {
+            $signals[] = 'ai-train';
+        }
+        foreach ($blocked as $kind) {
+            $names = array_diff(AiCrawlers::ofKind($kind), $typed);
+            if ($names !== []) {
+                $groups[] = self::AI_COMMENTS[$kind] . "\n" . implode("\n", array_map(static fn(string $name): string => "User-agent: $name", $names)) . "\nDisallow: /\n\n";
+            }
+        }
+
+        // They come first: after a typed name without rules, they would count for that one too.
+        return implode('', $groups) . RobotsTxt::withoutUses($text, $signals);
     }
 
     /**

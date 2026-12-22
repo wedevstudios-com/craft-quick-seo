@@ -28,13 +28,7 @@
       disabled: readOnly,
       errors: form.getErrors('robotsTxt'),
     }) }}
-    {% if settings.robotsTxt %}
-      <div class="qs-group">
-        <h3 id="served-heading">{{ 'What crawlers get from {url}'|t('quick-seo', {url: root ~ 'robots.txt'}) }}</h3>
-        {% if not isLive %}{{ ui.note('info', 'This isn’t the live site, so your rules aren’t used here.'|t('quick-seo')) }}{% endif %}
-        <pre class="qs-code" tabindex="0" role="region" aria-labelledby="served-heading">{{ served }}</pre>
-      </div>
-    {% endif %}
+    {% if settings.robotsTxt %}{% include 'quick-seo/settings/_robots.twig' %}{% endif %}
   </section>
 
   <hr>

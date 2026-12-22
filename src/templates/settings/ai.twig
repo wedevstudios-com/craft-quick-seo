@@ -1,0 +1,78 @@
+{# What AI companies may do with a host's pages, and what's there for their tools. #}
+{% import '_includes/forms.twig' as forms %}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% import 'quick-seo/settings/_flag.twig' as set %}
+{% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
+
+{% set kinds = {
+  training: {
+    label: 'Let AI companies train models on this site'|t('quick-seo'),
+    help: 'Turned off, robots.txt keeps out the crawlers that collect pages for training, and tells all others that you don’t want it. Your place in search results stays the same.'|t('quick-seo'),
+  },
+  search: {
+    label: 'Let AI search engines read this site'|t('quick-seo'),
+    help: 'ChatGPT, Perplexity and others can only name and link pages that they may read.'|t('quick-seo'),
+  },
+  user: {
+    label: 'Let AI assistants open pages for people'|t('quick-seo'),
+    help: 'They open a page when somebody asks about it. Some of them say that they don’t follow robots.txt then, as a browser doesn’t.'|t('quick-seo'),
+  },
+} %}
+
+<div class="qs qs-screen qs-settings">
+  {{ hiddenInput('for', site.handle) }}
+  {% if readOnly %}{{ set.readOnly() }}{% endif %}
+  {{ ui.sites(hosts, site, 'quick-seo/settings/ai', 'for') }}
+  {% if not settings.robotsTxt %}
+    {{ ui.note('warn', 'Quick SEO doesn’t serve robots.txt on this site, so what you choose for crawlers has no effect. You can turn it on under “robots.txt and other files”.'|t('quick-seo')) }}
+  {% endif %}
+  {% for name in onDisk %}
+    {{ ui.note('warn', 'There’s a file {name} in the web folder. Your web server serves that one, not what’s set here. Delete it to use this.'|t('quick-seo', {name: name})) }}
+  {% endfor %}
+
+  <section class="qs-panel" aria-labelledby="crawlers-heading">
+    <h2 id="crawlers-heading">{{ 'AI crawlers'|t('quick-seo') }}</h2>
+    <p class="qs-help">{{ 'robots.txt asks crawlers to stay out. The companies below say that they follow it; others may not.'|t('quick-seo') }}</p>
+    {% for kind, text in kinds %}
+      <div class="qs-group">
+        {{ forms.lightswitchField({
+          label: text.label,
+          instructions: text.help,
+          id: "allowed-#{kind}",
+          name: "allowed[#{kind}]",
+          on: kind not in blocked,
+          disabled: readOnly,
+        }) }}
+        <details class="qs-more">
+          <summary>{{ '{count, plural, =1{One crawler} other{# crawlers}}'|t('quick-seo', {count: crawlers[kind]|length}) }}</summary>
+          <ul class="qs-plain">
+            {% for name, operator in crawlers[kind] %}
+              <li><code>{{ name }}</code> <span class="light">{{ operator }}</span>{% if name in typed %} {{ ui.tag('Your own rules count'|t('quick-seo')) }}{% endif %}</li>
+            {% endfor %}
+          </ul>
+        </details>
+      </div>
+    {% endfor %}
+    {{ ui.note('info', 'Google’s AI Overviews and AI Mode use Google’s normal crawler. To keep a site out of them, use “Search generative AI” in the settings of Search Console.'|t('quick-seo')) }}
+    <p><a href="https://developers.google.com/search/docs/fundamentals/gen-ai-controls" target="_blank" rel="noopener">{{ 'What Google offers for its AI features'|t('quick-seo') }}</a></p>
+    {% if settings.robotsTxt %}{% include 'quick-seo/settings/_robots.twig' %}{% endif %}
+  </section>
+
+  <hr>
+  <section class="qs-panel" aria-labelledby="tools-heading">
+    <h2 id="tools-heading">{{ 'For AI tools'|t('quick-seo') }}</h2>
+    <p class="qs-help">{{ 'None of this changes your place in search results or in AI answers.'|t('quick-seo') }}</p>
+    {{ set.flag('llmsTxt', 'Serve llms.txt'|t('quick-seo'), 'A short list of your pages for tools that look for one. Google ignores it, and no AI company says that its crawler reads it.'|t('quick-seo'), settings, fromFile, readOnly) }}
+    {% if settings.llmsTxt %}<p><a href="{{ siteUrl('llms.txt', null, null, site.id) }}" target="_blank" rel="noopener">{{ 'Open llms.txt'|t('quick-seo') }}</a></p>{% endif %}
+    {{ set.flag('markdownViews', 'Offer pages as Markdown'|t('quick-seo'), 'Programs that ask for a page with “Accept: text/markdown” get its text without the design. Everyone else gets the page. Leave it off when a CDN stores your pages and gives everyone the same version.'|t('quick-seo'), settings, fromFile, readOnly) }}
+    {{ set.flag('apiCatalog', 'List the public GraphQL API'|t('quick-seo'), 'At {url}, for programs that look for APIs.'|t('quick-seo', {url: root ~ '.well-known/api-catalog'}), settings, fromFile, readOnly) }}
+    {% if settings.apiCatalog and not api %}{{ ui.note('info', 'There’s nothing to list now: Craft’s public GraphQL schema is off or empty.'|t('quick-seo')) }}{% endif %}
+  </section>
+
+  <hr>
+  <section class="qs-panel" aria-labelledby="traffic-heading">
+    <h2 id="traffic-heading">{{ 'AI traffic'|t('quick-seo') }}</h2>
+    {{ set.flag('aiTraffic', 'Count visits from AI assistants and crawlers'|t('quick-seo'), 'A number for each page and day, kept for 90 days. No IP addresses and no browsers are stored.'|t('quick-seo'), settings, fromFile, readOnly) }}
+    <p><a href="{{ cpUrl('quick-seo/ai-search', {site: site.handle}) }}">{{ 'See the numbers'|t('quick-seo') }}</a></p>
+  </section>
+</div>

@@ -42,10 +42,17 @@ three sites in two languages, sections, nested entries with and without URLs, im
 - `services/Redirects` is only asked when Craft is about to say “not found”, so pages that exist cost nothing. Rules
   marked “even if there's a page” are the exception, and are read from the cache. `services/PageMoves` makes rules
   when pages move or go; `services/NotFound` counts missing addresses within fixed limits.
+- AI crawlers and assistants are in `src/data/ai-crawlers.php`, by what they do: training, search, or opening pages for
+  people. `services/RootFiles` puts the choice for each kind into robots.txt; rules somebody typed for a crawler by name
+  count instead.
+- `services/MarkdownViews` makes the Markdown of a page from the HTML that was just rendered for the same request, so it
+  can't show anything the page doesn't. It's never cached, and Blitz is told to stay out of such requests.
+- `services/AiTraffic` counts by day, page and name, with a limit on rows a day. It sees only what reaches Craft.
 - Everything with a schedule is a step in `services/Scheduler`: safe to repeat, and one failing step doesn't
   stop the others.
 - The control panel's scripts are ES modules without a build step. `text.js` fills in placeholders like
   `services/Placeholders` does; `tests/fixtures/placeholders.json` holds both to the same cases.
+- `_chart.twig` puts the numbers in a table, and `chart.js` draws from that table, so there is one source for both.
 - `analysis/` checks what a page says and how it's written. `Reader` takes the text from the element's fields,
   `TextChecks` and `SearchChecks` judge it, `Report` turns that into a score. PHP runs all checks, so every page has
   a stored score without anyone opening it. In the browser, `analysis.js` repeats only `SearchChecks`, which depend on
@@ -70,4 +77,7 @@ three sites in two languages, sections, nested entries with and without URLs, im
   called `redirect` is where Craft goes after saving.
 - Craft 6 replaces the markup of the SEO field after each autosave that changes it, also while someone types.
   `field.js` hands the open tab, the focus and what's half typed over to the field that takes its place.
+- Craft 6 sends headers later than Craft 5, and adds a script to what it takes for HTML until then. Answers that
+  aren't HTML go through `Compat::answerAs()`.
+- A new Laravel site has a `public/robots.txt`, which the web server serves instead of the plugin's.
 - Craft 5 tells scripts about saved drafts with `Craft.ElementEditor`'s `afterSaveDraft`; Craft 6's entry page doesn't.

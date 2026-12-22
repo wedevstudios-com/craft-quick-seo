@@ -19,6 +19,9 @@ final class Table
     /** Addresses that visitors asked for and that have no page. Nothing about the visitors. */
     public const NOT_FOUND = '{{%quickseo_notfound}}';
 
+    /** How often AI assistants sent visitors and AI crawlers fetched pages, by day. Nothing about the visitors. */
+    public const AI_TRAFFIC = '{{%quickseo_aitraffic}}';
+
     /** What background work has to remember, such as when it last ran. */
     public const STATE = '{{%quickseo_state}}';
 
@@ -36,6 +39,7 @@ final class Table
     public static function data(): array
     {
         return [
+            self::AI_TRAFFIC,
             self::NOT_FOUND,
             self::REDIRECTS,
             self::INDEX_NOW,

@@ -180,6 +180,32 @@ final class Compat
     }
 
     /**
+     * Adds a header to the response, beside others of that name.
+     */
+    public static function addHeader(string $name, string $value): void
+    {
+        if (self::isCraft6()) {
+            Headers::add($name, $value);
+        } else {
+            Craft::$app->getResponse()->getHeaders()->add($name, $value);
+        }
+    }
+
+    /**
+     * Answers with a text that isn't HTML instead of the page a template made.
+     */
+    public static function answerAs(string $type, string $body): string
+    {
+        self::setHeader('Content-Type', "$type; charset=utf-8");
+        self::setHeader('X-Content-Type-Options', 'nosniff');
+        if (self::isCraft6()) {
+            Headers::onlyBody($body);
+        }
+
+        return $body;
+    }
+
+    /**
      * SQL for one value in a JSON column, as text.
      *
      * @param string[] $path

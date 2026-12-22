@@ -46,10 +46,20 @@ final class DefaultValues
     public const SOURCE = '/^(auto|none|field:[a-zA-Z]\w*(\.[a-zA-Z]\w*){0,3}|attribute:(title|postDate|expiryDate|dateUpdated|dateCreated)|section:[a-zA-Z]\w*|text:.+)$/su';
 
     /** Values that only make sense for a whole site. */
-    public const SITE_ONLY = ['separator', 'hreflang', ...self::FILES];
+    public const SITE_ONLY = ['separator', 'hreflang', ...self::OTHER_SCREENS];
+
+    /** Values for a whole host, which are set on screens of their own. */
+    public const OTHER_SCREENS = [...self::FILES, ...self::AI];
 
     /** The text of files at the root of a host. */
     public const FILES = ['robotsTxt', 'adsTxt', 'securityTxt'];
+
+    /**
+     * What AI crawlers are kept out of, for each kind of them in {@see \wedevstudios\quickseo\helpers\AiCrawlers}:
+     * `block`, or nothing to let them in like everyone else.
+     */
+    public const AI = ['training' => 'aiTraining', 'search' => 'aiSearch', 'user' => 'aiUser'];
+    public const BLOCK = 'block';
 
     /** Search engines read this much of a robots.txt, and more is a mistake in the others too. */
     public const FILE_LENGTH = 100000;
@@ -132,6 +142,11 @@ final class DefaultValues
             $text = is_scalar($values[$key] ?? null) ? Text::clean((string)$values[$key], self::FILE_LENGTH, true) : '';
             if ($text !== '') {
                 $clean[$key] = $text;
+            }
+        }
+        foreach ($forSite ? self::AI : [] as $key) {
+            if (($values[$key] ?? null) === self::BLOCK) {
+                $clean[$key] = self::BLOCK;
             }
         }
         foreach (['noindex', 'nofollow', 'noimageindex', 'nosnippet', 'sitemap', 'news', 'redirects'] as $key) {

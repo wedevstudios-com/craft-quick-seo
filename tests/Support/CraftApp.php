@@ -83,7 +83,6 @@ final class CraftApp
         IntegrationTestCase::stayOffline();
         if (self::isCraft6()) {
             $app = Craft6Site::application((string)getenv('QS_CRAFT6_ROOT'), $runPath);
-            $app->booted(static fn() => \wedevstudios\quickseo\compat\craft6\TemplateRoots::register('qs', self::pluginRoot() . '/tests/_craft/templates/qs'));
             $app->booted(static function(): void {
                 $user = self::webUser();
                 if ($user !== null) {

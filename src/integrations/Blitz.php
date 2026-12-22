@@ -3,7 +3,9 @@
 namespace wedevstudios\quickseo\integrations;
 
 use Craft;
+use craft\events\CancelableEvent;
 use putyourlightson\blitz\Blitz as BlitzPlugin;
+use putyourlightson\blitz\services\CacheRequestService;
 use wedevstudios\quickseo\fields\SeoField;
 use wedevstudios\quickseo\models\PageSeo;
 use wedevstudios\quickseo\Plugin;
@@ -34,6 +36,10 @@ final class Blitz
                 self::$refreshing = false;
                 self::plugin()?->refreshCache->refreshAll();
             });
+        });
+        // Its cache has one answer for each address: the page as HTML.
+        Event::on(CacheRequestService::class, CacheRequestService::EVENT_IS_CACHEABLE_REQUEST, static function(CancelableEvent $event): void {
+            $event->isValid = $event->isValid && !Plugin::getInstance()->getMarkdownViews()->isWanted();
         });
         Event::on(CurrentPage::class, CurrentPage::EVENT_OUTPUT, static fn() => self::follow(Plugin::getInstance()->getCurrentPage()->seo()));
     }

@@ -58,6 +58,18 @@ class Settings extends Model
     /** Days after which an address nobody asked for any more leaves that list. */
     public int $notFoundDays = 90;
 
+    /** Whether the plugin serves llms.txt, a list of the pages for AI tools. */
+    public bool $llmsTxt = false;
+
+    /** Whether whoever asks for a page as Markdown gets its content that way. */
+    public bool $markdownViews = false;
+
+    /** Whether the public GraphQL API is listed at `/.well-known/api-catalog`. */
+    public bool $apiCatalog = false;
+
+    /** Whether visits from AI assistants and by AI crawlers are counted. */
+    public bool $aiTraffic = true;
+
     /** Whether uninstalling the plugin deletes its data. */
     public bool $deleteDataOnUninstall = false;
 
@@ -104,7 +116,7 @@ class Settings extends Model
     protected function defineRules(): array
     {
         return [
-            [['automaticHead', 'alternatesAcrossGroups', 'jsonEndpoint', 'sitemap', 'sitemapImages', 'robotsTxt', 'indexNow', 'logNotFound', 'deleteDataOnUninstall'], 'boolean'],
+            [['automaticHead', 'alternatesAcrossGroups', 'jsonEndpoint', 'sitemap', 'sitemapImages', 'robotsTxt', 'indexNow', 'logNotFound', 'llmsTxt', 'markdownViews', 'apiCatalog', 'aiTraffic', 'deleteDataOnUninstall'], 'boolean'],
             [['deletedPages'], 'in', 'range' => [self::DELETED_GONE, self::DELETED_PARENT, self::DELETED_NOTHING]],
             [['notFoundDays'], 'integer', 'min' => 1, 'max' => 730],
             [['productionEnvironments', 'sitemapPages'], 'safe'],

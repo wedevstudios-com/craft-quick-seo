@@ -57,7 +57,7 @@ final class RobotsTxt
                 $isNaming = true;
                 if ($value === '*') {
                     $for[] = '*';
-                } elseif (strcasecmp((string)preg_replace('/[^a-z_-].*$/i', '', $value), $agent) === 0) {
+                } elseif (strcasecmp(self::token($value), $agent) === 0) {
                     $for[] = 'own';
                     $hasOwn = true;
                 }
@@ -83,11 +83,86 @@ final class RobotsTxt
     }
 
     /**
+     * The crawlers that a text has rules for, in lower case.
+     *
+     * @return string[]
+     */
+    public static function agents(string $text): array
+    {
+        $agents = [];
+        foreach (explode("\n", $text) as $line) {
+            [$field, $value] = self::field(self::withoutComment($line));
+            if ($field === 'user-agent' && (string)$value !== '') {
+                $agents[$value === '*' ? '*' : strtolower(self::token((string)$value))] = true;
+            }
+        }
+
+        return array_map(strval(...), array_keys($agents));
+    }
+
+    /**
+     * Says what nobody may use the pages for, in the `Content-Signal` line for everyone. What such a line says already
+     * stays.
+     *
+     * @param string[] $signals Such as `ai-train`
+     */
+    public static function withoutUses(string $text, array $signals): string
+    {
+        if ($signals === []) {
+            return $text;
+        }
+        $say = static fn(array $names): string => implode(', ', array_map(static fn(string $name): string => "$name=no", $names));
+        $line = 'Content-Signal: ' . $say($signals);
+        $lines = explode("\n", $text);
+        $after = null;
+        $isNaming = $isForAll = false;
+        foreach ($lines as $i => $content) {
+            [$field, $value] = self::field(self::withoutComment($content));
+            if ($value === null || $field === 'sitemap') {
+                continue;
+            }
+            if ($field === 'user-agent') {
+                $isForAll = ($isNaming && $isForAll) || $value === '*';
+                $isNaming = true;
+                // Below the names of the first group for everyone.
+                $after = $isForAll && ($after === null || $after['isOpen']) ? ['line' => $i, 'isOpen' => true] : $after;
+                continue;
+            }
+            $isNaming = false;
+            if ($after !== null) {
+                $after['isOpen'] = false;
+            }
+            if ($isForAll && $field === 'content-signal') {
+                $missing = array_filter($signals, static fn(string $name): bool => !preg_match("/(^|[,\\s])$name\\s*=/i", $value));
+                if ($missing !== []) {
+                    $lines[$i] = 'Content-Signal: ' . implode(', ', array_filter([rtrim($value, ', '), $say($missing)]));
+                }
+
+                return implode("\n", $lines);
+            }
+        }
+        if ($after === null) {
+            return "User-agent: *\n$line\nDisallow:\n\n$text";
+        }
+        array_splice($lines, $after['line'] + 1, 0, [$line]);
+
+        return implode("\n", $lines);
+    }
+
+    /**
      * What a line says; empty when it's only a comment.
      */
     public static function withoutComment(string $line): string
     {
         return trim(explode('#', $line, 2)[0]);
+    }
+
+    /**
+     * A crawler's name without its version.
+     */
+    private static function token(string $agent): string
+    {
+        return (string)preg_replace('/[^a-z_-].*$/i', '', $agent);
     }
 
     private static function matches(string $pattern, string $path): bool

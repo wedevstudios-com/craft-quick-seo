@@ -1,9 +1,12 @@
 <?php
 
 use craft\db\Query;
+use wedevstudios\quickseo\db\Table;
 use wedevstudios\quickseo\fields\SeoField;
+use wedevstudios\quickseo\helpers\AiCrawlers;
 use wedevstudios\quickseo\helpers\Permissions;
 use wedevstudios\quickseo\Plugin;
+use wedevstudios\quickseo\services\AiTraffic;
 use wedevstudios\quickseo\tests\Support\SeedProject;
 use wedevstudios\quickseo\tests\Support\Web;
 
@@ -31,7 +34,7 @@ function mayEditSection(string $handle): array
     return ["viewEntries:$uid", "saveEntries:$uid", "viewPeerEntries:$uid", "savePeerEntries:$uid"];
 }
 
-const SCREENS = ['quick-seo', 'quick-seo/content', 'quick-seo/audit/inspector', 'quick-seo/redirects', 'quick-seo/redirects/not-found', 'quick-seo/redirects/files', 'quick-seo/redirects/new', 'quick-seo/defaults', 'quick-seo/identity', 'quick-seo/settings', 'quick-seo/settings/sitemaps', 'quick-seo/settings/redirects', 'quick-seo/settings/files', 'quick-seo/settings/indexnow', 'quick-seo/setup'];
+const SCREENS = ['quick-seo', 'quick-seo/content', 'quick-seo/audit/inspector', 'quick-seo/ai-search', 'quick-seo/redirects', 'quick-seo/redirects/not-found', 'quick-seo/redirects/files', 'quick-seo/redirects/new', 'quick-seo/defaults', 'quick-seo/identity', 'quick-seo/settings', 'quick-seo/settings/sitemaps', 'quick-seo/settings/redirects', 'quick-seo/settings/files', 'quick-seo/settings/ai', 'quick-seo/settings/indexnow', 'quick-seo/setup'];
 
 it('opens each screen only with its permission', function(array $permissions, array $open) {
     $this->withoutTransaction();
@@ -45,9 +48,9 @@ it('opens each screen only with its permission', function(array $permissions, ar
     });
 })->with([
     'nothing' => [[], []],
-    'overview' => [[Permissions::VIEW_OVERVIEW], ['quick-seo', 'quick-seo/content', 'quick-seo/audit/inspector']],
+    'overview' => [[Permissions::VIEW_OVERVIEW], ['quick-seo', 'quick-seo/content', 'quick-seo/audit/inspector', 'quick-seo/ai-search']],
     'identity' => [[Permissions::EDIT_SITE_IDENTITY], ['quick-seo/identity']],
-    'settings' => [[Permissions::MANAGE_SETTINGS], ['quick-seo/defaults', 'quick-seo/settings', 'quick-seo/settings/sitemaps', 'quick-seo/settings/redirects', 'quick-seo/settings/files', 'quick-seo/settings/indexnow', 'quick-seo/setup']],
+    'settings' => [[Permissions::MANAGE_SETTINGS], ['quick-seo/defaults', 'quick-seo/settings', 'quick-seo/settings/sitemaps', 'quick-seo/settings/redirects', 'quick-seo/settings/files', 'quick-seo/settings/ai', 'quick-seo/settings/indexnow', 'quick-seo/setup']],
     'bulk editing' => [[Permissions::BULK_EDIT], ['quick-seo/content']],
     'seeing redirects' => [[Permissions::VIEW_REDIRECTS], ['quick-seo/redirects', 'quick-seo/redirects/not-found', 'quick-seo/redirects/files']],
     'changing redirects' => [[Permissions::VIEW_REDIRECTS, Permissions::MANAGE_REDIRECTS], ['quick-seo/redirects', 'quick-seo/redirects/not-found', 'quick-seo/redirects/files', 'quick-seo/redirects/new']],
@@ -85,6 +88,7 @@ it('refuses to save without the permission', function() {
             ->and(Web::cp($name, 'actions/quick-seo/identity/save', ['site' => 'default'])->getStatusCode())->toBe(403)
             ->and(Web::cp($name, 'actions/quick-seo/settings/save', ['settings' => []])->getStatusCode())->toBe(403)
             ->and(Web::cp($name, 'actions/quick-seo/settings/save-files', ['files' => []])->getStatusCode())->toBe(403)
+            ->and(Web::cp($name, 'actions/quick-seo/settings/save-ai', ['allowed' => ['training' => '']])->getStatusCode())->toBe(403)
             ->and(Web::cp($name, 'actions/quick-seo/setup/save', ['step' => 'titles'])->getStatusCode())->toBe(403)
             // A change needs a POST.
             ->and(Web::cp($name, 'actions/quick-seo/overview/check')->getStatusCode())->toBeIn([400, 405]);
@@ -113,6 +117,8 @@ it('changes settings and defaults only where admin changes are allowed', functio
             ->and(Web::cp($name, 'actions/quick-seo/settings/save', ['settings' => ['jsonEndpoint' => '1']], environment: 'locked')->getStatusCode())->toBe(403)
             ->and(Web::cp($name, 'quick-seo/settings/files', environment: 'locked')->getStatusCode())->toBe(200)
             ->and(Web::cp($name, 'actions/quick-seo/settings/save-files', ['files' => ['adsTxt' => 'a.test, 1, DIRECT']], environment: 'locked')->getStatusCode())->toBe(403)
+            ->and(Web::cp($name, 'quick-seo/settings/ai', environment: 'locked')->getStatusCode())->toBe(200)
+            ->and(Web::cp($name, 'actions/quick-seo/settings/save-ai', ['allowed' => ['training' => '']], environment: 'locked')->getStatusCode())->toBe(403)
             ->and(Web::cp($name, 'actions/quick-seo/setup/save', ['step' => 'titles', 'separator' => '|'], environment: 'locked')->getStatusCode())->toBe(403);
     });
     expect(Plugin::getInstance()->getDefaults()->get('site'))->toBe([]);
@@ -169,6 +175,55 @@ it('saves the files of a host, and keeps what was typed when one is wrong', func
         }
         expect($robots())->not->toContain('/search');
     }));
+});
+
+it('saves which AI crawlers a host lets in, and what there is for AI tools', function() {
+    $this->withoutTransaction();
+    asUser([Permissions::MANAGE_SETTINGS], fn(string $name) => lettingTheServerSave(function() use ($name) {
+        $robots = static fn(string $host = 'test'): string => (string)Web::get("https://$host.example.test/robots.txt")->getBody();
+        $save = static fn(array $allowed, array $settings = []): int => Web::cp($name, 'actions/quick-seo/settings/save-ai', ['for' => 'qsDe', 'allowed' => $allowed, 'settings' => $settings])->getStatusCode();
+        try {
+            Web::cp($name, 'actions/quick-seo/settings/save-files', ['for' => 'default', 'files' => ['robotsTxt' => "User-agent: *\nDisallow: /search"]]);
+            expect($save(['training' => '', 'search' => '1', 'user' => '1', 'other' => ''], ['llmsTxt' => '1']))->toBe(302)
+                ->and($robots())->toContain('User-agent: GPTBot')->toContain('ai-train=no')->toContain('Disallow: /search')
+                ->not->toContain('OAI-SearchBot')->not->toContain('ai-input')
+                ->and($robots('uk'))->not->toContain('GPTBot')
+                ->and(Web::get('https://test.example.test/llms.txt')->getStatusCode())->toBe(200);
+            $screen = (string)Web::cp($name, 'quick-seo/settings/ai?for=default')->getBody();
+            expect(html_entity_decode(stripslashes($screen)))->toContain('User-agent: GPTBot')->toContain('Open llms.txt');
+
+            // Saving the host's files leaves them alone.
+            Web::cp($name, 'actions/quick-seo/settings/save-files', ['for' => 'default', 'files' => ['robotsTxt' => '']]);
+            expect($robots())->toContain('GPTBot')->not->toContain('/search');
+        } finally {
+            Web::cp($name, 'actions/quick-seo/settings/save-files', ['for' => 'default', 'files' => ['robotsTxt' => '']]);
+            $save(['training' => '1', 'search' => '1', 'user' => '1'], ['llmsTxt' => '']);
+        }
+        expect($robots())->not->toContain('GPTBot')
+            ->and(Web::get('https://test.example.test/llms.txt')->getStatusCode())->toBe(404);
+    }));
+});
+
+it('shows what AI assistants and crawlers did, for the sites a user may see', function() {
+    $this->withoutTransaction();
+    $traffic = Plugin::getInstance()->getAiTraffic();
+    $site = SeedProject::element('about')->getSite();
+    try {
+        $traffic->note($site, '/about', AiTraffic::VISIT, 'ChatGPT');
+        $traffic->note($site, '/about', AiCrawlers::TRAINING, 'GPTBot');
+        $traffic->note($site, '/<b>nowhere</b>', AiCrawlers::SEARCH, 'OAI-SearchBot');
+        asUser([Permissions::VIEW_OVERVIEW], function(string $name) {
+            $screen = (string)Web::cp($name, 'quick-seo/ai-search?site=default&days=7')->getBody();
+            expect(html_entity_decode(stripslashes($screen)))->toContain('ChatGPT')->toContain('GPTBot')->toContain('About us')->toContain('Trains models')
+                ->and(stripslashes($screen))->not->toContain('<b>nowhere')
+                // Who may not change it isn't sent there.
+                ->not->toContain('quick-seo/settings/ai')
+                ->and(Web::cp($name, 'quick-seo/ai-search?site=default&days=100000')->getStatusCode())->toBe(200)
+                ->and(Web::cp($name, 'quick-seo/ai-search?site=nope')->getStatusCode())->toBe(403);
+        });
+    } finally {
+        Craft::$app->getDb()->createCommand()->delete(Table::AI_TRAFFIC)->execute();
+    }
 });
 
 it('saves the pages somebody adds to the sitemap', function() {

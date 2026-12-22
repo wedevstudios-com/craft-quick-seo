@@ -64,9 +64,19 @@ class CurrentPage extends Component
     }
 
     /**
+     * What to say about the page now.
+     *
      * @param string|null $title The title a template printed, for pages that aren't an element's
      */
     public function seo(?string $title = null): PageSeo
+    {
+        return Plugin::getInstance()->getHead()->forOutput($this->page($title));
+    }
+
+    /**
+     * The same without what comes from where the site runs: on a copy of the site, every page says noindex.
+     */
+    public function page(?string $title = null): PageSeo
     {
         $number = Requests::pageNumber();
         $element = $this->element();
@@ -79,7 +89,7 @@ class CurrentPage extends Component
             $page = $pages->forSite($siteId, $pages->pageUrl($url, $number), (string)$title, $number);
         }
 
-        return Plugin::getInstance()->getHead()->forOutput($this->overridden($page));
+        return $this->overridden($page);
     }
 
     /**
@@ -90,8 +100,9 @@ class CurrentPage extends Component
         if ($this->hasEventHandlers(self::EVENT_OUTPUT)) {
             $this->trigger(self::EVENT_OUTPUT);
         }
+        $page = $this->seo($title);
 
-        return $this->seo($title);
+        return Plugin::getInstance()->getMarkdownViews()->isOffered() ? $page->with(['markdown' => $page->url]) : $page;
     }
 
     /**

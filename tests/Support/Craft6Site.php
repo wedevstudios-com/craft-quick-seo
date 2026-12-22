@@ -18,6 +18,8 @@ final class Craft6Site
         $app->useStoragePath($runPath . '/storage');
         // Installing Craft writes to the environment file, which must never be the site's own.
         $app->useEnvironmentPath($runPath);
+        // The site's own folder can have a copy of the tests' templates from another day.
+        $app->booted(static fn() => \CraftCms\Aliases\Aliases::set('@templates', dirname(__DIR__) . '/_craft/templates'));
 
         return $app;
     }
