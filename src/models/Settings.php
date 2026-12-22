@@ -4,6 +4,7 @@ namespace wedevstudios\quickseo\models;
 
 use Craft;
 use craft\base\Model;
+use wedevstudios\quickseo\ai\HttpGenerator;
 use wedevstudios\quickseo\helpers\Text;
 use wedevstudios\quickseo\services\Alerts;
 
@@ -105,6 +106,28 @@ class Settings extends Model
     /** @var string[] What nobody is alerted about. */
     public array $mutedAlerts = [];
 
+    /** Whether people with the permission can have titles, descriptions and social texts written by an AI service. */
+    public bool $aiText = false;
+
+    /** Who writes them on Craft 5, one of {@see HttpGenerator::PROVIDERS}. Craft 6 has settings of its own for that. */
+    public string $aiProvider = '';
+
+    /** The address of the API of a service that isn't in the list. */
+    public string $aiUrl = '';
+
+    /** The environment variable that has the key. */
+    public string $aiKey = '$QUICK_SEO_AI_KEY';
+
+    /** The model's name, as the service calls it. */
+    public string $aiModel = '';
+
+    /** What the AI should know about the site's style. */
+    public string $aiNotes = '';
+
+    /** How often each user can ask in a day, and all users of a site in a month. */
+    public int $aiUserLimit = 50;
+    public int $aiSiteLimit = 1000;
+
     /** Whether uninstalling the plugin deletes its data. */
     public bool $deleteDataOnUninstall = false;
 
@@ -133,6 +156,23 @@ class Settings extends Model
             $values['mutedAlerts'] = array_values(array_intersect(Alerts::KINDS, (array)$values['mutedAlerts']));
         }
         parent::setAttributes($values, $safeOnly);
+    }
+
+    /**
+     * Somebody who can change these settings could otherwise have any secret of the server sent to an address of
+     * their own.
+     */
+    private function checkAi(): void
+    {
+        if ($this->aiProvider !== HttpGenerator::COMPATIBLE) {
+            return;
+        }
+        if (!preg_match('/^\$QUICK_SEO_AI_\w+$/', $this->aiKey)) {
+            $this->addError('aiKey', Craft::t('quick-seo', 'For another service, the variable’s name has to start with {prefix}.', ['prefix' => 'QUICK_SEO_AI_']));
+        }
+        if (!preg_match('#^https://[a-z0-9-]+(\.[a-z0-9-]+)+(/[^\s?\#]*)?$#i', $this->aiUrl)) {
+            $this->addError('aiUrl', Craft::t('quick-seo', 'Enter an address that starts with https://, such as {example}.', ['example' => 'https://ai.example.com/v1']));
+        }
     }
 
     private function checkEmails(): void
@@ -166,14 +206,20 @@ class Settings extends Model
     protected function defineRules(): array
     {
         return [
-            [['automaticHead', 'alternatesAcrossGroups', 'jsonEndpoint', 'sitemap', 'sitemapImages', 'robotsTxt', 'indexNow', 'logNotFound', 'llmsTxt', 'markdownViews', 'apiCatalog', 'aiTraffic', 'indexMonitor', 'checkLinks', 'deleteDataOnUninstall'], 'boolean'],
-            [['googleClientId', 'googleClientSecret', 'pageSpeedKey', 'alertEmails', 'alertWebhook'], 'trim'],
+            [['automaticHead', 'alternatesAcrossGroups', 'jsonEndpoint', 'sitemap', 'sitemapImages', 'robotsTxt', 'indexNow', 'logNotFound', 'llmsTxt', 'markdownViews', 'apiCatalog', 'aiTraffic', 'indexMonitor', 'checkLinks', 'aiText', 'deleteDataOnUninstall'], 'boolean'],
+            [['googleClientId', 'googleClientSecret', 'pageSpeedKey', 'alertEmails', 'alertWebhook', 'aiUrl', 'aiKey', 'aiModel', 'aiNotes'], 'trim'],
             [['googleClientId'], 'string', 'max' => 200],
             [['googleClientSecret'], 'match', 'pattern' => '/^\$\w+$/', 'message' => Craft::t('quick-seo', 'Enter the name of an environment variable, such as {example}. The secret itself would end up in your project config files.', ['example' => '$QUICK_SEO_GOOGLE_CLIENT_SECRET'])],
             [['pageSpeedKey'], 'match', 'pattern' => '/^\$\w+$/', 'message' => Craft::t('quick-seo', 'Enter the name of an environment variable, such as {example}. The key itself would end up in your project config files.', ['example' => '$QUICK_SEO_PAGESPEED_KEY'])],
             [['alertWebhook'], 'match', 'pattern' => '/^\$\w+$/', 'message' => Craft::t('quick-seo', 'Enter the name of an environment variable, such as {example}. Whoever knows the address itself can post there.', ['example' => '$QUICK_SEO_ALERT_WEBHOOK'])],
             [['alertEmails'], 'string', 'max' => 500],
             [['alertEmails'], $this->checkEmails(...)],
+            [['aiProvider'], 'in', 'range' => ['', ...HttpGenerator::PROVIDERS]],
+            [['aiKey'], 'match', 'pattern' => '/^\$\w+$/', 'message' => Craft::t('quick-seo', 'Enter the name of an environment variable, such as {example}. The key itself would end up in your project config files.', ['example' => '$QUICK_SEO_AI_KEY'])],
+            [['aiUrl', 'aiModel'], 'string', 'max' => 200],
+            [['aiNotes'], 'string', 'max' => 1000],
+            [['aiUserLimit', 'aiSiteLimit'], 'integer', 'min' => 1, 'max' => 100000],
+            [['aiProvider'], $this->checkAi(...), 'skipOnEmpty' => true],
             [['auditSchedule'], 'in', 'range' => [self::AUDIT_NEVER, self::AUDIT_DAILY, self::AUDIT_WEEKLY, self::AUDIT_MONTHLY]],
             [['deletedPages'], 'in', 'range' => [self::DELETED_GONE, self::DELETED_PARENT, self::DELETED_NOTHING]],
             [['notFoundDays'], 'integer', 'min' => 1, 'max' => 730],

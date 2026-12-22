@@ -46,8 +46,11 @@ class QuickSeoContent extends HTMLElement {
     this.querySelector('[data-undo]')?.addEventListener('click', () => this.#undo(), { signal });
     this.querySelector('[data-bulk]')?.addEventListener('click', event => {
       const button = event.target.closest('[data-bulk-action]');
+      const write = event.target.closest('[data-write]');
       if (button) {
         this.#applyToSelected(button.dataset.bulkAction);
+      } else if (write && write.ariaDisabled !== 'true') {
+        this.#write(write);
       }
     }, { signal });
     addEventListener('beforeunload', event => {
@@ -140,6 +143,24 @@ class QuickSeoContent extends HTMLElement {
       this.#showChanges();
     } else {
       this.#save(Object.fromEntries(rows.map(row => [row.dataset.page, { noindex: action === 'hide' }])));
+    }
+  }
+
+  /** Has suggestions written for the selected pages. They're read on a screen of their own. */
+  async #write(button) {
+    const ids = this.#selected().map(row => row.dataset.page);
+    const note = this.querySelector('[data-written]');
+    button.ariaDisabled = 'true';
+    try {
+      const { data } = await Craft.sendActionRequest('POST', 'quick-seo/writer/request', { data: { site: this.config.site, ids, properties: [button.dataset.write] } });
+      note.hidden = false;
+      note.querySelector('[data-written-text]').textContent = data.message;
+      // Craft only looks for waiting jobs when a page is opened.
+      Craft.cp.runQueue?.();
+    } catch (error) {
+      Craft.cp.displayError(error.response?.data?.message ?? this.config.strings.wrong);
+    } finally {
+      button.ariaDisabled = null;
     }
   }
 

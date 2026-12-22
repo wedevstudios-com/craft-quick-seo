@@ -16,10 +16,34 @@
 } %}
 {% set yes = 'Yes'|t('quick-seo') %}
 {% set no = 'No'|t('quick-seo') %}
+{# What's next to a text's label: whether it's the default, and a button that has some written by AI. #}
+{% macro beside(property, label, canWrite) %}
+  {%- import 'quick-seo/_ui.twig' as ui -%}
+  <span class="qs-beside">
+    {{- ui.tag('Default'|t('quick-seo'), {'data-default-for': property}) -}}
+    {%- if canWrite %}<button type="button" class="qs-suggest" data-suggest="{{ property }}">{{ ui.icon('write', 15) }}{{ 'Suggest'|t('quick-seo') }}<span class="qs-hidden">: {{ label }}</span></button>{% endif -%}
+  </span>
+{%- endmacro %}
+{# Where those texts appear. Nothing is saved until the entry is. #}
+{% macro suggestions(property, label) %}
+  <div class="qs-suggestions" data-suggestions="{{ property }}" role="group" aria-label="{{ 'Suggestions: {name}'|t('quick-seo', {name: label}) }}">
+    <p role="status"></p>
+    <ul hidden></ul>
+    <div class="qs-later-ask" data-after hidden>
+      <button type="button" class="qs-button" data-again>{{ 'Write others'|t('quick-seo') }}</button>
+      <button type="button" class="qs-button" data-close>{{ 'Close'|t('quick-seo') }}</button>
+    </div>
+  </div>
+{% endmacro %}
 {# Craft stores “noindex”, but people decide whether a page is shown: `hides` values are asked the other way round. #}
 {% macro flag(value) %}{{ value is same as(null) ? '' : (value ? '1' : '0') }}{% endmacro %}
 
-<quick-seo-field class="qs qs-field" data-config="{{ preview|json_encode }}" data-rules="{{ rules|json_encode }}" data-analysis="{{ analysis|json_encode }}" data-element="{{ element.id }}" data-site="{{ element.siteId }}" data-noindex="{{ preview.noindex ? 1 : 0 }}">
+<quick-seo-field class="qs qs-field" data-config="{{ preview|json_encode }}" data-rules="{{ rules|json_encode }}" data-analysis="{{ analysis|json_encode }}" data-element="{{ element.id }}" data-site="{{ element.siteId }}" data-noindex="{{ preview.noindex ? 1 : 0 }}"{% if canWrite %} data-writes="{{ {
+  use: 'Use this'|t('quick-seo'),
+  used: 'It’s in the field now. Save the page to keep it.'|t('quick-seo'),
+  busy: 'Reading the page and writing…'|t('quick-seo'),
+  failed: 'That didn’t work. Try again.'|t('quick-seo'),
+}|json_encode }}"{% endif %}>
   {# The script puts it next to the field's name. #}
   <span class="qs-status qs-field-score" data-score hidden>{{ ui.icon('good', 14) }}{{ ui.icon('warn', 14) }}{{ ui.icon('bad', 14) }}<span class="qs-hidden">{{ 'SEO score'|t('quick-seo') }}: </span><strong></strong> <span data-label></span></span>
   <div class="qs-tabs" role="tablist" aria-label="{{ 'SEO'|t('quick-seo') }}">
@@ -45,7 +69,7 @@
       <div class="qs-group">
         {{ forms.textField({
           label: 'Search title'|t('quick-seo'),
-          headingSuffix: ui.tag('Default'|t('quick-seo'), {'data-default-for': 'title'}),
+          headingSuffix: _self.beside('title', 'Search title'|t('quick-seo'), canWrite),
           id: name ~ '-title',
           name: name ~ '[title]',
           value: value.title,
@@ -53,12 +77,13 @@
           inputAttributes: {data: {seo: 'title'}},
         }) }}
         {{ ui.meter(name ~ '-title-meter', 'title') }}
+        {% if canWrite %}{{ _self.suggestions('title', 'Search title'|t('quick-seo')) }}{% endif %}
       </div>
 
       <div class="qs-group">
         {{ forms.textareaField({
           label: 'Search description'|t('quick-seo'),
-          headingSuffix: ui.tag('Default'|t('quick-seo'), {'data-default-for': 'description'}),
+          headingSuffix: _self.beside('description', 'Search description'|t('quick-seo'), canWrite),
           id: name ~ '-description',
           name: name ~ '[description]',
           value: value.description,
@@ -67,6 +92,7 @@
           inputAttributes: {data: {seo: 'description'}},
         }) }}
         {{ ui.meter(name ~ '-description-meter', 'description') }}
+        {% if canWrite %}{{ _self.suggestions('description', 'Search description'|t('quick-seo')) }}{% endif %}
       </div>
 
       <div class="field qs-keywords">
@@ -110,21 +136,23 @@
 
       {{ forms.textField({
         label: 'Social title'|t('quick-seo'),
-        headingSuffix: ui.tag('Default'|t('quick-seo'), {'data-default-for': 'socialTitle'}),
+        headingSuffix: _self.beside('socialTitle', 'Social title'|t('quick-seo'), canWrite),
         id: name ~ '-social-title',
         name: name ~ '[socialTitle]',
         value: value.socialTitle,
         inputAttributes: {data: {seo: 'socialTitle'}},
       }) }}
+      {% if canWrite %}{{ _self.suggestions('socialTitle', 'Social title'|t('quick-seo')) }}{% endif %}
       {{ forms.textareaField({
         label: 'Social description'|t('quick-seo'),
-        headingSuffix: ui.tag('Default'|t('quick-seo'), {'data-default-for': 'socialDescription'}),
+        headingSuffix: _self.beside('socialDescription', 'Social description'|t('quick-seo'), canWrite),
         id: name ~ '-social-description',
         name: name ~ '[socialDescription]',
         value: value.socialDescription,
         rows: 3,
         inputAttributes: {data: {seo: 'socialDescription'}},
       }) }}
+      {% if canWrite %}{{ _self.suggestions('socialDescription', 'Social description'|t('quick-seo')) }}{% endif %}
       <div data-image>
         {{ forms.elementSelectField({
           label: 'Social image'|t('quick-seo'),

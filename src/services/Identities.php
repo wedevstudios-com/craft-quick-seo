@@ -2,6 +2,7 @@
 
 namespace wedevstudios\quickseo\services;
 
+use Craft;
 use craft\base\Component;
 use craft\db\Query;
 use craft\helpers\Db;
@@ -36,6 +37,7 @@ class Identities extends Component
 
     public function save(int $siteId, SiteIdentity $identity): void
     {
+        $before = $this->get($siteId);
         $data = $identity->toArray();
         unset($data['description'], $data['socialImage']);
         Db::upsert(Table::SITES, [
@@ -47,5 +49,7 @@ class Identities extends Component
         Plugin::getInstance()->getCaches()->invalidateAll();
         // Titles and descriptions can have the site's name and description in them.
         Plugin::getInstance()->getPageIndex()->rebuild();
+        $name = Craft::t('site', (string)Craft::$app->getSites()->getSiteById($siteId, true)?->getName());
+        Plugin::getInstance()->getActivity()->logDifference(Activity::IDENTITY, $name, $before->toArray(), $identity->toArray(), $siteId);
     }
 }

@@ -47,6 +47,8 @@ class Scheduler extends Component
                 'audits' => static fn(): int => $plugin->getAudits()->queueDue(),
                 'alerts' => static fn(): int => $plugin->getAlerts()->check(),
                 'aiTraffic' => static fn(): int => $plugin->getAiTraffic()->purge(),
+                'activity' => static fn(): int => $plugin->getActivity()->purge(),
+                'suggestions' => static fn(): int => $plugin->getWriter()->purge(),
             ];
             foreach ($steps as $name => $step) {
                 try {

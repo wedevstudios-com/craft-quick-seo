@@ -332,10 +332,60 @@ class Install extends Migration
             'dateUpdated' => $this->dateTime()->notNull(),
             'uid' => $this->uid(),
         ]);
+        $this->createTable(Table::ACTIVITY, [
+            'id' => $this->primaryKey(),
+            // Without one, it's about all sites.
+            'siteId' => $this->integer(),
+            'elementId' => $this->integer(),
+            'userId' => $this->integer(),
+            'source' => $this->string(10)->notNull(),
+            'agent' => $this->string(60),
+            'kind' => $this->string(20)->notNull(),
+            'action' => $this->string(20)->notNull(),
+            // The name it had then, for when it's gone.
+            'subject' => $this->string()->notNull(),
+            'data' => $this->text(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createTable(Table::AI_USAGE, [
+            'id' => $this->primaryKey(),
+            'day' => $this->date()->notNull(),
+            'siteId' => $this->integer()->notNull(),
+            'userId' => $this->integer(),
+            'requests' => $this->integer()->notNull()->defaultValue(0),
+            'inputTokens' => $this->bigInteger()->notNull()->defaultValue(0),
+            'outputTokens' => $this->bigInteger()->notNull()->defaultValue(0),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createTable(Table::SUGGESTIONS, [
+            'id' => $this->primaryKey(),
+            'siteId' => $this->integer()->notNull(),
+            'elementId' => $this->integer()->notNull(),
+            // Who asked for it.
+            'userId' => $this->integer(),
+            'property' => $this->string(20)->notNull(),
+            'state' => $this->string(10)->notNull(),
+            'text' => $this->text(),
+            'problem' => $this->string(20),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
     }
 
     private function createIndexes(): void
     {
+        $this->createIndex(null, Table::ACTIVITY, ['dateCreated']);
+        $this->createIndex(null, Table::ACTIVITY, ['elementId', 'siteId']);
+        $this->createIndex(null, Table::ACTIVITY, ['userId']);
+        $this->createIndex(null, Table::AI_USAGE, ['day', 'siteId', 'userId'], true);
+        $this->createIndex(null, Table::AI_USAGE, ['userId', 'day']);
+        $this->createIndex(null, Table::SUGGESTIONS, ['siteId', 'elementId', 'property'], true);
+        $this->createIndex(null, Table::SUGGESTIONS, ['siteId', 'state']);
         $this->createIndex(null, Table::REDIRECTS, ['sourceHash']);
         $this->createIndex(null, Table::REDIRECTS, ['targetHash']);
         $this->createIndex(null, Table::REDIRECTS, ['matchType', 'enabled']);
@@ -374,6 +424,14 @@ class Install extends Migration
 
     private function addForeignKeys(): void
     {
+        $this->addForeignKey(null, Table::ACTIVITY, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
+        $this->addForeignKey(null, Table::ACTIVITY, ['elementId'], CraftTable::ELEMENTS, ['id'], 'SET NULL', null);
+        $this->addForeignKey(null, Table::ACTIVITY, ['userId'], CraftTable::USERS, ['id'], 'SET NULL', null);
+        $this->addForeignKey(null, Table::AI_USAGE, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
+        $this->addForeignKey(null, Table::AI_USAGE, ['userId'], CraftTable::USERS, ['id'], 'SET NULL', null);
+        $this->addForeignKey(null, Table::SUGGESTIONS, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
+        $this->addForeignKey(null, Table::SUGGESTIONS, ['elementId'], CraftTable::ELEMENTS, ['id'], 'CASCADE', null);
+        $this->addForeignKey(null, Table::SUGGESTIONS, ['userId'], CraftTable::USERS, ['id'], 'SET NULL', null);
         $this->addForeignKey(null, Table::REDIRECTS, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
         $this->addForeignKey(null, Table::NOT_FOUND, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
         $this->addForeignKey(null, Table::AI_TRAFFIC, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');

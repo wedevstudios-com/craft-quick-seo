@@ -8,6 +8,7 @@ use craft\elements\User;
 use craft\helpers\Html;
 use GraphQL\Type\Definition\Type;
 use wedevstudios\quickseo\gql\Types;
+use wedevstudios\quickseo\helpers\Actor;
 use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\Permissions;
 use wedevstudios\quickseo\models\SeoValue;
@@ -144,6 +145,31 @@ class SeoField extends SeoFieldBase
         return $current->with($input);
     }
 
+    public function beforeElementSave(ElementInterface $element, bool $isNew): bool
+    {
+        if (!parent::beforeElementSave($element, $isNew)) {
+            return false;
+        }
+        $plugin = Plugin::getInstance();
+        if (Actor::isAssistant()) {
+            $problem = $plugin->getAssistants()->problemWith($element, $this);
+            if ($problem !== null) {
+                Compat::addError($element, $this->handle, $problem);
+
+                return false;
+            }
+        }
+        $plugin->getActivity()->noteBefore($element, $this);
+
+        return true;
+    }
+
+    public function afterElementSave(ElementInterface $element, bool $isNew): void
+    {
+        parent::afterElementSave($element, $isNew);
+        Plugin::getInstance()->getActivity()->noteAfter($element, $this);
+    }
+
     public function getSearchKeywords(mixed $value, ElementInterface $element): string
     {
         $value = SeoValue::from($value);
@@ -250,6 +276,7 @@ class SeoField extends SeoFieldBase
             'analysis' => $plugin->getAnalysis()->forEditor($element),
             'googlePage' => self::isInGoogle($element) ? $element->getCanonicalId() : null,
             'hasLinks' => $element->id !== null && !$element->getIsUnpublishedDraft() && $element->uri !== null,
+            'canWrite' => $element->id !== null && $element->uri !== null && $plugin->getWriter()->isFor(),
             'canEditAdvanced' => Permissions::can(Permissions::EDIT_ADVANCED),
             'canEditSchema' => Permissions::can(Permissions::EDIT_CUSTOM_SCHEMA),
             'maxKeywords' => SeoValue::MAX_KEYWORDS,

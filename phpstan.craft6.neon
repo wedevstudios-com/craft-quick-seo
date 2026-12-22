@@ -18,3 +18,7 @@ parameters:
         - '#^Call to an undefined method yii\\console\\Application\|yii\\web\\Application<[^>]+>::(get[A-Za-z]+|onAfterRequest)\(\)\.$#'
         # Craft::$app->getView() is the adapter's craft\web\View at runtime.
         - '#^Call to an undefined method yii\\base\\View::renderTemplate\(\)\.$#'
+        # Tools name their permission in both versions' attribute; each version only reads its own.
+        -
+            message: '#^Attribute class craft\\mcp\\attributes\\RequiresPermission does not exist\.$#'
+            path: src/mcp/Tools.php

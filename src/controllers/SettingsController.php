@@ -3,15 +3,20 @@
 namespace wedevstudios\quickseo\controllers;
 
 use Craft;
+use craft\elements\User;
 use craft\models\Site;
 use DateTime;
 use Throwable;
+use wedevstudios\quickseo\ai\HttpGenerator;
+use wedevstudios\quickseo\errors\AiException;
 use wedevstudios\quickseo\errors\AlertException;
 use wedevstudios\quickseo\helpers\AiCrawlers;
 use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\Hosts;
 use wedevstudios\quickseo\helpers\Indexing;
+use wedevstudios\quickseo\helpers\Permissions;
 use wedevstudios\quickseo\helpers\PublicApi;
+use wedevstudios\quickseo\mcp\Tools;
 use wedevstudios\quickseo\models\DefaultValues;
 use wedevstudios\quickseo\models\Form;
 use wedevstudios\quickseo\models\Settings;
@@ -27,7 +32,7 @@ use yii\web\Response;
 class SettingsController extends BaseSettingsController
 {
     /** The screens whose fields are all plugin settings, by their part of the address. */
-    private const SECTIONS = ['general', 'sitemaps', 'redirects', 'audit', 'alerts', 'indexnow'];
+    private const SECTIONS = ['general', 'sitemaps', 'redirects', 'audit', 'alerts', 'assistants', 'indexnow'];
 
     /**
      * @param Settings|null $settings What was typed, when saving it failed
@@ -43,6 +48,7 @@ class SettingsController extends BaseSettingsController
             'indexnow' => ['log' => $plugin->getIndexNow()->log(), 'isLive' => Indexing::isAllowed(), 'keyUrls' => $this->keyUrls()],
             'redirects' => [],
             'audit' => ['hasKey' => $plugin->getPageSpeed()->isSetUp()],
+            'assistants' => $this->assistants(),
             'alerts' => ['kinds' => Alerts::kinds(), 'channels' => $plugin->getAlerts()->channels(), 'lastRun' => $plugin->getScheduler()->lastRun()],
             default => [
                 'environment' => Compat::environment(),
@@ -97,6 +103,52 @@ class SettingsController extends BaseSettingsController
         }
 
         return $this->asSuccess($channel === Alerts::EMAIL ? Craft::t('quick-seo', 'Sent. Look in the inbox.') : Craft::t('quick-seo', 'Sent. The webhook accepted it.'));
+    }
+
+    /**
+     * Stops everything AI does for SEO, or lets it go on. It's no setting, so it's also there on the live site.
+     */
+    public function actionPause(): Response
+    {
+        $this->requirePostRequest();
+        $this->requireAcceptsJson();
+        $isPaused = (bool)$this->request->getRequiredBodyParam('paused');
+        Plugin::getInstance()->getAssistants()->setPaused($isPaused);
+
+        return $this->asSuccess(
+            $isPaused ? Craft::t('quick-seo', 'AI is paused.') : Craft::t('quick-seo', 'AI can go on.'),
+            ['text' => $this->pauseText()],
+        );
+    }
+
+    /**
+     * Asks an AI provider which models it has for the key, which also shows whether the key works.
+     */
+    public function actionModels(): Response
+    {
+        $this->requirePostRequest();
+        $this->requireAcceptsJson();
+        if (Compat::isCraft6()) {
+            throw new NotFoundHttpException();
+        }
+        $settings = clone Plugin::getInstance()->getSettings();
+        if ($this->allowsAdminChanges()) {
+            $typed = array_intersect_key((array)$this->request->getBodyParam('settings', []), array_flip(['aiProvider', 'aiUrl', 'aiKey']));
+            $settings->setAttributes(array_diff_key($typed, Craft::$app->getConfig()->getConfigFromFile(Plugin::HANDLE)));
+        }
+        if (!$settings->validate(['aiProvider', 'aiUrl', 'aiKey'])) {
+            return $this->asFailure(implode(' ', $settings->getFirstErrors()));
+        }
+        try {
+            $models = (new HttpGenerator($settings))->models();
+        } catch (AiException $e) {
+            return $this->asFailure(AiException::explain($e->reason));
+        }
+
+        return $this->asSuccess(
+            Craft::t('quick-seo', 'The key works. {number, plural, =0{The provider names no models.} one{There’s one model.} other{There are # models to choose from.}}', ['number' => count($models)]),
+            ['models' => $models],
+        );
     }
 
     /**
@@ -197,6 +249,50 @@ class SettingsController extends BaseSettingsController
         }
 
         return Hosts::main($site);
+    }
+
+    /**
+     * What AI assistants and AI writing can do here, and how much was written.
+     *
+     * @return array<string, mixed>
+     */
+    private function assistants(): array
+    {
+        $plugin = Plugin::getInstance();
+        $writer = $plugin->getWriter();
+        $usage = [];
+        foreach (Craft::$app->getSites()->getAllSites() as $site) {
+            $usage[Craft::t('site', $site->getName())] = $writer->usage((int)$site->id);
+        }
+
+        $user = Craft::$app->getUser()->getIdentity();
+
+        return [
+            'isPaused' => $plugin->getAssistants()->isPaused(),
+            'pauseText' => $this->pauseText(),
+            'tools' => array_map(static fn(array $tool): array => ['permission' => Permissions::label($tool['permission'])] + $tool, Tools::list()),
+            'serverUrl' => Compat::mcpUrl(),
+            'isAdmin' => $user instanceof User && $user->admin,
+            'hasOwnSettings' => !Compat::isCraft6(),
+            'providers' => HttpGenerator::names(),
+            'providerName' => $writer->generator()->name(),
+            'problem' => $writer->generator()->problem(),
+            'usage' => $usage,
+        ];
+    }
+
+    private function pauseText(): string
+    {
+        $pause = Plugin::getInstance()->getAssistants()->pause();
+        if ($pause === null) {
+            return '';
+        }
+        $user = $pause['userId'] !== null ? Craft::$app->getUsers()->getUserById($pause['userId']) : null;
+        $date = Craft::$app->getFormatter()->asDatetime($pause['date'], 'short');
+
+        return $user !== null
+            ? Craft::t('quick-seo', 'Paused by {name} on {date}.', ['name' => $user->getName(), 'date' => $date])
+            : Craft::t('quick-seo', 'Paused on {date}.', ['date' => $date]);
     }
 
     /**

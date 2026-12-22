@@ -116,6 +116,7 @@ class Google extends Component
             Craft::$app->getCache()->delete(self::cacheKey($old));
         }
         $this->keepAccess($token, $answer);
+        Plugin::getInstance()->getActivity()->log(Activity::CONNECTION, Activity::ENABLED, 'Google Search Console');
     }
 
     /**
@@ -131,6 +132,7 @@ class Google extends Component
             return true;
         }
         Craft::$app->getCache()->delete(self::cacheKey($token));
+        Plugin::getInstance()->getActivity()->log(Activity::CONNECTION, Activity::DISABLED, 'Google Search Console');
 
         return $this->revoke($token);
     }

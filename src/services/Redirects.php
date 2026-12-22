@@ -217,6 +217,13 @@ class Redirects extends Component
             $redirect->id = (int)Craft::$app->getDb()->getLastInsertID(Table::REDIRECTS);
         }
         $this->afterChange(array_filter([$before, $redirect]));
+        // Those the plugin makes when a page moves are in the list with their origin, and the page's change is noted.
+        if ($runValidation) {
+            $columns['siteId'] = self::siteName($columns['siteId']);
+            $old = $before !== null ? ['siteId' => self::siteName($before->siteId)] + self::columns($before) : [];
+            $names = array_flip(['source', 'target', 'statusCode', 'matchType', 'siteId', 'keepQuery', 'early', 'priority']);
+            Plugin::getInstance()->getActivity()->logDifference(Activity::REDIRECT, $redirect->source, array_intersect_key($old, $names), array_intersect_key($columns, $before === null ? array_flip(['target', 'statusCode']) : $names), $redirect->siteId, action: $before === null ? Activity::CREATED : Activity::CHANGED);
+        }
         if ($redirect->enabled) {
             Plugin::getInstance()->getNotFound()->forgetCovered([$redirect]);
         }
@@ -229,15 +236,37 @@ class Redirects extends Component
      */
     public function setEnabled(array $ids, bool $enabled): void
     {
-        $this->afterChange($this->several($ids), static fn() => Db::update(Table::REDIRECTS, ['enabled' => $enabled], ['id' => $ids]));
+        $redirects = $this->several($ids);
+        $this->afterChange($redirects, static fn() => Db::update(Table::REDIRECTS, ['enabled' => $enabled], ['id' => $ids]));
+        $this->note($enabled ? Activity::ENABLED : Activity::DISABLED, $redirects);
     }
 
     /**
      * @param int[] $ids
+     * @param bool $isAutomatic Whether the plugin does it because a page is back
      */
-    public function delete(array $ids): void
+    public function delete(array $ids, bool $isAutomatic = false): void
     {
-        $this->afterChange($this->several($ids), static fn() => Db::delete(Table::REDIRECTS, ['id' => $ids]));
+        $redirects = $this->several($ids);
+        $this->afterChange($redirects, static fn() => Db::delete(Table::REDIRECTS, ['id' => $ids]));
+        if (!$isAutomatic) {
+            $this->note(Activity::DELETED, $redirects);
+        }
+    }
+
+    /**
+     * @param Redirect[] $redirects
+     */
+    private function note(string $action, array $redirects): void
+    {
+        foreach ($redirects as $redirect) {
+            Plugin::getInstance()->getActivity()->log(Activity::REDIRECT, $action, $redirect->source, siteId: $redirect->siteId);
+        }
+    }
+
+    private static function siteName(?int $siteId): string
+    {
+        return $siteId !== null ? Craft::t('site', (string)Craft::$app->getSites()->getSiteById($siteId, true)?->getName()) : Craft::t('quick-seo', 'All sites');
     }
 
     /**

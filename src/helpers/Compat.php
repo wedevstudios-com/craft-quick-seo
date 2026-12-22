@@ -29,6 +29,7 @@ use wedevstudios\quickseo\compat\craft5\Migrations as Craft5Migrations;
 use wedevstudios\quickseo\compat\craft5\MissingPages as Craft5MissingPages;
 use wedevstudios\quickseo\compat\craft5\QueueJob as Craft5QueueJob;
 use wedevstudios\quickseo\compat\craft5\TemplateRoots as Craft5TemplateRoots;
+use wedevstudios\quickseo\compat\craft6\Assistant;
 use wedevstudios\quickseo\compat\craft6\Authorization;
 use wedevstudios\quickseo\compat\craft6\Cache;
 use wedevstudios\quickseo\compat\craft6\EditorSidebar;
@@ -41,6 +42,7 @@ use wedevstudios\quickseo\compat\craft6\Migrations;
 use wedevstudios\quickseo\compat\craft6\MissingPages;
 use wedevstudios\quickseo\compat\craft6\QueueJob;
 use wedevstudios\quickseo\compat\craft6\Scheduling;
+use wedevstudios\quickseo\compat\craft6\TaskGenerator;
 use wedevstudios\quickseo\compat\craft6\TemplateRoots;
 use wedevstudios\quickseo\compat\craft6\Transforms;
 use wedevstudios\quickseo\elements\Asset;
@@ -423,6 +425,38 @@ final class Compat
     }
 
     /**
+     * The address of Craft's MCP server, where AI assistants connect; null while it's off.
+     */
+    public static function mcpUrl(): ?string
+    {
+        return self::isCraft6() ? Assistant::serverUrl() : Craft5Mcp::url();
+    }
+
+    /**
+     * Lets admins choose in Craft 6's own AI settings who writes the plugin's texts. Craft 5 has none.
+     */
+    public static function registerAiTask(): void
+    {
+        if (self::isCraft6()) {
+            TaskGenerator::register();
+        }
+    }
+
+    /**
+     * Where the AI assistant that does this comes from; null when it's none.
+     *
+     * @return string|null `MCP`, or `AI assistant` for the one in Craft 6's control panel
+     */
+    public static function assistant(): ?string
+    {
+        if (self::isCraft6()) {
+            return Assistant::origin();
+        }
+
+        return Craft5Mcp::isActing() ? 'MCP' : null;
+    }
+
+    /**
      * Makes a folder of templates available under a name, in site and control panel templates alike.
      */
     public static function registerTemplateRoot(string $name, string $path): void
@@ -513,6 +547,18 @@ final class Compat
     public static function canSave(ElementInterface $element, ?User $user = null): bool
     {
         return self::authorize('save', $element, $user);
+    }
+
+    /**
+     * Says what's wrong with an element, for whoever tried to save it.
+     */
+    public static function addError(ElementInterface $element, string $attribute, string $message): void
+    {
+        if (method_exists($element, 'errors')) {
+            $element->errors()->add($attribute, $message);
+        } elseif (method_exists($element, 'addError')) {
+            $element->addError($attribute, $message);
+        }
     }
 
     /**

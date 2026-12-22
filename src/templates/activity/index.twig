@@ -1,0 +1,79 @@
+{# Who changed what about SEO, and how. #}
+{% import '_includes/forms.twig' as forms %}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% import 'quick-seo/redirects/_parts.twig' as parts %}
+{% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
+{% set params = {kind: criteria.kind, source: criteria.source, for: criteria.site.handle ?? null} %}
+
+{% macro choice(name, label, all, options, current) %}
+  {%- import '_includes/forms.twig' as forms -%}
+  {{ forms.select({
+    id: name,
+    name: name,
+    value: current ?? '',
+    options: [{label: all, value: ''}]|merge(options|map((label, value) => {label: label, value: value})|values),
+    inputAttributes: {aria: {label: label}},
+  }) }}
+{% endmacro %}
+
+<div class="qs qs-screen qs-content">
+  <p class="qs-intro">{{ 'Changes to titles, descriptions, redirects, defaults and settings, and whose they are. Entries are deleted after {days} days.'|t('quick-seo', {days: days}) }}</p>
+  <search>
+    <form method="get" action="{{ cpUrl('quick-seo/activity') }}" class="qs-search">
+      {{ _self.choice('kind', 'What changed'|t('quick-seo'), 'Everything'|t('quick-seo'), kinds, criteria.kind) }}
+      {{ _self.choice('source', 'How'|t('quick-seo'), 'By anybody'|t('quick-seo'), sources, criteria.source) }}
+      {{ parts.siteSelect(sites, criteria.site) }}
+      <button type="submit" class="btn">{{ 'Show'|t('quick-seo') }}</button>
+    </form>
+  </search>
+
+  {% if rows %}
+    <table class="data fullwidth qs-pages qs-rules qs-activity">
+      <caption class="visually-hidden">{{ 'Activity'|t('quick-seo') }}</caption>
+      <thead>
+        <tr>
+          <th scope="col" class="qs-col-when">{{ 'When'|t('quick-seo') }}</th>
+          <th scope="col" class="qs-col-who">{{ 'Who'|t('quick-seo') }}</th>
+          <th scope="col">{{ 'What'|t('quick-seo') }}</th>
+          <th scope="col" class="qs-col-changes">{{ 'Changes'|t('quick-seo') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td data-heading="{{ 'When'|t('quick-seo') }}"><time datetime="{{ row.date|atom }}">{{ row.date|datetime('short') }}</time></td>
+            <td data-heading="{{ 'Who'|t('quick-seo') }}"><div>
+              {% if row.user %}{{ row.user }}{% endif %}
+              {% if row.source != 'cp' or not row.user %}
+                {{ ui.tag(row.agent ? "#{row.sourceLabel}: #{row.agent}" : row.sourceLabel) }}
+              {% endif %}
+            </div></td>
+            <th scope="row">
+              {% if row.url %}<a href="{{ row.url }}">{{ row.subject }}</a>{% else %}{{ row.subject }}{% endif %}
+              <span class="light qs-place">{{ [row.kind, row.action, sites|length > 1 ? row.site]|filter|join(' · ') }}</span>
+            </th>
+            <td data-heading="{{ 'Changes'|t('quick-seo') }}">
+              {% if row.changes %}
+                <ul class="qs-changes">
+                  {% for change in row.changes %}
+                    <li>
+                      <strong>{{ change.label }}</strong>
+                      {%- if change.after is not null -%}
+                        : {% if change.wasEmpty %}{{ change.before }}{% else %}<del><span class="qs-hidden">{{ 'before'|t('quick-seo') }} </span>{{ change.before }}</del>{% endif %} <span aria-hidden="true">→</span> <ins><span class="qs-hidden">{{ 'now'|t('quick-seo') }} </span>{{ change.after }}</ins>
+                      {%- endif -%}
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {{ parts.pagination('quick-seo/activity', params, page, pages, perPage, total, '{first} to {last} of {total} changes') }}
+  {% elseif params|filter %}
+    <p>{{ 'Nothing matches.'|t('quick-seo') }} <a class="qs-inline" href="{{ cpUrl('quick-seo/activity') }}">{{ 'Show everything'|t('quick-seo') }}</a></p>
+  {% else %}
+    <p>{{ 'Nothing has changed yet.'|t('quick-seo') }}</p>
+  {% endif %}
+</div>

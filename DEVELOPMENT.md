@@ -65,6 +65,15 @@ three sites in two languages, sections, nested entries with and without URLs, im
 - `services/Alerts` sends one message when something goes wrong and one when it's over. A webhook's address is a secret:
   it's only ever the name of an environment variable, and no message or log has the address.
 - `services/PageSpeed` asks Google about a few pages. The key goes in a header, never in the address.
+- `services/Writer` has titles, descriptions and social texts written. `ai/Generator` is who writes: `ai/HttpGenerator` with
+  the site's own key on Craft 5, `compat/craft6/TaskGenerator` through Craft's AI tasks on Craft 6. A page that's hidden from
+  search or closed to visitors is never sent. What comes back is a suggestion, in a table of its own; only `accept()` puts
+  one on its page. Tests use `tests/Support/FakeGenerator`.
+- `mcp/Tools` are the tools for Craft's MCP server. Each has its permission in both versions' attribute and checks it once
+  more itself. They call the same services as the screens, so the same rules hold.
+- `helpers/Actor` knows who is making a change: somebody in the control panel, an assistant, an import, the system. The
+  services write that to `services/Activity` with what changed. `services/Assistants` is the switch that pauses AI.
+- `tests/Integration/PermissionsTest.php` lists every action with its permission. A new action has to be added there.
 - Everything with a schedule is a step in `services/Scheduler`: safe to repeat, and one failing step doesn't
   stop the others.
 - The control panel's scripts are ES modules without a build step. `text.js` fills in placeholders like
@@ -108,3 +117,8 @@ three sites in two languages, sections, nested entries with and without URLs, im
   while they come in.
 - Many sites print plain text fields as Markdown, so `Text::fromMarkdown()` reads such a text as visitors see it.
 - Craft's `Query::scalar()` turns decimal numbers into whole ones.
+- Craft 5 hides an MCP tool from a user without its permission, and tools that change something need the token's write
+  scope. A tool without `readOnlyHint: true` counts as one that changes something.
+- For an AI service of one's own, the key's variable has to start with `QUICK_SEO_AI_`. Otherwise somebody who may change
+  the settings could have any secret of the server sent to an address they typed.
+- On Craft 6 a field shows only one thing next to its label, so `_field/input.twig` puts the tag and the button into one.

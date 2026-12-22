@@ -25,7 +25,7 @@ final class Craft6Site
     }
 
     /**
-     * Copies the site's config into the run's folder, without its project config and licence key.
+     * Copies the site's config into the run's folder, without its project config, licence key and settings for the plugin.
      */
     public static function prepare(string $root6, string $runPath): void
     {
@@ -39,7 +39,10 @@ final class Craft6Site
         }
         foreach (['', '/craft'] as $dir) {
             foreach (glob("$root6/config$dir/*.php") ?: [] as $file) {
-                copy($file, "$runPath/config$dir/" . basename($file));
+                // The site's own settings for the plugin aren't the tests' business.
+                if (basename($file) !== 'quick-seo.php') {
+                    copy($file, "$runPath/config$dir/" . basename($file));
+                }
             }
         }
     }

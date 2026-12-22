@@ -16,3 +16,7 @@ parameters:
         # Craft's own APIs return untyped arrays (rules, config, element sources); requiring value types on
         # every override adds noise without catching bugs.
         - identifier: missingType.iterableValue
+        # Tools name their permission in both versions' attribute; each version only reads its own.
+        -
+            message: '#^Attribute class CraftCms\\Cms\\Mcp\\Attributes\\RequiresPermission does not exist\.$#'
+            path: src/mcp/Tools.php

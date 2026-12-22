@@ -49,6 +49,10 @@ abstract class IntegrationTestCase extends TestCase
     public static function stayOffline(): void
     {
         Compat::$httpHandler = static fn(RequestInterface $request): never => throw new RuntimeException("A test tried to open {$request->getUri()}.");
+        if (CraftApp::isCraft6()) {
+            // Craft 6's AI services use Laravel's client.
+            \Illuminate\Support\Facades\Http::preventStrayRequests();
+        }
     }
 
     protected function tearDown(): void

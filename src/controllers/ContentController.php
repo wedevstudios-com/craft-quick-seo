@@ -55,6 +55,10 @@ class ContentController extends BaseCpController
         $found = $index->find($site->id, $criteria, self::PER_PAGE, ($page - 1) * self::PER_PAGE);
         $counts = $index->counts($site->id, $sources);
         $canEdit = Permissions::can(Permissions::BULK_EDIT);
+        $writer = Plugin::getInstance()->getWriter();
+        $canWrite = $canEdit && $writer->isFor($user);
+        // Those that are there can still be read when nothing new is written.
+        $suggestions = $canEdit && Permissions::can(Permissions::USE_AI) ? $writer->counts($site->id, $sources) : [];
 
         return $this->asCpScreen()
             ->title(Craft::t('quick-seo', 'Content'))
@@ -77,6 +81,8 @@ class ContentController extends BaseCpController
                 'pages' => (int)ceil($found['total'] / self::PER_PAGE),
                 'perPage' => self::PER_PAGE,
                 'canEdit' => $canEdit,
+                'canWrite' => $canWrite,
+                'suggestions' => $canWrite || array_sum($suggestions) > 0 ? $suggestions : null,
                 'canHide' => $canEdit && Permissions::can(Permissions::EDIT_ADVANCED),
                 'config' => [
                     'site' => $site->handle,
@@ -86,6 +92,7 @@ class ContentController extends BaseCpController
                         'missing' => Craft::t('quick-seo', 'Missing'),
                         'saved' => Craft::t('quick-seo', 'Changes saved.'),
                         'failed' => Craft::t('quick-seo', 'Some changes couldn’t be saved.'),
+                        'wrong' => Craft::t('quick-seo', 'That didn’t work. Try again.'),
                         'oneChange' => Craft::t('quick-seo', '1 change not saved yet'),
                         'manyChanges' => Craft::t('quick-seo', '{number} changes not saved yet'),
                         'selected' => Craft::t('quick-seo', '{number} selected'),

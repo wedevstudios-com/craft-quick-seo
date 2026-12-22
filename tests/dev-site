@@ -106,7 +106,7 @@ if ($action === 'update') {
  */
 function setPermissions(User $editor): void
 {
-    $permissions = ['accessCp', 'accessPlugin-quick-seo', Permissions::VIEW_OVERVIEW, Permissions::EDIT_ADVANCED, Permissions::BULK_EDIT, Permissions::VIEW_REDIRECTS, Permissions::VIEW_SEARCH_CONSOLE];
+    $permissions = ['accessCp', 'accessPlugin-quick-seo', Permissions::VIEW_OVERVIEW, Permissions::EDIT_ADVANCED, Permissions::BULK_EDIT, Permissions::USE_AI, Permissions::VIEW_REDIRECTS, Permissions::VIEW_SEARCH_CONSOLE];
     foreach (Craft::$app->getSites()->getAllSites() as $craftSite) {
         $permissions[] = "editSite:$craftSite->uid";
     }

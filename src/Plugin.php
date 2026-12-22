@@ -43,12 +43,15 @@ use wedevstudios\quickseo\helpers\IndexColumns;
 use wedevstudios\quickseo\helpers\Permissions;
 use wedevstudios\quickseo\helpers\Requests;
 use wedevstudios\quickseo\integrations\Blitz;
+use wedevstudios\quickseo\mcp\Tools;
 use wedevstudios\quickseo\models\Settings;
 use wedevstudios\quickseo\schema\ProductItem;
+use wedevstudios\quickseo\services\Activity;
 use wedevstudios\quickseo\services\AiTraffic;
 use wedevstudios\quickseo\services\Alerts;
 use wedevstudios\quickseo\services\Alternates;
 use wedevstudios\quickseo\services\Analysis;
+use wedevstudios\quickseo\services\Assistants;
 use wedevstudios\quickseo\services\AuditIssues;
 use wedevstudios\quickseo\services\Audits;
 use wedevstudios\quickseo\services\Breadcrumbs;
@@ -84,6 +87,7 @@ use wedevstudios\quickseo\services\Schemas;
 use wedevstudios\quickseo\services\SearchConsole;
 use wedevstudios\quickseo\services\SearchReports;
 use wedevstudios\quickseo\services\Sitemaps;
+use wedevstudios\quickseo\services\Writer;
 use wedevstudios\quickseo\variables\QuickSeoVariable;
 use wedevstudios\quickseo\widgets\Overview as OverviewWidget;
 use wedevstudios\quickseo\widgets\Pages as PagesWidget;
@@ -117,10 +121,12 @@ class Plugin extends BasePlugin
     {
         return [
             'components' => [
+                'activity' => Activity::class,
                 'aiTraffic' => AiTraffic::class,
                 'alerts' => Alerts::class,
                 'alternates' => Alternates::class,
                 'analysis' => Analysis::class,
+                'assistants' => Assistants::class,
                 'auditIssues' => AuditIssues::class,
                 'audits' => Audits::class,
                 'breadcrumbs' => Breadcrumbs::class,
@@ -156,6 +162,7 @@ class Plugin extends BasePlugin
                 'searchConsole' => SearchConsole::class,
                 'searchReports' => SearchReports::class,
                 'sitemaps' => Sitemaps::class,
+                'writer' => Writer::class,
             ],
         ];
     }
@@ -185,8 +192,20 @@ class Plugin extends BasePlugin
         $this->registerRedirects();
         $this->registerCpRoutes();
         $this->registerCpAdditions();
+        Compat::registerAiTask();
+        Compat::registerMcpCapability(Tools::class);
         // All scheduled work runs from one command, or on Craft 6 from Laravel's scheduler too.
         Compat::scheduleEveryFiveMinutes('quick-seo:scheduler', static fn() => self::getInstance()->getScheduler()->run());
+    }
+
+    public function getActivity(): Activity
+    {
+        return $this->get('activity');
+    }
+
+    public function getAssistants(): Assistants
+    {
+        return $this->get('assistants');
     }
 
     public function getAiTraffic(): AiTraffic
@@ -354,6 +373,11 @@ class Plugin extends BasePlugin
         return $this->get('sitemaps');
     }
 
+    public function getWriter(): Writer
+    {
+        return $this->get('writer');
+    }
+
     public function getAlerts(): Alerts
     {
         return $this->get('alerts');
@@ -446,6 +470,9 @@ class Plugin extends BasePlugin
         }
         if (Permissions::can(Permissions::EDIT_SITE_IDENTITY)) {
             $items['identity'] = ['label' => Craft::t(self::HANDLE, 'Site identity'), 'url' => 'quick-seo/identity'];
+        }
+        if (Permissions::can(Permissions::VIEW_ACTIVITY)) {
+            $items['activity'] = ['label' => Craft::t(self::HANDLE, 'Activity'), 'url' => 'quick-seo/activity'];
         }
         if (Permissions::can(Permissions::MANAGE_SETTINGS)) {
             $items['settings'] = ['label' => Craft::t(self::HANDLE, 'Settings'), 'url' => 'quick-seo/settings'];
@@ -668,6 +695,8 @@ class Plugin extends BasePlugin
             static function(RegisterUrlRulesEvent $event): void {
                 $event->rules['quick-seo'] = 'quick-seo/overview/index';
                 $event->rules['quick-seo/content'] = 'quick-seo/content/index';
+                $event->rules['quick-seo/content/suggestions'] = 'quick-seo/writer/index';
+                $event->rules['quick-seo/activity'] = 'quick-seo/activity/index';
                 $event->rules['quick-seo/ai-search'] = 'quick-seo/ai-search/index';
                 $event->rules['quick-seo/search-console'] = 'quick-seo/search-console/index';
                 $event->rules['quick-seo/audit'] = 'quick-seo/audit/index';
@@ -689,7 +718,7 @@ class Plugin extends BasePlugin
                 $event->rules['quick-seo/settings/ai'] = 'quick-seo/settings/ai';
                 $event->rules['quick-seo/settings/google'] = 'quick-seo/google/index';
                 $event->rules['quick-seo/settings/google/callback'] = 'quick-seo/google/callback';
-                $event->rules['quick-seo/settings/<section:sitemaps|redirects|indexnow|audit|alerts>'] = 'quick-seo/settings/index';
+                $event->rules['quick-seo/settings/<section:sitemaps|redirects|indexnow|audit|alerts|assistants>'] = 'quick-seo/settings/index';
             }
         );
     }

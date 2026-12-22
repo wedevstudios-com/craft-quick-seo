@@ -13,6 +13,8 @@ it('uses Craft 5 names on Craft 6 only where they work', function() {
         'craft\base\FieldInterface', 'craft\elements\Asset',
         // Craft 6 has categories only in the adapter.
         'craft\elements\Category',
+        // An attribute that only Craft 5 reads.
+        'craft\mcp\attributes\RequiresPermission',
     ];
     $found = [];
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__, 2) . '/src')) as $file) {

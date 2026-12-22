@@ -5,7 +5,9 @@ namespace wedevstudios\quickseo\controllers;
 use Craft;
 use craft\helpers\ProjectConfig;
 use wedevstudios\quickseo\helpers\Permissions;
+use wedevstudios\quickseo\models\Settings;
 use wedevstudios\quickseo\Plugin;
+use wedevstudios\quickseo\services\Activity;
 use yii\base\Action;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
@@ -44,6 +46,7 @@ abstract class BaseSettingsController extends BaseCpController
             'alerts' => Craft::t('quick-seo', 'Alerts'),
             'files' => Craft::t('quick-seo', 'robots.txt and other files'),
             'ai' => Craft::t('quick-seo', 'AI search'),
+            'assistants' => Craft::t('quick-seo', 'AI writing and assistants'),
             'indexnow' => Craft::t('quick-seo', 'IndexNow'),
         ];
         if (Permissions::can(Permissions::MANAGE_CONNECTIONS)) {
@@ -96,7 +99,15 @@ abstract class BaseSettingsController extends BaseCpController
         // Craft keeps nothing but what it's given, so what other screens saved comes along. That's what project config
         // has, not the settings as they are now: config/quick-seo.php can have others for this environment only.
         $stored = ProjectConfig::unpackAssociativeArrays((array)Craft::$app->getProjectConfig()->get('plugins.' . Plugin::HANDLE . '.settings'));
+        $before = new Settings();
+        $before->setAttributes($stored);
+        if (!Craft::$app->getPlugins()->savePluginSettings($plugin, $values + array_intersect_key($stored, $names))) {
+            return false;
+        }
+        $after = clone $before;
+        $after->setAttributes($values);
+        $plugin->getActivity()->logDifference(Activity::SETTINGS, Craft::t('quick-seo', 'Settings'), $before->getAttributes(), $after->getAttributes());
 
-        return Craft::$app->getPlugins()->savePluginSettings($plugin, $values + array_intersect_key($stored, $names));
+        return true;
     }
 }

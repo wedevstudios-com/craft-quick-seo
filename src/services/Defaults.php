@@ -57,6 +57,7 @@ class Defaults extends Component
     public function save(string $scope, ?string $uid, ?string $siteUid, array $values): void
     {
         $values = DefaultValues::sanitize($values, $scope === 'site');
+        $before = $this->get($scope, $uid, $siteUid);
         $path = $this->path($scope, $uid, $siteUid);
         $this->isSaving = true;
         try {
@@ -71,6 +72,29 @@ class Defaults extends Component
         // Craft tells a handler about its path once per request, so the second change would go unnoticed.
         Plugin::getInstance()->getCaches()->invalidateAll();
         Plugin::getInstance()->getPageIndex()->rebuild(in_array($scope, ['site', 'entryType'], true) ? null : "$scope:$uid");
+        $this->note($scope, $uid, $siteUid, $before, $values);
+    }
+
+    /**
+     * Writes down what changed: files and rules for AI crawlers apart from what pages get.
+     *
+     * @param array<string, mixed> $before
+     * @param array<string, mixed> $after
+     */
+    private function note(string $scope, ?string $uid, ?string $siteUid, array $before, array $after): void
+    {
+        $site = $siteUid !== null ? Craft::$app->getSites()->getSiteByUid($siteUid, true) : null;
+        $siteName = $site !== null ? Craft::t('site', $site->getName()) : null;
+        $label = null;
+        foreach ($this->places() as $list) {
+            foreach ($list['places'] as $place) {
+                $label = $place['scope'] === $scope && $place['uid'] === $uid ? $place['label'] : $label;
+            }
+        }
+        $others = array_flip(DefaultValues::OTHER_SCREENS);
+        $activity = Plugin::getInstance()->getActivity();
+        $activity->logDifference(Activity::DEFAULTS, implode(' – ', array_filter([$label, $siteName])), array_diff_key($before, $others), array_diff_key($after, $others), $site?->id);
+        $activity->logDifference(Activity::FILES, $siteName ?? (string)$label, array_intersect_key($before, $others), array_intersect_key($after, $others), $site?->id);
     }
 
     public function forElement(ElementInterface $element): DefaultValues

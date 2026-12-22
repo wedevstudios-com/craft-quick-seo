@@ -1,0 +1,5 @@
+{# The Content table and the suggestions written by AI, for those who may use both. #}
+<nav class="qs-tabnav" aria-label="{{ 'Content'|t('quick-seo') }}">
+  <a href="{{ cpUrl('quick-seo/content', sites|length > 1 ? {site: site.handle} : {}) }}"{% if tab == 'pages' %} aria-current="page"{% endif %}>{{ 'Pages'|t('quick-seo') }}</a>
+  <a href="{{ cpUrl('quick-seo/content/suggestions', sites|length > 1 ? {site: site.handle} : {}) }}"{% if tab == 'suggestions' %} aria-current="page"{% endif %}>{{ 'Suggestions'|t('quick-seo') }} <strong data-suggestion-count>{{ (counts.ready + counts.failed)|number }}</strong></a>
+</nav>

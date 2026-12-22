@@ -13,6 +13,7 @@
     next: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     up: '<path d="m6 15 6-6 6 6"/>',
     down: '<path d="m6 9 6 6 6-6"/>',
+    write: '<path d="M11 3.5 13 9l5.5 2-5.5 2-2 5.5L9 13l-5.5-2L9 9l2-5.5Z"/><path d="M19 3v4M17 5h4M18.5 17v4M16.5 19h4"/>',
   } -%}
   <svg {% if label %}role="img" aria-label="{{ label }}"{% else %}aria-hidden="true"{% endif %} width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-qs-icon="{{ name }}">{{ paths[name]|raw }}</svg>
 {%- endmacro %}

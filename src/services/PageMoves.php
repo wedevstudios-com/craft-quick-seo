@@ -168,7 +168,7 @@ class PageMoves extends Component
             ->andWhere($origins !== null ? ['origin' => $origins] : ['not', ['origin' => Redirect::BY_HAND]])
             ->column();
         if ($ids !== []) {
-            Plugin::getInstance()->getRedirects()->delete(array_map(intval(...), $ids));
+            Plugin::getInstance()->getRedirects()->delete(array_map(intval(...), $ids), true);
         }
     }
 

@@ -28,6 +28,10 @@
 <quick-seo-content class="qs qs-screen qs-content" data-config="{{ config|json_encode }}">
   {{ ui.sites(sites, site, 'quick-seo/content') }}
 
+  {% if suggestions %}
+    {% include 'quick-seo/content/_tabs.twig' with {tab: 'pages', counts: suggestions} %}
+  {% endif %}
+
   <nav class="qs-filters" aria-label="{{ 'Show'|t('quick-seo') }}">
     {% for filter in filters %}
       <a href="{{ cpUrl('quick-seo/content', params|merge({show: filter.value})|filter) }}"{% if filter.value == criteria.filter %} aria-current="page"{% endif %}>{{ filter.label }} <strong data-count="{{ filter.value ?? 'all' }}">{{ filter.count|number }}</strong></a>
@@ -75,7 +79,12 @@
           <button type="button" class="btn small" data-bulk-action="hide">{{ 'Hide from search'|t('quick-seo') }}</button>
           <button type="button" class="btn small" data-bulk-action="show">{{ 'Show in search'|t('quick-seo') }}</button>
         {% endif %}
+        {% if canWrite %}
+          <button type="button" class="btn small" data-write="title">{{ ui.icon('write', 14) }} {{ 'Suggest titles'|t('quick-seo') }}</button>
+          <button type="button" class="btn small" data-write="description">{{ ui.icon('write', 14) }} {{ 'Suggest descriptions'|t('quick-seo') }}</button>
+        {% endif %}
       </div>
+      {% if canWrite %}<div class="qs-note" data-state="info" data-written role="status" hidden>{{ ui.icon('info') }}<span><span data-written-text></span> <a class="qs-inline" href="{{ cpUrl('quick-seo/content/suggestions', {site: site.handle}) }}">{{ 'Show suggestions'|t('quick-seo') }}</a></span></div>{% endif %}
     {% endif %}
 
     <table class="data fullwidth qs-pages">

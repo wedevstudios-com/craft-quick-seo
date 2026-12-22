@@ -1,0 +1,196 @@
+{# What AI may do: assistants that work through Craft's MCP server, and texts written by an AI provider. #}
+{% import '_includes/forms.twig' as forms %}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% import 'quick-seo/settings/_flag.twig' as set %}
+{% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
+{% set fileWarning = 'This is set in config/quick-seo.php.'|t('quick-seo') %}
+
+<div class="qs qs-screen qs-settings">
+  {{ hiddenInput('section', section) }}
+  {% if readOnly %}{{ set.readOnly() }}{% endif %}
+
+  <section class="qs-panel" aria-labelledby="pause-heading" data-paused="{{ isPaused ? 1 : 0 }}" data-failed="{{ 'That didn’t work. Try again.'|t('quick-seo') }}">
+    <h2 id="pause-heading">{{ 'Pause AI'|t('quick-seo') }}</h2>
+    <p class="qs-help">{{ 'Stops assistants from using the SEO tools and from changing SEO fields, and stops AI from writing texts. It works at once, on this environment only.'|t('quick-seo') }}</p>
+    <div class="qs-copy" data-when="0"{% if isPaused %} hidden{% endif %}>
+      {{ ui.status('good', 'Not paused'|t('quick-seo')) }}
+      <button type="button" class="btn" data-pause="1">{{ 'Pause AI'|t('quick-seo') }}</button>
+    </div>
+    <div class="qs-copy" data-when="1"{% if not isPaused %} hidden{% endif %}>
+      {{ ui.status('warn', 'Paused'|t('quick-seo')) }}
+      <button type="button" class="btn" data-pause="0">{{ 'Let AI go on'|t('quick-seo') }}</button>
+      <span data-pause-text>{{ pauseText }}</span>
+    </div>
+    <p role="status" class="qs-hidden"></p>
+  </section>
+
+  <hr>
+  <section class="qs-panel" aria-labelledby="writing-heading">
+    <header class="qs-card-head">
+      <h2 id="writing-heading">{{ 'Writing with AI'|t('quick-seo') }}</h2>
+      {{ not settings.aiText ? ui.status('info', 'Off'|t('quick-seo')) : (problem ? ui.status('warn', 'Not set up'|t('quick-seo')) : ui.status('good', 'On'|t('quick-seo'))) }}
+    </header>
+    <p>{{ 'Editors with the permission for it get suggestions for titles, descriptions and social texts, for one page or for many. They read each text before it’s used.'|t('quick-seo') }}</p>
+    {{ ui.note('info', 'What the provider gets: the page’s name and up to 8,000 characters of its text, its title, description and focus keywords, the site’s name, and your notes below. Nothing about users or visitors. Pages that are hidden from search or closed to visitors are never sent.'|t('quick-seo')) }}
+    {{ set.flag('aiText', 'Write texts with AI'|t('quick-seo'), 'While this is off, nothing is sent to a provider.'|t('quick-seo'), settings, fromFile, readOnly) }}
+
+    {% if hasOwnSettings %}
+      <div class="qs-panel qs-inner" data-provider="compatible">
+        {{ forms.selectField({
+          label: 'Provider'|t('quick-seo'),
+          instructions: 'You need an account of your own there, and pay the provider for what’s written.'|t('quick-seo'),
+          id: 'aiProvider',
+          name: 'settings[aiProvider]',
+          options: [{label: 'None'|t('quick-seo'), value: ''}]|merge(providers|map((label, value) => {label: label, value: value})|values),
+          value: settings.aiProvider,
+          disabled: readOnly or 'aiProvider' in fromFile,
+          warning: 'aiProvider' in fromFile ? fileWarning : null,
+          errors: settings.getErrors('aiProvider'),
+        }) }}
+        <div data-address{% if settings.aiProvider != 'compatible' %} hidden{% endif %}>
+          {{ forms.textField({
+            label: 'Address of the service'|t('quick-seo'),
+            instructions: 'Any service that understands the same requests as OpenAI’s chat completions. It has to be on the public internet.'|t('quick-seo'),
+            id: 'aiUrl',
+            name: 'settings[aiUrl]',
+            class: 'code',
+            placeholder: 'https://ai.example.com/v1',
+            value: settings.aiUrl,
+            disabled: readOnly or 'aiUrl' in fromFile,
+            warning: 'aiUrl' in fromFile ? fileWarning : null,
+            errors: settings.getErrors('aiUrl'),
+          }) }}
+        </div>
+        {{ forms.textField({
+          label: 'Environment variable with the key'|t('quick-seo'),
+          instructions: 'Put the key itself in your environment, such as in the .env file. It’s never stored in project config or the database.'|t('quick-seo'),
+          id: 'aiKey',
+          name: 'settings[aiKey]',
+          class: 'code',
+          value: settings.aiKey,
+          disabled: readOnly or 'aiKey' in fromFile,
+          warning: 'aiKey' in fromFile ? fileWarning : null,
+          errors: settings.getErrors('aiKey'),
+        }) }}
+        {{ forms.textField({
+          label: 'Model'|t('quick-seo'),
+          instructions: 'A small, cheap one is good enough for titles and descriptions.'|t('quick-seo'),
+          id: 'aiModel',
+          name: 'settings[aiModel]',
+          class: 'code',
+          value: settings.aiModel,
+          disabled: readOnly or 'aiModel' in fromFile,
+          warning: 'aiModel' in fromFile ? fileWarning : null,
+          errors: settings.getErrors('aiModel'),
+        }) }}
+        <div class="qs-copy">
+          <button type="button" class="btn" data-check-key data-asking="{{ 'Asking the provider…'|t('quick-seo') }}" data-failed="{{ 'That didn’t work. Try again.'|t('quick-seo') }}">{{ 'Check the key and list the models'|t('quick-seo') }}</button>
+          <span role="status"></span>
+        </div>
+        <div data-models hidden>
+          {{ forms.selectField({
+            label: 'Models for this key'|t('quick-seo'),
+            id: 'aiModels',
+            options: [{label: 'Choose one'|t('quick-seo'), value: ''}],
+          }) }}
+        </div>
+      </div>
+    {% else %}
+      <p>
+        {{ problem ? 'No provider is ready for this yet.'|t('quick-seo') : 'Written by {provider}.'|t('quick-seo', {provider: providerName}) }}
+        {{ 'The provider, its key and the model are in Craft’s own AI settings, under “{name}”.'|t('quick-seo', {name: 'Write search titles and descriptions'|t('quick-seo')}) }}
+        {% if isAdmin %}<a class="qs-inline" href="{{ cpUrl('settings/ai') }}">{{ 'Open Craft’s AI settings'|t('quick-seo') }}</a>{% endif %}
+      </p>
+    {% endif %}
+
+    {{ forms.textareaField({
+      label: 'Notes for the AI'|t('quick-seo'),
+      instructions: 'How your texts should sound, or words to use and to avoid. They’re sent along every time.'|t('quick-seo'),
+      id: 'aiNotes',
+      name: 'settings[aiNotes]',
+      rows: 3,
+      maxlength: 1000,
+      value: settings.aiNotes,
+      disabled: readOnly or 'aiNotes' in fromFile,
+      warning: 'aiNotes' in fromFile ? fileWarning : null,
+      errors: settings.getErrors('aiNotes'),
+    }) }}
+  </section>
+
+  <hr>
+  <section class="qs-panel" aria-labelledby="limits-heading">
+    <h2 id="limits-heading">{{ 'Limits'|t('quick-seo') }}</h2>
+    <p class="qs-help">{{ 'So that nobody spends more than you want. One request writes the suggestions for one page.'|t('quick-seo') }}</p>
+    {% for name, label in {aiUserLimit: 'Requests a day for each user'|t('quick-seo'), aiSiteLimit: 'Requests a month for each site'|t('quick-seo')} %}
+      {{ forms.textField({
+        label: label,
+        id: name,
+        name: "settings[#{name}]",
+        type: 'number',
+        min: 1,
+        max: 100000,
+        size: 8,
+        value: attribute(settings, name),
+        disabled: readOnly or name in fromFile,
+        warning: name in fromFile ? fileWarning : null,
+        errors: settings.getErrors(name),
+      }) }}
+    {% endfor %}
+    <table class="data fullwidth">
+      <caption class="qs-caption">{{ 'This month'|t('quick-seo') }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ 'Site'|t('quick-seo') }}</th>
+          <th scope="col" class="qs-number">{{ 'Requests'|t('quick-seo') }}</th>
+          <th scope="col" class="qs-number">{{ 'Tokens'|t('quick-seo') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for name, number in usage %}
+          <tr>
+            <th scope="row">{{ name }}</th>
+            <td class="qs-number">{{ number.site|number }}</td>
+            <td class="qs-number">{{ number.tokens|number }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <hr>
+  <section class="qs-panel" aria-labelledby="tools-heading">
+    <header class="qs-card-head">
+      <h2 id="tools-heading">{{ 'Tools for AI assistants'|t('quick-seo') }}</h2>
+      {{ serverUrl ? ui.status('good', 'Craft’s MCP server is on'|t('quick-seo')) : ui.status('info', 'Craft’s MCP server is off'|t('quick-seo')) }}
+    </header>
+    <p>{{ 'Assistants connect to Craft’s own MCP server and act for the user who signs in, with that user’s permissions. The activity log says what they did.'|t('quick-seo') }}
+      {% if isAdmin %}<a class="qs-inline" href="{{ cpUrl('settings/mcp') }}">{{ 'Open Craft’s MCP settings'|t('quick-seo') }}</a>{% endif %}</p>
+    {% if serverUrl %}
+      <div class="qs-copy">
+        <code id="qs-mcp">{{ serverUrl }}</code>
+        <button type="button" class="btn" command="--copy" commandfor="qs-mcp" data-done="{{ 'Copied'|t('quick-seo') }}" data-failed="{{ 'Couldn’t copy'|t('quick-seo') }}">{{ 'Copy the address'|t('quick-seo') }}</button>
+        <span role="status"></span>
+      </div>
+    {% endif %}
+    <div class="qs-table-wrap" tabindex="0" role="region" aria-label="{{ 'List of tools'|t('quick-seo') }}">
+      <table class="data fullwidth">
+        <thead>
+          <tr>
+            <th scope="col">{{ 'Tool'|t('quick-seo') }}</th>
+            <th scope="col">{{ 'Does'|t('quick-seo') }}</th>
+            <th scope="col">{{ 'Needs the permission'|t('quick-seo') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tool in tools %}
+            <tr>
+              <th scope="row">{{ tool.title }}<span class="light qs-place"><code>{{ tool.name }}</code></span></th>
+              <td>{{ tool.writes ? 'Changes'|t('quick-seo') : 'Reads'|t('quick-seo') }}</td>
+              <td>{{ tool.permission }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

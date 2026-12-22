@@ -102,6 +102,25 @@ final class Permissions
     }
 
     /**
+     * What a permission is called where admins grant it.
+     */
+    public static function label(string $permission): string
+    {
+        $find = static function(array $tree) use (&$find, $permission): ?string {
+            foreach ($tree as $name => $definition) {
+                $label = $name === $permission ? $definition['label'] : $find($definition['nested'] ?? []);
+                if ($label !== null) {
+                    return $label;
+                }
+            }
+
+            return null;
+        };
+
+        return $find(self::definitions()) ?? $permission;
+    }
+
+    /**
      * Whether the user (the signed-in one by default) has the permission and every permission it's nested
      * under. Craft checks only the permission itself, and a nested one can outlive its parent, for example in
      * a user group's project config.

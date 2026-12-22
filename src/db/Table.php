@@ -49,6 +49,15 @@ final class Table
     /** What somebody was told about: when it began, and when it was over. */
     public const ALERTS = '{{%quickseo_alerts}}';
 
+    /** Who changed what about SEO, and whether they did it themselves or through an assistant. */
+    public const ACTIVITY = '{{%quickseo_activity}}';
+
+    /** How much AI each user had written on each site, by day. */
+    public const AI_USAGE = '{{%quickseo_aiusage}}';
+
+    /** Texts written by AI that wait for somebody to read them. */
+    public const SUGGESTIONS = '{{%quickseo_suggestions}}';
+
     /** What background work has to remember, such as when it last ran. */
     public const STATE = '{{%quickseo_state}}';
 
@@ -66,6 +75,9 @@ final class Table
     public static function data(): array
     {
         return [
+            self::SUGGESTIONS,
+            self::AI_USAGE,
+            self::ACTIVITY,
             self::ALERTS,
             self::ISSUES,
             self::AUDITS,

@@ -430,5 +430,6 @@ class RedirectFiles extends Component
         }
         Plugin::getInstance()->getRedirects()->afterChange($early);
         Plugin::getInstance()->getNotFound()->forgetCovered($covered);
+        Plugin::getInstance()->getActivity()->log(Activity::REDIRECT, Activity::IMPORTED, Craft::t('quick-seo', '{number, plural, one{# redirect} other{# redirects}} from a file', ['number' => count($found)]));
     }
 }

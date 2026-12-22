@@ -1,5 +1,6 @@
 /** The SEO field: tabs, and previews and checks that follow what's typed. */
 import { Checks } from './checks.js';
+import { setUpSuggest } from './suggest.js';
 import { DESCRIPTION_SIZE, TITLE_SIZE, fit, pageTexts } from './text.js';
 import { setUpChips, setUpTabs, updateMeter } from './ui.js';
 
@@ -26,6 +27,9 @@ class QuickSeoField extends HTMLElement {
     const select = setUpTabs(this, signal);
     this.chips = setUpChips(this.querySelector('[data-chips]'), this.config.strings, signal);
     this.#setUpPreviewSize(signal);
+    if (this.dataset.writes) {
+      setUpSuggest(this, () => this.#editor()?.getDraftElementId(this.dataset.element) ?? this.dataset.element, signal);
+    }
     this.checks ??= new Checks(this, JSON.parse(this.dataset.rules), {
       go: name => {
         select(this.querySelector('[role="tab"]'));
@@ -58,7 +62,7 @@ class QuickSeoField extends HTMLElement {
 
   /** The place of an input or button among all of them, which is the same in the field that replaces this one. */
   #controls() {
-    return [...this.querySelectorAll('button, input, select, textarea, summary')].filter(control => !control.closest('[data-checks], [data-chips] ul, [data-image]'));
+    return [...this.querySelectorAll('button, input, select, textarea, summary')].filter(control => !control.closest('[data-checks], [data-chips] ul, [data-image], [data-suggestions]'));
   }
 
   #leave() {

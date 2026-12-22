@@ -34,7 +34,7 @@ function mayEditSection(string $handle): array
     return ["viewEntries:$uid", "saveEntries:$uid", "viewPeerEntries:$uid", "savePeerEntries:$uid"];
 }
 
-const SCREENS = ['quick-seo', 'quick-seo/content', 'quick-seo/audit', 'quick-seo/audit/links', 'quick-seo/audit/pagespeed', 'quick-seo/audit/inspector', 'quick-seo/ai-search', 'quick-seo/search-console', 'quick-seo/redirects', 'quick-seo/redirects/not-found', 'quick-seo/redirects/files', 'quick-seo/redirects/new', 'quick-seo/defaults', 'quick-seo/identity', 'quick-seo/settings', 'quick-seo/settings/sitemaps', 'quick-seo/settings/redirects', 'quick-seo/settings/audit', 'quick-seo/settings/alerts', 'quick-seo/settings/files', 'quick-seo/settings/ai', 'quick-seo/settings/indexnow', 'quick-seo/settings/google', 'quick-seo/setup'];
+const SCREENS = ['quick-seo', 'quick-seo/content', 'quick-seo/content/suggestions', 'quick-seo/activity', 'quick-seo/audit', 'quick-seo/audit/links', 'quick-seo/audit/pagespeed', 'quick-seo/audit/inspector', 'quick-seo/ai-search', 'quick-seo/search-console', 'quick-seo/redirects', 'quick-seo/redirects/not-found', 'quick-seo/redirects/files', 'quick-seo/redirects/new', 'quick-seo/defaults', 'quick-seo/identity', 'quick-seo/settings', 'quick-seo/settings/sitemaps', 'quick-seo/settings/redirects', 'quick-seo/settings/audit', 'quick-seo/settings/alerts', 'quick-seo/settings/assistants', 'quick-seo/settings/files', 'quick-seo/settings/ai', 'quick-seo/settings/indexnow', 'quick-seo/settings/google', 'quick-seo/setup'];
 
 it('opens each screen only with its permission', function(array $permissions, array $open) {
     $this->withoutTransaction();
@@ -52,10 +52,14 @@ it('opens each screen only with its permission', function(array $permissions, ar
     'Search Console' => [[Permissions::VIEW_OVERVIEW, Permissions::VIEW_SEARCH_CONSOLE], ['quick-seo', 'quick-seo/content', 'quick-seo/audit', 'quick-seo/audit/links', 'quick-seo/audit/pagespeed', 'quick-seo/audit/inspector', 'quick-seo/ai-search', 'quick-seo/search-console']],
     'Search Console without the overview' => [[Permissions::VIEW_SEARCH_CONSOLE], []],
     'identity' => [[Permissions::EDIT_SITE_IDENTITY], ['quick-seo/identity']],
-    'settings' => [[Permissions::MANAGE_SETTINGS], ['quick-seo/defaults', 'quick-seo/settings', 'quick-seo/settings/sitemaps', 'quick-seo/settings/redirects', 'quick-seo/settings/audit', 'quick-seo/settings/alerts', 'quick-seo/settings/files', 'quick-seo/settings/ai', 'quick-seo/settings/indexnow', 'quick-seo/setup']],
-    'connections' => [[Permissions::MANAGE_SETTINGS, Permissions::MANAGE_CONNECTIONS], ['quick-seo/defaults', 'quick-seo/settings', 'quick-seo/settings/sitemaps', 'quick-seo/settings/redirects', 'quick-seo/settings/audit', 'quick-seo/settings/alerts', 'quick-seo/settings/files', 'quick-seo/settings/ai', 'quick-seo/settings/indexnow', 'quick-seo/settings/google', 'quick-seo/setup']],
+    'settings' => [[Permissions::MANAGE_SETTINGS], ['quick-seo/defaults', 'quick-seo/settings', 'quick-seo/settings/sitemaps', 'quick-seo/settings/redirects', 'quick-seo/settings/audit', 'quick-seo/settings/alerts', 'quick-seo/settings/assistants', 'quick-seo/settings/files', 'quick-seo/settings/ai', 'quick-seo/settings/indexnow', 'quick-seo/setup']],
+    'connections' => [[Permissions::MANAGE_SETTINGS, Permissions::MANAGE_CONNECTIONS], ['quick-seo/defaults', 'quick-seo/settings', 'quick-seo/settings/sitemaps', 'quick-seo/settings/redirects', 'quick-seo/settings/audit', 'quick-seo/settings/alerts', 'quick-seo/settings/assistants', 'quick-seo/settings/files', 'quick-seo/settings/ai', 'quick-seo/settings/indexnow', 'quick-seo/settings/google', 'quick-seo/setup']],
     'connections without the settings' => [[Permissions::MANAGE_CONNECTIONS], []],
     'bulk editing' => [[Permissions::BULK_EDIT], ['quick-seo/content']],
+    'writing with AI' => [[Permissions::USE_AI], []],
+    'writing with AI in bulk' => [[Permissions::USE_AI, Permissions::BULK_EDIT], ['quick-seo/content', 'quick-seo/content/suggestions']],
+    'activity' => [[Permissions::VIEW_OVERVIEW, Permissions::VIEW_ACTIVITY], ['quick-seo', 'quick-seo/content', 'quick-seo/activity', 'quick-seo/audit', 'quick-seo/audit/links', 'quick-seo/audit/pagespeed', 'quick-seo/audit/inspector', 'quick-seo/ai-search']],
+    'activity without the overview' => [[Permissions::VIEW_ACTIVITY], []],
     'seeing redirects' => [[Permissions::VIEW_REDIRECTS], ['quick-seo/redirects', 'quick-seo/redirects/not-found', 'quick-seo/redirects/files']],
     'changing redirects' => [[Permissions::VIEW_REDIRECTS, Permissions::MANAGE_REDIRECTS], ['quick-seo/redirects', 'quick-seo/redirects/not-found', 'quick-seo/redirects/files', 'quick-seo/redirects/new']],
     'changing redirects without seeing them' => [[Permissions::MANAGE_REDIRECTS], []],

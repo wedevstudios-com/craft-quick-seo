@@ -80,10 +80,11 @@ final class CraftApp
     public static function serve(): void
     {
         $runPath = (string)getenv('QS_TEST_RUN');
-        IntegrationTestCase::stayOffline();
         if (self::isCraft6()) {
             $app = Craft6Site::application((string)getenv('QS_CRAFT6_ROOT'), $runPath);
             $app->booted(static function(): void {
+                IntegrationTestCase::stayOffline();
+                Plugin::getInstance()->getWriter()->generator = new FakeGenerator();
                 $user = self::webUser();
                 if ($user !== null) {
                     \Illuminate\Support\Facades\Auth::onceUsingId($user->id);
@@ -97,7 +98,9 @@ final class CraftApp
             return;
         }
         self::definePaths($runPath);
+        IntegrationTestCase::stayOffline();
         $app = require self::pluginRoot() . '/vendor/craftcms/cms/bootstrap/web.php';
+        Plugin::getInstance()->getWriter()->generator = new FakeGenerator();
         $user = self::webUser();
         if ($user !== null) {
             $app->getUser()->setIdentity($user);
@@ -183,7 +186,10 @@ final class CraftApp
             }
         }
         foreach (glob("$craftPath/config/*.php") ?: [] as $file) {
-            copy($file, "$runPath/config/" . basename($file));
+            // The site's own settings for the plugin aren't the tests' business.
+            if (basename($file) !== 'quick-seo.php') {
+                copy($file, "$runPath/config/" . basename($file));
+            }
         }
 
         self::setEnv('QS_TEST_RUN', $runPath);

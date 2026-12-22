@@ -1074,3 +1074,75 @@ quick-seo-audit { display: block; }
   .qs-ring::before { background: conic-gradient(Highlight calc(var(--value) * 1%), GrayText 0); forced-color-adjust: none; }
   .qs-chevron { border: 1px solid ButtonText; }
 }
+
+/* Texts written by AI */
+.qs-beside { display: inline-flex; flex: 1; align-items: center; gap: 6px; min-inline-size: 0; }
+.qs-suggest {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-block-size: 26px;
+  margin-inline-start: auto;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--qs-radius);
+  background: none;
+  color: var(--qs-link);
+  font: inherit;
+  font-weight: 400;
+  cursor: pointer;
+
+  &:hover { background: var(--qs-tag); }
+  &:focus-visible { outline: 2px solid var(--qs-link); outline-offset: 1px; }
+  &[aria-disabled="true"] { opacity: .6; cursor: progress; }
+}
+.qs-suggestions {
+  display: grid;
+  gap: 10px;
+
+  &[data-open] { padding: 12px 14px; border: 1px solid var(--qs-line); border-radius: var(--qs-radius); background: var(--qs-soft); }
+  & p { margin: 0; }
+  & ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  & li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding-block-end: 8px; border-block-end: 1px solid var(--qs-line); }
+  & li span { flex: 1 1 260px; overflow-wrap: anywhere; }
+  & [data-busy]::before {
+    content: "";
+    display: inline-block;
+    inline-size: 14px;
+    block-size: 14px;
+    margin-inline-end: 8px;
+    border: 2px solid var(--qs-control);
+    border-block-start-color: transparent;
+    border-radius: 50%;
+    vertical-align: -2px;
+    animation: qs-turn 1.2s linear infinite;
+  }
+}
+@keyframes qs-turn { to { rotate: 1turn; } }
+/* Slower rather than still, so it's clear that something goes on. */
+@media (prefers-reduced-motion: reduce) {
+  .qs-suggestions [data-busy]::before { animation-duration: 6s; }
+}
+.qs-caption { padding-block-end: 6px; text-align: start; font-weight: 700; }
+.qs table.qs-review {
+  & .qs-col-suggestion { inline-size: 40%; }
+  & td > div { inline-size: 100%; }
+  & textarea { max-block-size: 12lh; }
+}
+
+/* Activity */
+.qs table.qs-activity {
+  & .qs-col-when { inline-size: 130px; }
+  & .qs-col-who { inline-size: 190px; }
+  & .qs-col-changes { inline-size: 42%; }
+}
+.qs-changes {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & strong { font-weight: 400; color: var(--qs-muted); }
+  & ins { text-decoration: none; }
+}
