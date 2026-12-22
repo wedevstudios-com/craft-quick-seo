@@ -117,7 +117,7 @@ class Placeholders extends Component
             'parent.title' => $element !== null ? $this->parentTitle($element) : '',
             'section.name' => $element !== null ? $this->groupName($element) : '',
             'type.name' => $element instanceof Entry ? Craft::t('site', $element->getType()->name) : '',
-            'author.name' => $element instanceof Entry ? (string)$element->getAuthor()?->getName() : '',
+            'author.name' => $element !== null ? implode(', ', Plugin::getInstance()->getContent()->authors($element)) : '',
             'date' => $element !== null ? $this->date($element->postDate ?? $element->dateCreated, $siteId) : '',
             'date.updated' => $element !== null ? $this->date($element->dateUpdated, $siteId) : '',
             'year' => DateTimeHelper::now()->format('Y'),

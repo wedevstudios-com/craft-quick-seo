@@ -7,6 +7,8 @@ use craft\base\ElementContainerFieldInterface;
 use craft\base\ElementInterface;
 use craft\elements\db\ElementQueryInterface;
 use craft\elements\ElementCollection;
+use craft\elements\Entry;
+use craft\elements\User;
 use wedevstudios\quickseo\elements\Asset;
 use wedevstudios\quickseo\fields\FieldInterface;
 use wedevstudios\quickseo\fields\SeoField;
@@ -62,6 +64,41 @@ class Content extends Component
     public function fieldImage(ElementInterface $element, string $handle): ?Asset
     {
         return $this->field($element, $handle) !== null ? $this->imageIn($element->getFieldValue($handle)) : null;
+    }
+
+    /**
+     * The field with the most text, for types that want all of it, with its value.
+     *
+     * @return array{mixed, FieldInterface|null}
+     */
+    public function longestText(ElementInterface $element): array
+    {
+        $longest = [null, null];
+        $length = 0;
+        foreach ($this->fieldsOf($element) as $field) {
+            if ($this->isText($field)) {
+                $value = $element->getFieldValue($field->handle);
+                $found = mb_strlen($this->textOf($value, $field));
+                if ($found > $length) {
+                    [$longest, $length] = [[$value, $field], $found];
+                }
+            }
+        }
+
+        return $length > 0 ? $longest : [$this->firstText($element) ?: null, null];
+    }
+
+    /**
+     * The names of an entry's authors. A user without a name is left out: a username, often an email address,
+     * is nobody else's business.
+     *
+     * @return string[]
+     */
+    public function authors(ElementInterface $element): array
+    {
+        $names = $element instanceof Entry ? array_map(static fn(User $user): string => trim((string)$user->fullName), $element->getAuthors()) : [];
+
+        return array_values(array_filter($names, static fn(string $name): bool => $name !== ''));
     }
 
     /**

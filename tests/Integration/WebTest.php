@@ -5,14 +5,20 @@ use wedevstudios\quickseo\tests\Support\CraftApp;
 use wedevstudios\quickseo\tests\Support\Web;
 
 /**
- * A page's tags as text for comparing. Where an image transform is stored differs between Craft 5 and 6.
+ * A page's tags as text for comparing, without what differs between Craft 5 and 6 or from one run to the next:
+ * where an image transform is stored, dates and IDs.
  */
 function headOf(string $url): string
 {
     $html = (string)Web::get($url)->getBody();
     preg_match('/<head>\s*(.*?)\s*<\/head>/s', $html, $match);
 
-    return (string)preg_replace('#(qs-images/)[^"]*/([a-z]+\.jpg)[^"]*#', '$1…/$2', $match[1] ?? $html) . "\n";
+    return preg_replace([
+        '#(qs-images/)[^"]*/([a-z]+\.jpg)[^"]*#',
+        '/"(date\w+)":"[^"]*"/',
+        '/variant=\d+/',
+        '/"productGroupID":"\d+"/',
+    ], ['$1…/$2', '"$1":"…"', 'variant=…', '"productGroupID":"…"'], $match[1] ?? $html) . "\n";
 }
 
 it('sends the expected head for every kind of page', function(string $name, string $url) {
@@ -23,7 +29,7 @@ it('sends the expected head for every kind of page', function(string $name, stri
     $head = headOf($url);
     if (CraftApp::isCraft6()) {
         // Craft 6 writes page numbers and the home page of a site in a folder differently.
-        $head = preg_replace(['#\?page=(\d+)#', '#/de"#'], ['/p$1', '/de/"'], $head);
+        $head = preg_replace(['#\?page=(\d+)#', '#/de(["\#])#'], ['/p$1', '/de/$1'], $head);
     }
     $file = dirname(__DIR__) . "/fixtures/heads/$name.html";
     if (getenv('QS_UPDATE_FIXTURES')) {

@@ -3,6 +3,7 @@
 namespace wedevstudios\quickseo\models;
 
 use wedevstudios\quickseo\helpers\Text;
+use wedevstudios\quickseo\schema\Catalogue;
 
 /**
  * The values an element's pages get when its editor set nothing, with the level each one comes from. See
@@ -33,7 +34,14 @@ final class DefaultValues
         'maxImagePreview' => 'large',
         'maxVideoPreview' => -1,
         'sitemap' => true,
+        'schemaType' => 'auto',
     ];
+
+    /**
+     * Where a property of structured data can come from: worked out by the plugin, nowhere, a field (or a field
+     * of what's in it), one of the element's own dates, all entries of a section, or a text with placeholders.
+     */
+    public const SOURCE = '/^(auto|none|field:[a-zA-Z]\w*(\.[a-zA-Z]\w*){0,3}|attribute:(title|postDate|expiryDate|dateUpdated|dateCreated)|section:[a-zA-Z]\w*|text:.+)$/su';
 
     /** Values that only make sense for a whole site. */
     public const SITE_ONLY = ['separator', 'hreflang'];
@@ -68,6 +76,21 @@ final class DefaultValues
     }
 
     /**
+     * Where each property of a structured data type comes from, the most specific level first.
+     *
+     * @return array<string, string>
+     */
+    public function schemaMap(string $type): array
+    {
+        $map = [];
+        foreach ($this->levels as $level) {
+            $map += $level['values']['schemaMap'][$type] ?? [];
+        }
+
+        return $map;
+    }
+
+    /**
      * The level a value comes from (`entryType`, `section`, `site`…, with `:site` for one that is only for the
      * element's site), or `builtIn`.
      */
@@ -86,7 +109,7 @@ final class DefaultValues
      * Keeps the values that are set and valid, ready to store.
      *
      * @param array<string, mixed> $values
-     * @return array<string, scalar|array<string, string>>
+     * @return array<string, mixed>
      */
     public static function sanitize(array $values, bool $forSite = false): array
     {
@@ -117,6 +140,19 @@ final class DefaultValues
         // `auto`, `none` or the handle of an asset field.
         if (preg_match('/^(auto|none|field:[a-zA-Z][a-zA-Z0-9_]*)$/', (string)(is_scalar($values['socialImage'] ?? null) ? $values['socialImage'] : ''))) {
             $clean['socialImage'] = $values['socialImage'];
+        }
+        // `auto`, `none` or a type from the catalogue, and for each type where its properties come from.
+        $type = $values['schemaType'] ?? null;
+        if (is_string($type) && (in_array($type, ['auto', 'none'], true) || Catalogue::type($type) !== null)) {
+            $clean['schemaType'] = $type;
+        }
+        foreach (is_array($values['schemaMap'] ?? null) ? $values['schemaMap'] : [] as $type => $map) {
+            foreach (is_array($map) ? array_intersect_key($map, Catalogue::properties((string)$type)) : [] as $property => $source) {
+                $source = is_scalar($source) ? Text::clean((string)$source, 500) : '';
+                if (preg_match(self::SOURCE, $source)) {
+                    $clean['schemaMap'][$type][$property] = $source;
+                }
+            }
         }
 
         return $clean;

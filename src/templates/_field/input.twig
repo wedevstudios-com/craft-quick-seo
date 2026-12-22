@@ -50,6 +50,37 @@
   limit: 1,
   single: true,
 }) }}
+{{ forms.textField({
+  label: 'Breadcrumb title'|t('quick-seo'),
+  id: name ~ '-breadcrumb-title',
+  name: name ~ '[breadcrumbTitle]',
+  value: value.breadcrumbTitle,
+}) }}
+{{ forms.selectField({
+  label: 'Structured data type'|t('quick-seo'),
+  id: name ~ '-schema-type',
+  name: name ~ '[schemaType]',
+  options: [{label: 'Default'|t('quick-seo'), value: ''}, {label: 'None'|t('quick-seo'), value: 'none'}]|merge(schemaTypes|map((label, type) => {label: label, value: type})),
+  value: value.schemaType,
+}) }}
+{% if schemaProblems %}
+  <ul class="bullets">
+    {% for problem in schemaProblems %}
+      <li{% if problem.level == 'required' %} class="error"{% endif %}>{{ problem.message }}</li>
+    {% endfor %}
+  </ul>
+{% endif %}
+{% if canEditSchema %}
+  {{ forms.textareaField({
+    label: 'Custom structured data'|t('quick-seo'),
+    instructions: 'JSON-LD that’s added to the page.'|t('quick-seo'),
+    id: name ~ '-custom-schema',
+    name: name ~ '[customSchema]',
+    value: value.customSchema,
+    class: 'code',
+    rows: 6,
+  }) }}
+{% endif %}
 {% if canEditAdvanced %}
   {{ forms.selectField({
     label: 'Keep out of search results'|t('quick-seo'),

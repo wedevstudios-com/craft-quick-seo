@@ -64,6 +64,11 @@ final class Types
                         'alt' => Type::string(),
                     ]),
                 ]), 'description' => 'What social networks show.'],
+                'breadcrumbs' => ['type' => Type::listOf(self::object('QuickSeoBreadcrumb', 'A page on the way to this one.', [
+                    'title' => Type::string(),
+                    'url' => Type::string(),
+                ])), 'description' => 'The way from the home page to this one, both included.'],
+                'jsonLd' => ['type' => Type::string(), 'description' => 'The structured data, as JSON-LD for a script tag. It’s one of the `tags` too.'],
                 'tags' => ['type' => Type::listOf(self::object('QuickSeoTag', 'A tag for the page’s head.', [
                     'tag' => Type::string(),
                     'attributes' => Type::listOf(self::object('QuickSeoTagAttribute', 'An attribute of a tag.', [

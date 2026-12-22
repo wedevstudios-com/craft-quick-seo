@@ -95,6 +95,9 @@ class Head extends Component
         foreach ($page->verification as $service => $code) {
             $meta(self::VERIFICATION_NAMES[$service] ?? $service, $code);
         }
+        if ($page->schema !== []) {
+            $add('script', ['type' => 'application/ld+json'], Plugin::getInstance()->getSchemas()->json($page->schema));
+        }
 
         return $tags;
     }
@@ -119,7 +122,12 @@ class Head extends Component
             foreach ($tag['attributes'] as $name => $value) {
                 $line .= " $name=\"{$encode($value)}\"";
             }
-            $lines[] = $line . ($tag['tag'] === 'title' ? ">{$encode($tag['content'])}</title>" : '>');
+            $lines[] = $line . match ($tag['tag']) {
+                'title' => ">{$encode($tag['content'])}</title>",
+                // Already encoded so that it can't end the script.
+                'script' => ">{$tag['content']}</script>",
+                default => '>',
+            };
         }
 
         return implode("\n", $lines);
@@ -150,6 +158,8 @@ class Head extends Component
                 'siteName' => $social['siteName'] ?? null,
                 'image' => isset($social['image']) ? array_diff_key($social['image'], ['id' => true]) : null,
             ],
+            'breadcrumbs' => $this->breadcrumbs($page),
+            'jsonLd' => Plugin::getInstance()->getSchemas()->json($page->schema) ?: null,
             'tags' => array_map(static fn(array $tag): array => [
                 'tag' => $tag['tag'],
                 'attributes' => array_map(
@@ -161,6 +171,16 @@ class Head extends Component
             ], $this->tags($page)),
             'html' => $this->html($page),
         ];
+    }
+
+    /**
+     * A page's breadcrumbs, for showing them.
+     *
+     * @return array<int, array{title: string, url: string}>
+     */
+    public function breadcrumbs(PageSeo $page): array
+    {
+        return array_map(static fn(array $crumb): array => ['title' => $crumb['title'], 'url' => $crumb['url']], $page->breadcrumbs);
     }
 
     /**

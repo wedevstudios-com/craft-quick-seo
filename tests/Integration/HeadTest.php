@@ -56,7 +56,7 @@ it('puts the tags where the title was', function() {
     $html = injected("<html>\n<head>\n<meta charset=utf-8>\n<!-- <title>Not this</title> -->\n<title>\n Old </title>\n<script>var a = '<title>x</title>'</script></head><body><svg><title>Icon</title></svg></body></html>");
 
     expect($html)->toStartWith("<html>\n<head>\n<meta charset=utf-8>\n<!-- <title>Not this</title> -->\n<title>About us – Quick SEO Tests</title>\n<meta name=\"description\"")
-        ->and($html)->toEndWith("content=\"summary_large_image\">\n<script>var a = '<title>x</title>'</script></head><body><svg><title>Icon</title></svg></body></html>")
+        ->and($html)->toEndWith("]}</script>\n<script>var a = '<title>x</title>'</script></head><body><svg><title>Icon</title></svg></body></html>")
         ->and($html)->not->toContain(' Old ')
         ->and(Plugin::getInstance()->getCurrentPage()->ownTitles())->toBe(['qs/entry' => 'Old']);
 });
@@ -91,7 +91,11 @@ it('prints stored text as text, never as code', function() {
     $html = injected('<head><title>x</title></head>');
     $head = HeadHtml::in($html);
 
-    expect($html)->not->toContain('<script')
+    // The only script is the structured data, where the same text can't end it.
+    preg_match_all('#<script[^>]*>(.*?)</script>#s', $html, $scripts);
+    expect(substr_count($html, '<script'))->toBe(1)
+        ->and($scripts[1])->toHaveCount(1)
+        ->and(array_column(json_decode($scripts[1][0], true)['@graph'], 'name', '@type'))->toBe(['WebSite' => $evil, 'Organization' => $evil, 'WebPage' => $evil])
         ->and($html)->not->toContain('62615533')
         ->and($head->title())->toBe($evil)
         ->and($head->attributeOf('meta', 'name', 'description', 'content'))->toBe($evil)
@@ -101,7 +105,7 @@ it('prints stored text as text, never as code', function() {
 
     // The same through GraphQL and JSON: the text as it is, for the front end to escape.
     $data = Plugin::getInstance()->getHead()->data(Plugin::getInstance()->getPages()->forElement(SeedProject::element('about')));
-    expect($data['title'])->toBe($evil)->and($data['html'])->not->toContain('<script');
+    expect($data['title'])->toBe($evil)->and(substr_count($data['html'], '<script'))->toBe(1);
 });
 
 it('lets a template change the page', function() {
@@ -243,7 +247,7 @@ it('says where each value comes from', function() {
     setSeo('about', ['description' => 'Mine']);
 
     expect(Plugin::getInstance()->getInspector()->sources(SeedProject::element('about')))->toBe([
-        'title' => 'section', 'description' => 'field', 'robots' => 'section', 'canonical' => 'url', 'socialImage' => 'content',
+        'title' => 'section', 'description' => 'field', 'robots' => 'section', 'canonical' => 'url', 'socialImage' => 'content', 'schemaType' => 'builtIn',
     ]);
 });
 

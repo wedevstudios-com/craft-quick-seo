@@ -12,6 +12,9 @@ final class SiteIdentity
 {
     public const TYPES = ['organization', 'localBusiness', 'person'];
     public const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    public const RETURN_POLICIES = ['finite', 'unlimited', 'none'];
+    public const RETURN_FEES = ['free', 'customer', 'fixed'];
+    public const RETURN_METHODS = ['mail', 'store', 'kiosk'];
     public const VERIFICATION = ['google', 'bing', 'yandex', 'pinterest', 'facebook'];
 
     private const TEXTS = [
@@ -26,6 +29,10 @@ final class SiteIdentity
      * @param array<int, array{days: string[], opens: string, closes: string}> $openingHours
      * @param string[] $profiles URLs of the same organization or person elsewhere
      * @param array<string, string> $verification Codes by service
+     * @param array<int, array{country: string, regions: string[], rate: float, currency: string, freeFrom: ?float, handlingMin: int, handlingMax: int, transitMin: int, transitMax: int}> $shipping
+     * What shipping costs and how many days it takes, by country
+     * @param array<string, mixed> $returns How products can be returned: `countries`, `policy`, `days`, `fees`,
+     * `amount`, `currency`, `method` and `url`
      */
     public function __construct(
         public readonly string $type = 'organization',
@@ -53,6 +60,8 @@ final class SiteIdentity
         public readonly string $xHandle = '',
         public readonly string $fediverseHandle = '',
         public readonly array $verification = [],
+        public readonly array $shipping = [],
+        public readonly array $returns = [],
     ) {
     }
 
@@ -108,7 +117,74 @@ final class SiteIdentity
             }
         }
 
+        $values['shipping'] = self::shipping($data['shipping'] ?? null);
+        $values['returns'] = self::returns($data['returns'] ?? null);
+
         return new self(...$values);
+    }
+
+    /**
+     * @return array<int, array{country: string, regions: string[], rate: float, currency: string, freeFrom: ?float, handlingMin: int, handlingMax: int, transitMin: int, transitMax: int}>
+     */
+    private static function shipping(mixed $rows): array
+    {
+        $clean = [];
+        foreach (is_array($rows) ? array_slice(array_values($rows), 0, 30) : [] as $row) {
+            $country = strtoupper(is_string($row['country'] ?? null) ? trim($row['country']) : '');
+            $currency = strtoupper(is_string($row['currency'] ?? null) ? trim($row['currency']) : '');
+            if (!preg_match('/^[A-Z]{2}$/', $country) || !preg_match('/^[A-Z]{3}$/', $currency) || !is_numeric($row['rate'] ?? null)) {
+                continue;
+            }
+            $regions = $row['regions'] ?? [];
+            $regions = is_string($regions) ? (preg_split('/[\s,]+/', $regions) ?: []) : $regions;
+            $days = static fn(string $key): int => is_numeric($row[$key] ?? null) ? max(0, min(365, (int)$row[$key])) : 0;
+            $clean[] = [
+                'country' => $country,
+                'regions' => array_values(preg_grep('/^[A-Z0-9]{1,3}$/', array_map(static fn(mixed $region): string => is_scalar($region) ? strtoupper((string)$region) : '', is_array($regions) ? $regions : [])) ?: []),
+                'rate' => max(0.0, (float)$row['rate']),
+                'currency' => $currency,
+                'freeFrom' => is_numeric($row['freeFrom'] ?? null) && (float)$row['freeFrom'] > 0 ? (float)$row['freeFrom'] : null,
+                'handlingMin' => $days('handlingMin'),
+                'handlingMax' => max($days('handlingMin'), $days('handlingMax')),
+                'transitMin' => $days('transitMin'),
+                'transitMax' => max($days('transitMin'), $days('transitMax')),
+            ];
+        }
+
+        return $clean;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function returns(mixed $data): array
+    {
+        if (!is_array($data) || !in_array($data['policy'] ?? null, self::RETURN_POLICIES, true)) {
+            return [];
+        }
+        $countries = $data['countries'] ?? [];
+        $countries = is_string($countries) ? (preg_split('/[\s,]+/', $countries) ?: []) : $countries;
+        $countries = array_values(array_unique(preg_grep('/^[A-Z]{2}$/', array_map(static fn(mixed $code): string => is_scalar($code) ? strtoupper((string)$code) : '', is_array($countries) ? $countries : [])) ?: []));
+        $days = is_numeric($data['days'] ?? null) ? max(0, (int)$data['days']) : 0;
+        if ($countries === [] || ($data['policy'] === 'finite' && $days === 0)) {
+            return [];
+        }
+        $url = is_scalar($data['url'] ?? null) ? Text::clean((string)$data['url'], 500) : '';
+        $currency = is_scalar($data['currency'] ?? null) ? strtoupper(trim((string)$data['currency'])) : '';
+        $fees = in_array($data['fees'] ?? null, self::RETURN_FEES, true) ? $data['fees'] : null;
+        $hasAmount = is_numeric($data['amount'] ?? null) && (float)$data['amount'] > 0 && preg_match('/^[A-Z]{3}$/', $currency);
+
+        return array_filter([
+            'countries' => $countries,
+            'policy' => $data['policy'],
+            'days' => $data['policy'] === 'finite' ? $days : null,
+            // A fixed fee needs its amount.
+            'fees' => $fees === 'fixed' && !$hasAmount ? null : $fees,
+            'amount' => $fees === 'fixed' && $hasAmount ? (float)$data['amount'] : null,
+            'currency' => $fees === 'fixed' && $hasAmount ? $currency : null,
+            'method' => in_array($data['method'] ?? null, self::RETURN_METHODS, true) ? $data['method'] : null,
+            'url' => preg_match('#^(https?://|/)\S+$#i', $url) ? $url : null,
+        ], static fn(mixed $value): bool => $value !== null);
     }
 
     /**

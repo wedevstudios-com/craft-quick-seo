@@ -6,6 +6,7 @@ use CraftCms\Cms\Cache\CacheDependencyCollector;
 use CraftCms\Cms\Cache\CacheInvalidator;
 use CraftCms\DependencyAwareCache\Dependency\TagDependency;
 use CraftCms\DependencyAwareCache\Facades\DependencyCache;
+use DateTime;
 
 /**
  * Cached data that hangs on Craft 6's element cache tags. Craft 6 holds invalidations back until the open
@@ -47,6 +48,16 @@ final class Cache
         }
 
         return $data;
+    }
+
+    /**
+     * Makes what's being cached depend on tags, and expire at a time.
+     *
+     * @param string[] $tags
+     */
+    public static function depend(array $tags, ?DateTime $expires): void
+    {
+        app(CacheDependencyCollector::class)->apply($tags, $expires?->getTimestamp());
     }
 
     /**

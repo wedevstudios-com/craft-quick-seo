@@ -19,7 +19,7 @@ class Caches extends Component
     public const TAG = 'quick-seo';
 
     /** Part of every key; raise it when the shape of cached data changes. */
-    private const FORMAT = 1;
+    private const FORMAT = 2;
 
     /**
      * Returns cached data, or makes and caches it. The elements read while making it are noted, and changes to

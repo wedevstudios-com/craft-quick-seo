@@ -16,6 +16,7 @@ use wedevstudios\quickseo\helpers\PublicPages;
 use wedevstudios\quickseo\helpers\Urls;
 use wedevstudios\quickseo\models\PageSeo;
 use wedevstudios\quickseo\Plugin;
+use wedevstudios\quickseo\schema\Catalogue;
 
 /**
  * Compares what the plugin says about a page with what the page really sends, and says where each value comes
@@ -97,6 +98,7 @@ class Inspector extends Component
             'robots' => $from($value->noindex !== null || $value->nofollow !== null, 'noindex', 'builtIn'),
             'canonical' => $value->canonical !== null ? 'field' : 'url',
             'socialImage' => $from($value->socialImage !== null, 'socialImage', 'content'),
+            'schemaType' => $from($value->schemaType !== null, 'schemaType', 'builtIn'),
         ];
     }
 
@@ -163,6 +165,8 @@ class Inspector extends Component
                 : Craft::t('quick-seo', 'This environment isn’t the live site, so every page asks search engines to leave it out (noindex).'));
         }
 
+        $this->checkStructuredData($html, $result['element'], $issue);
+
         $page = $result['page'];
         if ($page === null) {
             $issue('info', Craft::t('quick-seo', 'This page isn’t an element’s, so its title comes from its template and the rest from the site’s defaults.'));
@@ -184,5 +188,31 @@ class Inspector extends Component
         }
 
         return $result;
+    }
+
+    /**
+     * @param callable(string, string): void $issue
+     */
+    private function checkStructuredData(string $html, ?ElementInterface $element, callable $issue): void
+    {
+        $retired = [];
+        foreach (HeadHtml::structuredData($html) as $data) {
+            if ($data === null) {
+                $issue('error', Craft::t('quick-seo', 'The page has structured data that isn’t valid JSON, so search engines ignore it. It’s in your template.'));
+                continue;
+            }
+            foreach (Catalogue::nodesIn($data) as $node) {
+                $name = Catalogue::retired($node);
+                if ($name !== null) {
+                    $retired[$name] = true;
+                }
+            }
+        }
+        foreach (array_keys($retired) as $name) {
+            $issue('info', Craft::t('quick-seo', 'Your template adds structured data for “{name}” results, which Google no longer shows. You can remove it.', ['name' => $name]));
+        }
+        foreach ($element !== null ? Plugin::getInstance()->getSchemas()->problems($element) : [] as $problem) {
+            $issue($problem['level'] === 'required' ? 'error' : 'info', $problem['message']);
+        }
     }
 }

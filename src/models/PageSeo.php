@@ -17,6 +17,7 @@ final class PageSeo
      * this one included
      * @param array<string, mixed> $social What social networks show
      * @param array<string, string> $verification Codes by service
+     * @param array<int, array{id: ?int, title: string, url: string}> $breadcrumbs From the home page to this one
      * @param array<int, array<string, mixed>> $schema Structured data nodes
      */
     public function __construct(
@@ -33,6 +34,7 @@ final class PageSeo
         public readonly array $alternates = [],
         public readonly array $social = [],
         public readonly array $verification = [],
+        public readonly array $breadcrumbs = [],
         public readonly array $schema = [],
     ) {
     }

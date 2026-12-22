@@ -35,6 +35,17 @@ class QuickSeoVariable
     }
 
     /**
+     * The way from the home page to this page, or to an element's, for showing breadcrumbs. The structured data
+     * says the same.
+     *
+     * @return array<int, array{title: string, url: string}>
+     */
+    public function breadcrumbs(?ElementInterface $element = null): array
+    {
+        return Plugin::getInstance()->getHead()->breadcrumbs($this->page($element));
+    }
+
+    /**
      * What the plugin says about this page, or about an element, for templates that print it themselves.
      */
     public function page(?ElementInterface $element = null): PageSeo

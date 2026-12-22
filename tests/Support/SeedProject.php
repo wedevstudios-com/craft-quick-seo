@@ -33,7 +33,7 @@ use wedevstudios\quickseo\helpers\Compat;
 /**
  * A realistic project for the tests and the development sites: three sites in two languages on two hosts,
  * a home page, a listing page, a structure of pages, a news section with articles and events, nested
- * entries with and without URLs, images with alt text and, on Craft 5, categories and Commerce products.
+ * entries with and without URLs, images with alt text, a sample page for each structured data type and, on Craft 5, categories and Commerce products.
  *
  * Everything it makes has a handle that starts with `qs`.
  */
@@ -54,6 +54,7 @@ final class SeedProject
         self::volume($webPath, $baseUrl);
         self::fields();
         self::sections();
+        SeedSamples::structure();
         if (!Compat::isCraft6()) {
             self::categories();
             if (class_exists(\craft\commerce\Plugin::class) && \craft\commerce\Plugin::getInstance() !== null) {
@@ -62,6 +63,7 @@ final class SeedProject
         }
         Craft::$app->getProjectConfig()->saveModifiedConfigData();
         self::content();
+        SeedSamples::content(self::element('wideImage')->id);
         if (class_exists(\craft\commerce\Plugin::class) && \craft\commerce\Plugin::getInstance() !== null) {
             SeedProducts::content();
         }
@@ -113,7 +115,7 @@ final class SeedProject
     public static function remove(): void
     {
         $entries = Craft::$app->getEntries();
-        foreach (['qsHome', 'qsNewsIndex', 'qsPages', 'qsNews'] as $handle) {
+        foreach (['qsHome', 'qsNewsIndex', 'qsPages', 'qsNews', 'qsSamples'] as $handle) {
             if ($section = $entries->getSectionByHandle($handle)) {
                 $entries->deleteSection($section);
             }
@@ -124,7 +126,7 @@ final class SeedProject
         if (!Compat::isCraft6() && $group = Craft::$app->getCategories()->getGroupByHandle('qsTopics')) {
             Craft::$app->getCategories()->deleteGroup($group);
         }
-        foreach (['qsHomePage', 'qsListing', 'qsPage', 'qsArticle', 'qsEvent', 'qsText', 'qsPicture', 'qsChapter'] as $handle) {
+        foreach (['qsHomePage', 'qsListing', 'qsPage', 'qsArticle', 'qsEvent', 'qsText', 'qsPicture', 'qsChapter', 'qsSample'] as $handle) {
             if ($type = $entries->getEntryTypeByHandle($handle)) {
                 $entries->deleteEntryType($type);
             }
@@ -214,7 +216,7 @@ final class SeedProject
      * @param class-string $class The class on Craft 5
      * @param array<string, mixed> $config
      */
-    private static function craft(string $class, array $config = []): mixed
+    public static function craft(string $class, array $config = []): mixed
     {
         if (Compat::isCraft6()) {
             $class = strtr($class, ['craft\\fieldlayoutelements\\entries\\' => 'CraftCms\\Cms\\FieldLayout\\LayoutElements\\Entries\\', 'craft\\fields\\' => 'CraftCms\\Cms\\Field\\']);
@@ -293,7 +295,7 @@ final class SeedProject
     /**
      * @param array<string, array{string, string[]}> $entryTypes
      */
-    private static function section(string $handle, string $name, string $type, string $uriFormat, array $entryTypes): void
+    public static function section(string $handle, string $name, string $type, string $uriFormat, array $entryTypes): void
     {
         $types = [];
         foreach ($entryTypes as $typeHandle => [$typeName, $fields]) {
@@ -433,7 +435,27 @@ final class SeedProject
         imagefilledrectangle($canvas, 0, 0, $width, $height, imagecolorallocate($canvas, 62, 210, 167));
         imagefilledellipse($canvas, intdiv($width, 2), intdiv($height, 2), intdiv($height, 2), intdiv($height, 2), imagecolorallocate($canvas, 24, 27, 49));
         imagepng($canvas, $path);
+        $asset = self::upload($filename, $path, $alt);
 
+        $german = Asset::find()->id($asset->id)->siteId(self::siteId(self::SITE_DE))->one();
+        if ($german !== null) {
+            $german->alt = $germanAlt;
+            self::save($german, false);
+        }
+
+        return $asset;
+    }
+
+    public static function file(string $filename, string $content): Asset
+    {
+        $path = Craft::$app->getPath()->getTempPath() . '/' . uniqid('qs') . '.' . pathinfo($filename, PATHINFO_EXTENSION);
+        file_put_contents($path, $content);
+
+        return self::upload($filename, $path);
+    }
+
+    private static function upload(string $filename, string $path, ?string $alt = null): Asset
+    {
         $folder = Craft::$app->getAssets()->getRootFolderByVolumeId(Craft::$app->getVolumes()->getVolumeByHandle('qsImages')->id);
         $asset = new Asset();
         $asset->tempFilePath = $path;
@@ -445,23 +467,17 @@ final class SeedProject
         $asset->alt = $alt;
         self::save($asset);
 
-        $german = Asset::find()->id($asset->id)->siteId(self::siteId(self::SITE_DE))->one();
-        if ($german !== null) {
-            $german->alt = $germanAlt;
-            self::save($german, false);
-        }
-
         return $asset;
     }
 
-    private static function text(string $subject): string
+    public static function text(string $subject): string
     {
         return "This page is about $subject. We keep the text short and plain, so it is easy to read.\n\n"
             . "People ask us about $subject every week. The answers below come from the workshop, and we update them when something changes.\n\n"
             . 'If you still have a question, call us or come by. The shop is open from Tuesday to Saturday.';
     }
 
-    private static function check(bool $saved, object $model): void
+    public static function check(bool $saved, object $model): void
     {
         if (!$saved) {
             throw new RuntimeException($model::class . ' could not be saved: ' . json_encode(Compat::errors($model)));

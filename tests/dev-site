@@ -88,7 +88,7 @@ $permissions = ['accessCp', 'accessPlugin-quick-seo', Permissions::VIEW_OVERVIEW
 foreach (Craft::$app->getSites()->getAllSites() as $craftSite) {
     $permissions[] = "editSite:$craftSite->uid";
 }
-foreach (['qsHome', 'qsNewsIndex', 'qsPages', 'qsNews'] as $handle) {
+foreach (['qsHome', 'qsNewsIndex', 'qsPages', 'qsNews', 'qsSamples'] as $handle) {
     $uid = Craft::$app->getEntries()->getSectionByHandle($handle)->uid;
     array_push($permissions, "viewEntries:$uid", "saveEntries:$uid", "viewPeerEntries:$uid", "savePeerEntries:$uid", "createEntries:$uid");
 }

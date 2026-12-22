@@ -21,7 +21,7 @@ class CurrentPage extends Component
     public const EVENT_OUTPUT = 'output';
 
     /** What `craft.quickSeo.set()` takes. */
-    public const OVERRIDES = ['title', 'description', 'canonical', 'noindex', 'nofollow', 'socialTitle', 'socialDescription', 'socialImage', 'element'];
+    public const OVERRIDES = ['title', 'description', 'canonical', 'noindex', 'nofollow', 'socialTitle', 'socialDescription', 'socialImage', 'element', 'breadcrumbs', 'schema'];
 
     /** @var array<string, mixed> */
     private array $overrides = [];
@@ -171,6 +171,36 @@ class CurrentPage extends Component
             $social['image'] = ['url' => Urls::absolute($image, $page->siteId), 'width' => null, 'height' => null, 'alt' => '', 'id' => 0];
         }
 
-        return $page->with($changes + ['social' => $social]);
+        if (is_iterable($this->overrides['breadcrumbs'] ?? null)) {
+            $changes['breadcrumbs'] = $this->breadcrumbs($this->overrides['breadcrumbs'], $page->siteId);
+        }
+
+        $page = $page->with($changes + ['social' => $social]);
+        $schema = $this->overrides['schema'] ?? null;
+
+        return $changes === [] && !is_array($schema) ? $page : $page->with(['schema' => Plugin::getInstance()->getSchemas()->adapt($page, is_array($schema) ? $schema : null)]);
+    }
+
+    /**
+     * Breadcrumbs from a template: a list of titles and URLs, or a list of elements.
+     *
+     * @param iterable<mixed> $items
+     * @return array<int, array{id: ?int, title: string, url: string}>
+     */
+    private function breadcrumbs(iterable $items, int $siteId): array
+    {
+        $breadcrumbs = [];
+        foreach ($items as $item) {
+            [$id, $title, $url] = match (true) {
+                $item instanceof ElementInterface => [$item->id, (string)$item->title, (string)$item->getUrl()],
+                is_array($item) => [null, (string)($item['title'] ?? ''), (string)($item['url'] ?? '')],
+                default => [null, '', ''],
+            };
+            if ($title !== '') {
+                $breadcrumbs[] = ['id' => $id, 'title' => Text::plain($title), 'url' => $url !== '' ? Urls::absolute($url, $siteId) : ''];
+            }
+        }
+
+        return $breadcrumbs;
     }
 }

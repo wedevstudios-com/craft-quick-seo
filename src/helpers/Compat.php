@@ -10,7 +10,9 @@ use craft\db\mysql\QueryBuilder as MysqlQueryBuilder;
 use craft\db\pgsql\QueryBuilder as PgsqlQueryBuilder;
 use craft\elements\User;
 use craft\helpers\ArrayHelper;
+use craft\helpers\MoneyHelper;
 use craft\web\View;
+use DateTime;
 use GuzzleHttp\Client;
 use GuzzleHttp\Utils as GuzzleUtils;
 use RuntimeException;
@@ -45,6 +47,13 @@ use yii\db\Expression;
  */
 final class Compat
 {
+    /**
+     * What answers the plugin's HTTP requests instead of the network: a Guzzle handler. Only for tests.
+     *
+     * @var callable|null
+     */
+    public static $httpHandler = null;
+
     private static ?bool $craft6 = null;
 
     public static function isCraft6(): bool
@@ -84,6 +93,20 @@ final class Compat
     }
 
     /**
+     * Makes what's being cached, here or in a template, depend on tags, and expire at a time.
+     *
+     * @param string[] $tags
+     */
+    public static function dependOn(array $tags, ?DateTime $expires = null): void
+    {
+        if (self::isCraft6()) {
+            Cache::depend($tags, $expires);
+        } else {
+            Craft5Cache::depend($tags, $expires);
+        }
+    }
+
+    /**
      * @param string[] $tags
      */
     public static function invalidateTags(array $tags): void
@@ -112,6 +135,16 @@ final class Compat
     public static function transformUrl(Asset $asset, array $transform): ?string
     {
         return self::isCraft6() ? Transforms::url($asset, $transform) : $asset->getUrl($transform, true);
+    }
+
+    /**
+     * The amount of a money field's value, as a decimal number.
+     */
+    public static function decimalAmount(object $money): ?string
+    {
+        $amount = MoneyHelper::toDecimal($money);
+
+        return $amount !== false ? $amount : null;
     }
 
     /**
@@ -164,6 +197,9 @@ final class Compat
      */
     public static function httpClient(array $config = []): Client
     {
+        if (self::$httpHandler !== null) {
+            $config['handler'] = self::$httpHandler;
+        }
         if (self::isCraft6()) {
             return Craft::createGuzzleClient($config);
         }

@@ -57,6 +57,11 @@ final class Blitz
         if (($page->social['image']['id'] ?? 0) > 0) {
             $data->addElementId($page->social['image']['id']);
         }
+        foreach ($page->breadcrumbs as $crumb) {
+            if ($crumb['id'] !== null) {
+                $data->addElementId($crumb['id'], $page->siteId);
+            }
+        }
     }
 
     private static function plugin(): ?BlitzPlugin

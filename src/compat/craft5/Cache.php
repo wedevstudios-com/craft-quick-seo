@@ -3,6 +3,7 @@
 namespace wedevstudios\quickseo\compat\craft5;
 
 use Craft;
+use DateTime;
 use yii\caching\TagDependency;
 
 /**
@@ -43,6 +44,22 @@ final class Cache
         );
 
         return $data;
+    }
+
+    /**
+     * Makes what's being cached depend on tags, and expire at a time.
+     *
+     * @param string[] $tags
+     */
+    public static function depend(array $tags, ?DateTime $expires): void
+    {
+        $elements = Craft::$app->getElements();
+        if ($elements->getIsCollectingCacheInfo()) {
+            $elements->collectCacheTags($tags);
+            if ($expires !== null) {
+                $elements->setCacheExpiryDate($expires);
+            }
+        }
     }
 
     /**

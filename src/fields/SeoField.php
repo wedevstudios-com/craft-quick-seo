@@ -12,6 +12,7 @@ use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\Permissions;
 use wedevstudios\quickseo\models\SeoValue;
 use wedevstudios\quickseo\Plugin;
+use wedevstudios\quickseo\schema\Catalogue;
 use yii\db\Schema;
 
 /**
@@ -211,6 +212,8 @@ class SeoField extends SeoFieldBase
             'value' => SeoValue::from($value),
             'canEditAdvanced' => Permissions::can(Permissions::EDIT_ADVANCED),
             'canEditSchema' => Permissions::can(Permissions::EDIT_CUSTOM_SCHEMA),
+            'schemaTypes' => Catalogue::labels(),
+            'schemaProblems' => $element?->id !== null ? Plugin::getInstance()->getSchemas()->problems($element) : [],
         ]);
     }
 }

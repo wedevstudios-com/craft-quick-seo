@@ -5,11 +5,14 @@ namespace wedevstudios\quickseo;
 use Craft;
 use craft\base\Model;
 use craft\base\Plugin as BasePlugin;
+use craft\commerce\queue\jobs\CatalogPricing;
 use craft\console\Application as ConsoleApplication;
 use craft\events\CategoryGroupEvent;
 use craft\events\ConfigEvent;
 use craft\events\DeleteSiteEvent;
+use craft\events\ElementEvent;
 use craft\events\EntryTypeEvent;
+use craft\events\MoveElementEvent;
 use craft\events\RebuildConfigEvent;
 use craft\events\RegisterComponentTypesEvent;
 use craft\events\RegisterUrlRulesEvent;
@@ -17,11 +20,14 @@ use craft\events\RegisterUserPermissionsEvent;
 use craft\events\SectionEvent;
 use craft\events\TemplateEvent;
 use craft\helpers\UrlHelper;
+use craft\queue\Queue;
 use craft\services\Categories;
+use craft\services\Elements;
 use craft\services\Entries;
 use craft\services\Fields;
 use craft\services\ProjectConfig;
 use craft\services\Sites;
+use craft\services\Structures;
 use craft\services\UserPermissions;
 use craft\web\twig\variables\CraftVariable;
 use craft\web\UrlManager;
@@ -36,7 +42,9 @@ use wedevstudios\quickseo\helpers\Permissions;
 use wedevstudios\quickseo\helpers\Requests;
 use wedevstudios\quickseo\integrations\Blitz;
 use wedevstudios\quickseo\models\Settings;
+use wedevstudios\quickseo\schema\ProductItem;
 use wedevstudios\quickseo\services\Alternates;
+use wedevstudios\quickseo\services\Breadcrumbs;
 use wedevstudios\quickseo\services\Caches;
 use wedevstudios\quickseo\services\Content;
 use wedevstudios\quickseo\services\CurrentPage;
@@ -46,8 +54,10 @@ use wedevstudios\quickseo\services\Identities;
 use wedevstudios\quickseo\services\Inspector;
 use wedevstudios\quickseo\services\Pages;
 use wedevstudios\quickseo\services\Placeholders;
+use wedevstudios\quickseo\services\Schemas;
 use wedevstudios\quickseo\variables\QuickSeoVariable;
 use yii\base\Event;
+use yii\queue\ExecEvent;
 
 /**
  * Quick SEO plugin.
@@ -77,6 +87,7 @@ class Plugin extends BasePlugin
         return [
             'components' => [
                 'alternates' => Alternates::class,
+                'breadcrumbs' => Breadcrumbs::class,
                 'caches' => Caches::class,
                 'content' => Content::class,
                 'currentPage' => CurrentPage::class,
@@ -86,6 +97,7 @@ class Plugin extends BasePlugin
                 'inspector' => Inspector::class,
                 'pages' => Pages::class,
                 'placeholders' => Placeholders::class,
+                'schemas' => Schemas::class,
             ],
         ];
     }
@@ -107,6 +119,7 @@ class Plugin extends BasePlugin
         $this->registerFieldType();
         $this->registerProjectConfigHandlers();
         $this->registerHeadOutput();
+        $this->registerContentHandlers();
         GqlSchema::register();
         Blitz::register();
         $this->registerPermissions();
@@ -116,6 +129,11 @@ class Plugin extends BasePlugin
     public function getAlternates(): Alternates
     {
         return $this->get('alternates');
+    }
+
+    public function getBreadcrumbs(): Breadcrumbs
+    {
+        return $this->get('breadcrumbs');
     }
 
     public function getCaches(): Caches
@@ -161,6 +179,11 @@ class Plugin extends BasePlugin
     public function getPlaceholders(): Placeholders
     {
         return $this->get('placeholders');
+    }
+
+    public function getSchemas(): Schemas
+    {
+        return $this->get('schemas');
     }
 
     public function getCpNavItem(): ?array
@@ -236,6 +259,26 @@ class Plugin extends BasePlugin
                 $event->output = $plugin->getHead()->inject($event->output, Craft::$app->getResponse()->getStatusCode());
             }
         });
+    }
+
+    /**
+     * Keeps what the plugin cached about pages up to date where Craft's own cache tags don't.
+     */
+    private function registerContentHandlers(): void
+    {
+        $changed = static fn(ElementEvent $event) => self::getInstance()->getBreadcrumbs()->handleChange($event->element);
+        foreach ([Elements::EVENT_AFTER_SAVE_ELEMENT, Elements::EVENT_AFTER_UPDATE_SLUG_AND_URI, Elements::EVENT_AFTER_DELETE_ELEMENT, Elements::EVENT_AFTER_RESTORE_ELEMENT] as $name) {
+            ClassEvents::on(Elements::class, $name, $changed);
+        }
+        ClassEvents::on(Structures::class, Structures::EVENT_AFTER_MOVE_ELEMENT, static fn(MoveElementEvent $event) => self::getInstance()->getBreadcrumbs()->handleMove((int)$event->structureId));
+        // Commerce's catalog prices change in a queue job, without any product being saved.
+        if (class_exists(CatalogPricing::class)) {
+            ClassEvents::on(Queue::class, Queue::EVENT_AFTER_EXEC, static function(ExecEvent $event): void {
+                if ($event->job instanceof CatalogPricing) {
+                    Compat::invalidateTags([ProductItem::PRICES_TAG]);
+                }
+            });
+        }
     }
 
     private function registerProjectConfigHandlers(): void

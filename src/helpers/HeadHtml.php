@@ -106,6 +106,22 @@ final class HeadHtml
     }
 
     /**
+     * The JSON-LD scripts of a page, its body included. Null for one that isn't valid JSON.
+     *
+     * @return array<int, array<mixed>|null>
+     */
+    public static function structuredData(string $html): array
+    {
+        preg_match_all('#<script\b[^>]*\btype\s*=\s*["\']?application/ld\+json["\']?[^>]*>(.*?)</script\s*>#is', $html, $matches);
+
+        return array_map(static function(string $json): ?array {
+            $data = json_decode(trim($json), true);
+
+            return is_array($data) ? $data : null;
+        }, $matches[1]);
+    }
+
+    /**
      * @return array{offset: int, length: int, text: string}|null
      */
     private function find(string $pattern): ?array

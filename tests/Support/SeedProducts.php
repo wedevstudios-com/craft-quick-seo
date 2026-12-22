@@ -8,7 +8,9 @@ use craft\commerce\elements\Product;
 use craft\commerce\elements\Variant;
 use craft\commerce\models\ProductType;
 use craft\commerce\models\ProductTypeSite;
+use craft\commerce\models\SiteStore;
 use craft\commerce\Plugin as Commerce;
+use craft\commerce\records\SiteStore as SiteStoreRecord;
 use craft\fieldlayoutelements\CustomField;
 use craft\models\FieldLayoutTab;
 use DateTime;
@@ -22,7 +24,11 @@ final class SeedProducts
     public static function structure(): void
     {
         $siteSettings = [];
+        $stores = Commerce::getInstance()->getStores();
         foreach (Craft::$app->getSites()->getAllSites() as $site) {
+            if (!SiteStoreRecord::find()->where(['siteId' => $site->id])->exists()) {
+                $stores->saveSiteStore(new SiteStore(['siteId' => $site->id, 'storeId' => $stores->getPrimaryStore()->id, 'uid' => $site->uid]));
+            }
             $siteSettings[$site->id] = new ProductTypeSite(['siteId' => $site->id, 'hasUrls' => true, 'uriFormat' => 'shop/{slug}', 'template' => 'qs/entry']);
         }
         $type = new ProductType(['name' => 'Clothing', 'handle' => 'qsClothing', 'hasVariantTitleField' => true, 'maxVariants' => null]);
@@ -54,6 +60,8 @@ final class SeedProducts
             $variants[] = $variant;
         }
         $product->setVariants($variants);
+        // As the control panel's form does; without it Commerce saves the product alone.
+        $product->setDirtyAttributes(['variants']);
         SeedProject::save($product);
     }
 

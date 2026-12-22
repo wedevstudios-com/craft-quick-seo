@@ -17,6 +17,9 @@ use wedevstudios\quickseo\models\DefaultValues;
 use wedevstudios\quickseo\models\PageSeo;
 use wedevstudios\quickseo\models\SeoValue;
 use wedevstudios\quickseo\Plugin;
+use wedevstudios\quickseo\schema\CustomSchema;
+use wedevstudios\quickseo\schema\ProductItem;
+use wedevstudios\quickseo\schema\Subject;
 
 /**
  * Works out what the plugin says about a page. Each value comes from the first of these that has it: what the
@@ -38,7 +41,7 @@ class Pages extends Component
     public function forElement(ElementInterface $element, int $page = 1): PageSeo
     {
         $isCanonical = $element->id !== null && !$element->getIsDraft() && !$element->getIsRevision() && !$element->previewing;
-        if (!$isCanonical || $page > self::MAX_CACHED_PAGE) {
+        if (!$isCanonical || $page > self::MAX_CACHED_PAGE || ProductItem::isPersonal($element)) {
             return $this->build($element, $page);
         }
 
@@ -64,7 +67,7 @@ class Pages extends Component
         $fullTitle = $title === '' ? $placeholders->siteName($siteId) : $placeholders->render($defaults->text('title'), $context);
         $description = $placeholders->render($defaults->text('description') ?: '{site.description}', $context);
 
-        return new PageSeo(
+        $page = new PageSeo(
             siteId: $siteId,
             language: (string)$site->language,
             url: $url,
@@ -76,7 +79,10 @@ class Pages extends Component
             canonical: $url !== '' ? $url : null,
             social: $this->social($siteId, $defaults, $title !== '' ? $title : $fullTitle, $description, null),
             verification: Plugin::getInstance()->getIdentities()->get($siteId)->verification,
+            breadcrumbs: Plugin::getInstance()->getBreadcrumbs()->forSite($siteId, $url, $title),
         );
+
+        return $page->with(['schema' => $url !== '' ? Plugin::getInstance()->getSchemas()->forSite($page) : []]);
     }
 
     /**
@@ -90,14 +96,26 @@ class Pages extends Component
         if ($value->canonical !== null && !preg_match('#^(https?://[^\s/]+|/)\S*$#i', $value->canonical)) {
             $problems[] = Craft::t('quick-seo', 'The canonical URL must be a full URL, or a path that starts with a slash.');
         }
-        if ($value->customSchema !== null && !is_array(json_decode($value->customSchema, true))) {
-            $problems[] = Craft::t('quick-seo', 'The custom structured data isn’t valid JSON.');
-        }
 
-        return $problems;
+        return [...$problems, ...($value->customSchema !== null ? CustomSchema::problems($value->customSchema) : [])];
     }
 
     private function build(ElementInterface $element, int $page): PageSeo
+    {
+        $subject = $this->subject($element, $page);
+        if ($subject->page->url === '') {
+            return $subject->page;
+        }
+        $schemas = Plugin::getInstance()->getSchemas();
+        $nodes = $schemas->forElement($subject);
+
+        return $subject->page->with(['schema' => $nodes, 'social' => $schemas->articleDates($nodes) + $subject->page->social]);
+    }
+
+    /**
+     * An element with what its page says, without the structured data that's made from it.
+     */
+    public function subject(ElementInterface $element, int $page = 1): Subject
     {
         $plugin = Plugin::getInstance();
         $siteId = (int)$element->siteId;
@@ -116,8 +134,9 @@ class Pages extends Component
         $noindex = $value->noindex ?? $defaults->flag('noindex');
         // Versions in other languages belong to the first page of a list; a copy or a noindex page has none.
         $hasAlternates = $page === 1 && !$noindex && $url !== '' && Urls::same((string)$canonical, $url);
+        $image = $this->socialImage($element, $value, $defaults);
 
-        return new PageSeo(
+        return new Subject(new PageSeo(
             siteId: $siteId,
             elementId: $element->id,
             language: (string)$element->getSite()->language,
@@ -134,10 +153,11 @@ class Pages extends Component
                 $defaults,
                 $this->render($value->socialTitle ?? $defaults->text('socialTitle'), $context) ?: ($value->title !== null ? $title : (string)$element->title),
                 $this->render($value->socialDescription ?? $defaults->text('socialDescription'), $context) ?: $description,
-                $this->socialImage($element, $value, $defaults),
+                $image,
             ),
             verification: $plugin->getIdentities()->get($siteId)->verification,
-        );
+            breadcrumbs: $url !== '' ? $plugin->getBreadcrumbs()->forElement($element) : [],
+        ), $element, $value, $defaults, $context, $image);
     }
 
     /**
@@ -264,7 +284,7 @@ class Pages extends Component
      * An asset for a site. New volumes since Craft 5.12 keep an asset only on the sites it was given to, so
      * without one for this site any other will do.
      */
-    private function asset(int $id, int $siteId): ?Asset
+    public function asset(int $id, int $siteId): ?Asset
     {
         $asset = Asset::find()->id($id)->siteId($siteId)->one() ?? Asset::find()->id($id)->siteId('*')->unique()->one();
 
@@ -272,24 +292,30 @@ class Pages extends Component
     }
 
     /**
-     * An image cropped to the shape social networks show, never enlarged.
+     * An image cropped to the shape social networks show, or fitted into another size. Never enlarged.
      *
+     * @param array{mode: 'crop'|'fit', width: int, height: int} $shape
      * @return array{url: string, width: ?int, height: ?int, alt: string, id: int}|null
      */
-    public function picture(Asset $asset, int $siteId): ?array
+    public function picture(Asset $asset, int $siteId, array $shape = ['mode' => 'crop', 'width' => self::SOCIAL_WIDTH, 'height' => self::SOCIAL_HEIGHT]): ?array
     {
         // A query only notes what kind of assets it looked for; this page depends on this one.
         Craft::$app->getElements()->collectCacheInfoForElement($asset);
         [$width, $height] = [(int)$asset->getWidth(), (int)$asset->getHeight()];
         $url = null;
         if ($width > 0 && $height > 0) {
-            $scale = min(1, $width / self::SOCIAL_WIDTH, $height / self::SOCIAL_HEIGHT);
-            $crop = ['width' => (int)round(self::SOCIAL_WIDTH * $scale), 'height' => (int)round(self::SOCIAL_HEIGHT * $scale)];
+            if ($shape['mode'] === 'crop') {
+                $scale = min(1, $width / $shape['width'], $height / $shape['height']);
+                $size = ['width' => (int)round($shape['width'] * $scale), 'height' => (int)round($shape['height'] * $scale)];
+            } else {
+                $scale = min(1, $shape['width'] / $width, $shape['height'] / $height);
+                $size = ['width' => (int)round($width * $scale), 'height' => (int)round($height * $scale)];
+            }
             try {
-                $url = Compat::transformUrl($asset, ['mode' => 'crop', 'quality' => 82, 'format' => 'jpg'] + $crop);
-                [$width, $height] = [$crop['width'], $crop['height']];
+                $url = Compat::transformUrl($asset, ['mode' => $shape['mode'], 'quality' => 82, 'format' => 'jpg'] + $size);
+                [$width, $height] = [$size['width'], $size['height']];
             } catch (Throwable $e) {
-                Craft::warning("Could not crop image $asset->id for social media: {$e->getMessage()}", __METHOD__);
+                Craft::warning("Could not resize image $asset->id: {$e->getMessage()}", __METHOD__);
             }
         }
         $url ??= $asset->getUrl();
