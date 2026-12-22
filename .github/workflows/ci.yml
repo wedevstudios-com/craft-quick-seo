@@ -83,6 +83,7 @@ jobs:
           extensions: curl, dom, intl, mbstring, pdo_pgsql, pdo_mysql, zip, gd
           coverage: none
       - run: composer update --no-interaction --no-progress
+      - run: tests/schemas
       - run: vendor/bin/pest
 
   craft6:
@@ -134,4 +135,5 @@ jobs:
       - name: Static analysis against Craft 6
         if: matrix.db == 'pgsql'
         run: $QS_CRAFT6_ROOT/vendor/bin/phpstan analyse -c phpstan.craft6.neon --memory-limit=2G --no-progress --autoload-file=$QS_CRAFT6_ROOT/vendor/autoload.php
+      - run: tests/schemas
       - run: php tests/pest-craft6

@@ -13,6 +13,12 @@ final class Table
     /** What search engines are told about every page, for overviews and lists. */
     public const PAGES = '{{%quickseo_pages}}';
 
+    /** What background work has to remember, such as when it last ran. */
+    public const STATE = '{{%quickseo_state}}';
+
+    /** What was sent to IndexNow, and what came back. */
+    public const INDEX_NOW = '{{%quickseo_indexnow}}';
+
     /** A note of the applied migrations, written when the plugin is uninstalled and its data stays. */
     public const KEPT = '{{%quickseo_kept}}';
 
@@ -24,6 +30,8 @@ final class Table
     public static function data(): array
     {
         return [
+            self::INDEX_NOW,
+            self::STATE,
             self::PAGES,
             self::SITES,
         ];

@@ -1,0 +1,14 @@
+#!/bin/sh
+# Gets the schemas that the sitemap tests check files against. They belong to sitemaps.org and Google, so they
+# aren't part of this repository; without them, those tests are skipped.
+cd "$(dirname "$0")/.." || exit 1
+mkdir -p .test-runs/xsd
+for url in \
+  https://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd \
+  https://www.sitemaps.org/schemas/sitemap/0.9/siteindex.xsd \
+  https://www.google.com/schemas/sitemap-image/1.1/sitemap-image.xsd \
+  https://www.google.com/schemas/sitemap-video/1.1/sitemap-video.xsd \
+  https://www.google.com/schemas/sitemap-news/0.9/sitemap-news.xsd
+do
+  curl -fsSL --max-time 30 --retry 2 -o ".test-runs/xsd/$(basename "$url")" "$url" || exit 1
+done

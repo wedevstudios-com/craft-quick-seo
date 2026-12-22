@@ -51,6 +51,30 @@ final class Cache
     }
 
     /**
+     * Returns cached data, or makes and caches it, without noting the elements it's made from.
+     *
+     * @param callable(): array{0: mixed, 1: int} $make The data, and for how many seconds it's good
+     * @param string[] $tags
+     */
+    public static function keep(string $key, callable $make, array $tags): mixed
+    {
+        $invalidator = app(CacheInvalidator::class);
+        $cached = DependencyCache::get($key);
+        if (is_array($cached) && array_key_exists('data', $cached) && !$invalidator->hasPending($tags)) {
+            return $cached['data'];
+        }
+        $dependency = new TagDependency($tags);
+        $dependency->evaluate(DependencyCache::store());
+        [$data, $seconds] = $make();
+        // When something changed meanwhile, the data may be from before the change.
+        if (!$invalidator->hasPending($tags) && !$dependency->isChanged(DependencyCache::store())) {
+            DependencyCache::put($key, ['data' => $data], max(1, $seconds), $dependency);
+        }
+
+        return $data;
+    }
+
+    /**
      * Makes what's being cached depend on tags, and expire at a time.
      *
      * @param string[] $tags

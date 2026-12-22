@@ -40,6 +40,19 @@ class Caches extends Component
     }
 
     /**
+     * The same for data made from too many elements to depend on each one: only the tags and the time clear it.
+     *
+     * @param callable(): array{0: mixed, 1: int} $make The data, and for how many seconds it's good
+     * @param string[] $tags
+     */
+    public function keep(string $key, callable $make, array $tags = []): mixed
+    {
+        $config = Craft::$app->getInfo()->configVersion;
+
+        return Compat::keep('quick-seo:' . self::FORMAT . ":$config:$key", $make, [...$tags, self::TAG]);
+    }
+
+    /**
      * Forgets everything the plugin cached, and tells Craft that pages changed, which also clears template
      * caches and Craft Cloud's edge cache. Other static caches can listen to the event.
      */

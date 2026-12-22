@@ -80,6 +80,7 @@ final class CraftApp
     public static function serve(): void
     {
         $runPath = (string)getenv('QS_TEST_RUN');
+        IntegrationTestCase::stayOffline();
         if (self::isCraft6()) {
             $app = Craft6Site::application((string)getenv('QS_CRAFT6_ROOT'), $runPath);
             $app->booted(static fn() => \wedevstudios\quickseo\compat\craft6\TemplateRoots::register('qs', self::pluginRoot() . '/tests/_craft/templates/qs'));
@@ -222,7 +223,8 @@ final class CraftApp
         self::setEnv('APP_KEY', 'base64:' . base64_encode('quick-seo-test-key-not-a-secret!'));
         self::setEnv('CACHE_STORE', 'array');
         self::setEnv('SESSION_DRIVER', 'array');
-        self::setEnv('QUEUE_CONNECTION', 'sync');
+        // As on Craft 5: jobs wait until a test runs them.
+        self::setEnv('QUEUE_CONNECTION', 'database');
         self::setEnv('MAIL_MAILER', 'array');
 
         Craft6Site::prepare($root6, $runPath);

@@ -1,0 +1,50 @@
+/* Makes a sitemap readable in a browser. The texts in capitals are filled in by FilesController. */
+@namespace "http://www.sitemaps.org/schemas/sitemap/0.9";
+@namespace image "http://www.google.com/schemas/sitemap-image/1.1";
+@namespace video "http://www.google.com/schemas/sitemap-video/1.1";
+@namespace news "http://www.google.com/schemas/sitemap-news/0.9";
+
+urlset, sitemapindex {
+  box-sizing: border-box;
+  color-scheme: light dark;
+  counter-reset: row;
+  display: block;
+  font: 15px/1.5 system-ui, sans-serif;
+  margin: 0 auto;
+  max-inline-size: 1100px;
+  padding: 32px 20px;
+}
+
+urlset::before, sitemapindex::before {
+  content: "PAGES";
+  display: block;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+sitemapindex::before { content: "INDEX"; }
+
+url:first-of-type::before, sitemap:first-of-type::before {
+  color: light-dark(#596673, #a9b4bf);
+  content: "HINT";
+  display: block;
+  flex-basis: 100%;
+  margin-block: 4px 20px;
+}
+
+url, sitemap {
+  counter-increment: row;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+}
+
+url, sitemap { border-block-end: 1px solid light-dark(#d8dee4, #3a434d); padding-block: 8px; }
+loc, lastmod { display: block; }
+
+loc { flex: 1 1 320px; overflow-wrap: anywhere; }
+loc::before { color: light-dark(#596673, #a9b4bf); content: counter(row) ". "; }
+lastmod { color: light-dark(#596673, #a9b4bf); font-variant-numeric: tabular-nums; }
+
+/* For search engines; it would only be in the way here. */
+image|image, video|video, news|news { display: none; }

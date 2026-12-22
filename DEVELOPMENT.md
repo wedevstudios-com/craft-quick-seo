@@ -14,6 +14,12 @@ every run drops everything in them). Then:
 - `node tests/a11y/cp-axe.mjs <siteUrl> <username>` opens the control panel screens of a running site and checks
   them with axe-core, at a desktop and a phone width. The file's first lines say what it needs.
 
+- `tests/schemas` gets the sitemap schemas of sitemaps.org and Google, once. Without them, the test that checks
+  every file against them is skipped.
+- `php tests/benchmark-sitemaps craft5|craft6` makes the sitemaps of 100,000 pages and says how long it took.
+
+No test may reach another server: `Compat::$httpHandler` refuses every request that has no recorded answer.
+
 Craft 6 is a separate site, found at `../../craft6` or `QS_CRAFT6_ROOT`, with this plugin linked in as a
 Composer path repository. The tests use its packages, with a config and storage folder of their own.
 
@@ -28,6 +34,13 @@ three sites in two languages, sections, nested entries with and without URLs, im
   in the database.
 - `services/Pages` works out what one page says, as an immutable `PageSeo`; the head, JSON, GraphQL and previews
   all read that. `services/PageIndex` keeps the main values of every page in a table, for lists and counts.
+- `services/Sitemaps` divides the page index into files of up to 2,000 addresses, with one query a site. When a
+  file is made, each row is checked against the entry, the SEO field and the defaults as they are then, so the
+  index being behind can't make a hidden page appear. Files are kept in the cache with a tag for each section.
+- robots.txt, sitemaps and the other files at the root of a host are routes, never files on disk. Sites that
+  share a host share them.
+- Everything with a schedule is a step in `services/Scheduler`: safe to repeat, and one failing step doesn't
+  stop the others.
 - The control panel's scripts are ES modules without a build step. `text.js` fills in placeholders like
   `services/Placeholders` does; `tests/fixtures/placeholders.json` holds both to the same cases.
 - The plugin registers no element types and never evaluates Twig from stored data.

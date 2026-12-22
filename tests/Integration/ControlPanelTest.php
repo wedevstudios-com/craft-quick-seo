@@ -1,5 +1,6 @@
 <?php
 
+use craft\db\Query;
 use wedevstudios\quickseo\fields\SeoField;
 use wedevstudios\quickseo\helpers\Permissions;
 use wedevstudios\quickseo\Plugin;
@@ -30,7 +31,7 @@ function mayEditSection(string $handle): array
     return ["viewEntries:$uid", "saveEntries:$uid", "viewPeerEntries:$uid", "savePeerEntries:$uid"];
 }
 
-const SCREENS = ['quick-seo', 'quick-seo/content', 'quick-seo/audit/inspector', 'quick-seo/defaults', 'quick-seo/identity', 'quick-seo/settings', 'quick-seo/setup'];
+const SCREENS = ['quick-seo', 'quick-seo/content', 'quick-seo/audit/inspector', 'quick-seo/defaults', 'quick-seo/identity', 'quick-seo/settings', 'quick-seo/settings/sitemaps', 'quick-seo/settings/files', 'quick-seo/settings/indexnow', 'quick-seo/setup'];
 
 it('opens each screen only with its permission', function(array $permissions, array $open) {
     $this->withoutTransaction();
@@ -46,7 +47,7 @@ it('opens each screen only with its permission', function(array $permissions, ar
     'nothing' => [[], []],
     'overview' => [[Permissions::VIEW_OVERVIEW], ['quick-seo', 'quick-seo/content', 'quick-seo/audit/inspector']],
     'identity' => [[Permissions::EDIT_SITE_IDENTITY], ['quick-seo/identity']],
-    'settings' => [[Permissions::MANAGE_SETTINGS], ['quick-seo/defaults', 'quick-seo/settings', 'quick-seo/setup']],
+    'settings' => [[Permissions::MANAGE_SETTINGS], ['quick-seo/defaults', 'quick-seo/settings', 'quick-seo/settings/sitemaps', 'quick-seo/settings/files', 'quick-seo/settings/indexnow', 'quick-seo/setup']],
     'bulk editing' => [[Permissions::BULK_EDIT], ['quick-seo/content']],
 ]);
 
@@ -80,6 +81,7 @@ it('refuses to save without the permission', function() {
             ->and(Web::cp($name, 'actions/quick-seo/defaults/save', ['scope' => 'site'])->getStatusCode())->toBe(403)
             ->and(Web::cp($name, 'actions/quick-seo/identity/save', ['site' => 'default'])->getStatusCode())->toBe(403)
             ->and(Web::cp($name, 'actions/quick-seo/settings/save', ['settings' => []])->getStatusCode())->toBe(403)
+            ->and(Web::cp($name, 'actions/quick-seo/settings/save-files', ['files' => []])->getStatusCode())->toBe(403)
             ->and(Web::cp($name, 'actions/quick-seo/setup/save', ['step' => 'titles'])->getStatusCode())->toBe(403)
             // A change needs a POST.
             ->and(Web::cp($name, 'actions/quick-seo/overview/check')->getStatusCode())->toBeIn([400, 405]);
@@ -106,6 +108,8 @@ it('changes settings and defaults only where admin changes are allowed', functio
             ->and(Web::cp($name, 'quick-seo/setup/titles', environment: 'locked')->getStatusCode())->toBe(200)
             ->and(Web::cp($name, 'actions/quick-seo/defaults/save', ['scope' => 'site', 'defaults' => ['title' => 'x']], environment: 'locked')->getStatusCode())->toBe(403)
             ->and(Web::cp($name, 'actions/quick-seo/settings/save', ['settings' => ['jsonEndpoint' => '1']], environment: 'locked')->getStatusCode())->toBe(403)
+            ->and(Web::cp($name, 'quick-seo/settings/files', environment: 'locked')->getStatusCode())->toBe(200)
+            ->and(Web::cp($name, 'actions/quick-seo/settings/save-files', ['files' => ['adsTxt' => 'a.test, 1, DIRECT']], environment: 'locked')->getStatusCode())->toBe(403)
             ->and(Web::cp($name, 'actions/quick-seo/setup/save', ['step' => 'titles', 'separator' => '|'], environment: 'locked')->getStatusCode())->toBe(403);
     });
     expect(Plugin::getInstance()->getDefaults()->get('site'))->toBe([]);
@@ -120,4 +124,61 @@ it('keeps what was typed when defaults or an identity can’t be saved', functio
         expect($defaults)->toContain('Typed {nope}')->toContain('no placeholder {nope}')
             ->and($identity)->toContain('Typed name')->toContain('Enter a number between -90 and 90');
     });
+});
+
+/**
+ * Lets the test server change project config, which this process has loaded already. The test has to put
+ * everything back the same way; then what's loaded here is right again.
+ */
+function lettingTheServerSave(callable $test): void
+{
+    $version = (new Query())->select(['configVersion'])->from('{{%info}}')->scalar();
+    try {
+        $test();
+    } finally {
+        Craft::$app->getDb()->createCommand()->update('{{%info}}', ['configVersion' => $version])->execute();
+        Craft::$app->getCache()->flush();
+    }
+}
+
+it('saves the files of a host, and keeps what was typed when one is wrong', function() {
+    $this->withoutTransaction();
+    asUser([Permissions::MANAGE_SETTINGS], fn(string $name) => lettingTheServerSave(function() use ($name) {
+        $robots = static fn(): string => (string)Web::get('https://test.example.test/robots.txt')->getBody();
+        $save = static fn(array $files, string $for = 'default'): int => Web::cp($name, 'actions/quick-seo/settings/save-files', ['for' => $for, 'files' => $files])->getStatusCode();
+        try {
+            $wrong = (string)Web::cp($name, 'quick-seo/settings/files', ['action' => 'quick-seo/settings/save-files', 'for' => 'default', 'files' => ['robotsTxt' => "User-agent: *\nDisalow: /typed", 'adsTxt' => '']])->getBody();
+            expect(stripslashes($wrong))->toContain('Disalow: /typed')->toContain('Line 2')
+                ->and($robots())->not->toContain('typed');
+
+            // The German site is in a folder of the same host, so its files are that host's.
+            expect($save(['robotsTxt' => "User-agent: *\nDisallow: /search", 'title' => 'Not a file'], 'qsDe'))->toBe(302)
+                ->and($robots())->toContain('Disallow: /search')
+                ->and((string)Web::get('https://test.example.test/')->getBody())->not->toContain('Not a file');
+
+            // Saving the site's defaults leaves them alone.
+            Web::cp($name, 'actions/quick-seo/defaults/save', ['scope' => 'site', 'for' => 'default', 'defaults' => ['separator' => '|', 'robotsTxt' => 'x']]);
+            expect($robots())->toContain('Disallow: /search')
+                ->and((string)Web::get('https://test.example.test/about')->getBody())->toMatch('#<title>[^<]* \| #');
+        } finally {
+            $save(['robotsTxt' => '']);
+            Web::cp($name, 'actions/quick-seo/defaults/save', ['scope' => 'site', 'for' => 'default', 'defaults' => ['separator' => '']]);
+        }
+        expect($robots())->not->toContain('/search');
+    }));
+});
+
+it('saves the pages somebody adds to the sitemap', function() {
+    $this->withoutTransaction();
+    asUser([Permissions::MANAGE_SETTINGS], fn(string $name) => lettingTheServerSave(function() use ($name) {
+        $file = static fn(): string => (string)Web::get('https://test.example.test/sitemap-default-pages-1.xml')->getBody();
+        $save = static fn(mixed $rows): int => Web::cp($name, 'actions/quick-seo/settings/save', ['section' => 'sitemaps', 'settings' => ['sitemap' => '1', 'sitemapPages' => $rows]])->getStatusCode();
+        try {
+            expect($save([['site' => '', 'path' => '/news/archive/'], ['site' => '', 'path' => '']]))->toBe(302)
+                ->and($file())->toContain('<loc>https://test.example.test/news/archive</loc>');
+        } finally {
+            expect($save(''))->toBe(302)
+                ->and($file())->not->toContain('archive');
+        }
+    }));
 });

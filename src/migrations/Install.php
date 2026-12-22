@@ -121,6 +121,9 @@ class Install extends Migration
             'noindex' => $this->boolean()->notNull()->defaultValue(false),
             'isCopy' => $this->boolean()->notNull()->defaultValue(false),
             'inSitemap' => $this->boolean()->notNull()->defaultValue(true),
+            'uri' => $this->string()->notNull(),
+            'lastmod' => $this->dateTime()->notNull(),
+            'video' => $this->text(),
             'liveFrom' => $this->dateTime(),
             'liveUntil' => $this->dateTime(),
             'score' => $this->smallInteger(),
@@ -130,14 +133,37 @@ class Install extends Migration
             'dateUpdated' => $this->dateTime()->notNull(),
             'uid' => $this->uid(),
         ]);
+        $this->createTable(Table::STATE, [
+            'id' => $this->primaryKey(),
+            'name' => $this->string(50)->notNull(),
+            'value' => $this->text(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createTable(Table::INDEX_NOW, [
+            'id' => $this->primaryKey(),
+            'host' => $this->string()->notNull(),
+            'urls' => $this->text()->notNull(),
+            'number' => $this->smallInteger()->notNull(),
+            'status' => $this->smallInteger(),
+            'error' => $this->string(),
+            'attempts' => $this->smallInteger()->notNull()->defaultValue(1),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
     }
 
     private function createIndexes(): void
     {
         $this->createIndex(null, Table::PAGES, ['elementId', 'siteId'], true);
-        $this->createIndex(null, Table::PAGES, ['siteId', 'source']);
+        $this->createIndex(null, Table::PAGES, ['siteId', 'source', 'elementId']);
+        $this->createIndex(null, Table::PAGES, ['siteId', 'liveFrom']);
         $this->createIndex(null, Table::PAGES, ['siteId', 'titleHash']);
         $this->createIndex(null, Table::SITES, ['siteId'], true);
+        $this->createIndex(null, Table::STATE, ['name'], true);
+        $this->createIndex(null, Table::INDEX_NOW, ['dateCreated']);
     }
 
     private function addForeignKeys(): void

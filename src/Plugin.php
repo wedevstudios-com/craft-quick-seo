@@ -54,6 +54,7 @@ use wedevstudios\quickseo\services\Defaults;
 use wedevstudios\quickseo\services\FieldSetup;
 use wedevstudios\quickseo\services\Head;
 use wedevstudios\quickseo\services\Identities;
+use wedevstudios\quickseo\services\IndexNow;
 use wedevstudios\quickseo\services\Inspector;
 use wedevstudios\quickseo\services\Overview;
 use wedevstudios\quickseo\services\PageEditor;
@@ -61,7 +62,10 @@ use wedevstudios\quickseo\services\PageIndex;
 use wedevstudios\quickseo\services\Pages;
 use wedevstudios\quickseo\services\Placeholders;
 use wedevstudios\quickseo\services\Previews;
+use wedevstudios\quickseo\services\RootFiles;
+use wedevstudios\quickseo\services\Scheduler;
 use wedevstudios\quickseo\services\Schemas;
+use wedevstudios\quickseo\services\Sitemaps;
 use wedevstudios\quickseo\variables\QuickSeoVariable;
 use wedevstudios\quickseo\widgets\Overview as OverviewWidget;
 use wedevstudios\quickseo\widgets\Pages as PagesWidget;
@@ -104,6 +108,7 @@ class Plugin extends BasePlugin
                 'fieldSetup' => FieldSetup::class,
                 'head' => Head::class,
                 'identities' => Identities::class,
+                'indexNow' => IndexNow::class,
                 'inspector' => Inspector::class,
                 'overview' => Overview::class,
                 'pageEditor' => PageEditor::class,
@@ -111,7 +116,10 @@ class Plugin extends BasePlugin
                 'pages' => Pages::class,
                 'placeholders' => Placeholders::class,
                 'previews' => Previews::class,
+                'rootFiles' => RootFiles::class,
+                'scheduler' => Scheduler::class,
                 'schemas' => Schemas::class,
+                'sitemaps' => Sitemaps::class,
             ],
         ];
     }
@@ -137,8 +145,11 @@ class Plugin extends BasePlugin
         GqlSchema::register();
         Blitz::register();
         $this->registerPermissions();
+        $this->registerSiteRoutes();
         $this->registerCpRoutes();
         $this->registerCpAdditions();
+        // All scheduled work runs from one command, or on Craft 6 from Laravel's scheduler too.
+        Compat::scheduleEveryFiveMinutes('quick-seo:scheduler', static fn() => self::getInstance()->getScheduler()->run());
     }
 
     public function getAlternates(): Alternates
@@ -186,6 +197,11 @@ class Plugin extends BasePlugin
         return $this->get('identities');
     }
 
+    public function getIndexNow(): IndexNow
+    {
+        return $this->get('indexNow');
+    }
+
     public function getInspector(): Inspector
     {
         return $this->get('inspector');
@@ -221,9 +237,24 @@ class Plugin extends BasePlugin
         return $this->get('previews');
     }
 
+    public function getRootFiles(): RootFiles
+    {
+        return $this->get('rootFiles');
+    }
+
+    public function getScheduler(): Scheduler
+    {
+        return $this->get('scheduler');
+    }
+
     public function getSchemas(): Schemas
     {
         return $this->get('schemas');
+    }
+
+    public function getSitemaps(): Sitemaps
+    {
+        return $this->get('sitemaps');
     }
 
     public function getCpNavItem(): ?array
@@ -236,6 +267,9 @@ class Plugin extends BasePlugin
         if ($subnav === []) {
             return null;
         }
+
+        // Somebody is using the control panel, so what's overdue gets done.
+        $this->getScheduler()->catchUp();
 
         $item['label'] = Craft::t(self::HANDLE, 'SEO');
         $item['url'] = reset($subnav)['url'];
@@ -320,7 +354,11 @@ class Plugin extends BasePlugin
         $changed = static function(ElementEvent $event): void {
             self::getInstance()->getBreadcrumbs()->handleChange($event->element);
             self::getInstance()->getPageIndex()->noteChange($event->element);
+            self::getInstance()->getSitemaps()->noteAsset($event->element, true);
         };
+        ClassEvents::on(Elements::class, Elements::EVENT_BEFORE_SAVE_ELEMENT, static fn(ElementEvent $event) => self::getInstance()->getSitemaps()->noteAsset($event->element, false));
+        // When it's deleted for good, its rows in the index go with it.
+        ClassEvents::on(Elements::class, Elements::EVENT_BEFORE_DELETE_ELEMENT, static fn(ElementEvent $event) => self::getInstance()->getPageIndex()->handleDelete($event->element));
         foreach ([Elements::EVENT_AFTER_SAVE_ELEMENT, Elements::EVENT_AFTER_UPDATE_SLUG_AND_URI, Elements::EVENT_AFTER_DELETE_ELEMENT, Elements::EVENT_AFTER_RESTORE_ELEMENT] as $name) {
             ClassEvents::on(Elements::class, $name, $changed);
         }
@@ -409,6 +447,45 @@ class Plugin extends BasePlugin
         });
     }
 
+    /**
+     * The files at the root of a host. A route of the site's own for the same address comes first.
+     */
+    private function registerSiteRoutes(): void
+    {
+        ClassEvents::on(UrlManager::class, UrlManager::EVENT_REGISTER_SITE_URL_RULES, static function(RegisterUrlRulesEvent $event): void {
+            $event->rules += self::getInstance()->siteRules();
+        });
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function siteRules(): array
+    {
+        $settings = $this->getSettings();
+        $rules = [];
+        if ($settings->sitemap) {
+            $rules['sitemap.xml'] = 'quick-seo/files/index';
+            $rules['<name:' . Sitemaps::NAME . '>.xml'] = 'quick-seo/files/sitemap';
+            $rules['sitemap.css'] = 'quick-seo/files/styles';
+        }
+        if ($settings->robotsTxt) {
+            $rules['robots.txt'] = 'quick-seo/files/robots';
+        }
+        if ($settings->indexNow) {
+            $rules[$this->getIndexNow()->key() . '.txt'] = 'quick-seo/files/index-now-key';
+        }
+        $site = Craft::$app->getSites()->getCurrentSite();
+        if ($this->getRootFiles()->text($site, 'adsTxt') !== null) {
+            $rules['ads.txt'] = 'quick-seo/files/ads';
+        }
+        if ($this->getRootFiles()->text($site, 'securityTxt') !== null) {
+            $rules['.well-known/security.txt'] = $rules['security.txt'] = 'quick-seo/files/security';
+        }
+
+        return $rules;
+    }
+
     private function registerCpRoutes(): void
     {
         ClassEvents::on(
@@ -424,6 +501,8 @@ class Plugin extends BasePlugin
                 $event->rules['quick-seo/setup'] = 'quick-seo/setup/index';
                 $event->rules['quick-seo/setup/<step:(plugins|field|identity|titles|check)>'] = 'quick-seo/setup/index';
                 $event->rules['quick-seo/settings'] = 'quick-seo/settings/index';
+                $event->rules['quick-seo/settings/files'] = 'quick-seo/settings/files';
+                $event->rules['quick-seo/settings/<section:sitemaps|indexnow>'] = 'quick-seo/settings/index';
             }
         );
     }

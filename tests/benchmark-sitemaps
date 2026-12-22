@@ -1,0 +1,138 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Puts many pages on the test site and measures how long their sitemaps take: Craft Cloud ends a queue job after
+ * 15 minutes. The pages are taken away again afterwards.
+ *
+ * Usage: QS_TEST_DB=pgsql|mysql php tests/benchmark-sitemaps craft5|craft6 [number of pages]
+ * It uses the install that the last test run left; run the tests first.
+ */
+
+declare(strict_types=1);
+
+use craft\db\Query;
+use craft\db\Table as CraftTable;
+use craft\helpers\Db;
+use craft\helpers\Json;
+use craft\helpers\StringHelper;
+use wedevstudios\quickseo\db\Table;
+use wedevstudios\quickseo\Plugin;
+use wedevstudios\quickseo\tests\Support\CraftApp;
+use wedevstudios\quickseo\tests\Support\IntegrationTestCase;
+use wedevstudios\quickseo\tests\Support\SeedProject;
+
+$version = $_SERVER['argv'][1] ?? '';
+if (!in_array($version, ['craft5', 'craft6'], true)) {
+    fwrite(STDERR, "Usage: QS_TEST_DB=pgsql|mysql php tests/benchmark-sitemaps craft5|craft6 [number of pages]\n");
+    exit(1);
+}
+error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
+ini_set('display_errors', '0');
+$craft6 = getenv('QS_CRAFT6_ROOT') ?: dirname(__DIR__, 3) . '/craft6';
+require $version === 'craft6' ? "$craft6/vendor/autoload.php" : dirname(__DIR__) . '/vendor/autoload.php';
+require __DIR__ . '/bootstrap-craft6.php';
+ini_set('memory_limit', '256M');
+putenv('QS_TEST_FRESH=0');
+CraftApp::boot();
+IntegrationTestCase::stayOffline();
+
+$sites = Craft::$app->getSites()->getAllSites();
+$perSite = (int)ceil((int)($_SERVER['argv'][2] ?? 100000) / count($sites));
+$db = Craft::$app->getDb();
+$print = static fn(string $what, float $seconds): int => print(sprintf("%-44s %8.2f s\n", $what, $seconds));
+$timed = static function(string $what, callable $do) use ($print): mixed {
+    $start = microtime(true);
+    $result = $do();
+    $print($what, microtime(true) - $start);
+
+    return $result;
+};
+
+$like = SeedProject::element('team');
+$image = SeedProject::element('image')->id;
+$entryRow = (new Query())->from(CraftTable::ENTRIES)->where(['id' => $like->id])->one();
+$siteRows = (new Query())->from(CraftTable::ELEMENTS_SITES)->where(['elementId' => $like->id])->indexBy('siteId')->all();
+// Stored as JSON again when it's added.
+$siteRows = array_map(static fn(array $row): array => ['content' => Json::decodeIfJson($row['content'])] + $row, $siteRows);
+$pageRows = (new Query())->from(Table::PAGES)->where(['elementId' => $like->id])->indexBy('siteId')->all();
+if ($pageRows === []) {
+    Plugin::getInstance()->getPageIndex()->update($like::class, [$like->id]);
+    $pageRows = (new Query())->from(Table::PAGES)->where(['elementId' => $like->id])->indexBy('siteId')->all();
+}
+$elementRow = (new Query())->from(CraftTable::ELEMENTS)->where(['id' => $like->id])->one();
+$fieldId = SeedProject::field('qsImage')->id;
+$first = (int)(new Query())->from(CraftTable::ELEMENTS)->max('[[id]]') + 1;
+$insert = static function(string $table, array $rows) use ($db): void {
+    $db->createCommand()->batchInsert($table, array_keys($rows[0]), array_map(array_values(...), $rows))->execute();
+};
+
+try {
+    $timed(sprintf('Adding %d pages', $perSite * count($sites)), static function() use ($perSite, $first, $elementRow, $entryRow, $siteRows, $pageRows, $image, $fieldId, $insert, $db): void {
+        $db->transaction(static function() use ($perSite, $first, $elementRow, $entryRow, $siteRows, $pageRows, $image, $fieldId, $insert): void {
+            for ($start = 0; $start < $perSite; $start += 500) {
+                $elements = $entries = $elementSites = $pages = $relations = [];
+                for ($i = $start; $i < min($perSite, $start + 500); $i++) {
+                    $id = $first + $i;
+                    $elements[] = ['id' => $id, 'uid' => StringHelper::UUID()] + $elementRow;
+                    $entries[] = ['id' => $id] + $entryRow;
+                    $relations[] = ['fieldId' => $fieldId, 'sourceId' => $id, 'sourceSiteId' => null, 'targetId' => $image, 'sortOrder' => 1, 'dateCreated' => $elementRow['dateCreated'], 'dateUpdated' => $elementRow['dateCreated'], 'uid' => StringHelper::UUID()];
+                    foreach ($siteRows as $siteId => $row) {
+                        $elementSites[] = ['elementId' => $id, 'slug' => "bench-$i", 'uri' => "bench/page-number-$i", 'uid' => StringHelper::UUID()] + array_diff_key($row, ['id' => 1]);
+                        $pages[] = ['elementId' => $id, 'uri' => "bench/page-number-$i", 'uid' => StringHelper::UUID()] + array_diff_key($pageRows[$siteId], ['id' => 1]);
+                    }
+                }
+                $insert(CraftTable::ELEMENTS, $elements);
+                $insert(CraftTable::ENTRIES, $entries);
+                $insert(CraftTable::ELEMENTS_SITES, $elementSites);
+                $insert(CraftTable::RELATIONS, $relations);
+                $insert(Table::PAGES, $pages);
+            }
+        });
+        // What a database does by itself after a while.
+        $db->createCommand($db->getIsPgsql() ? 'ANALYZE' : 'ANALYZE TABLE ' . implode(', ', array_map($db->quoteTableName(...), [CraftTable::ELEMENTS, CraftTable::ENTRIES, CraftTable::ELEMENTS_SITES, CraftTable::RELATIONS, Table::PAGES])))->execute();
+    });
+
+    $sitemaps = Plugin::getInstance()->getSitemaps();
+    Plugin::getInstance()->getCaches()->invalidateAll();
+    IntegrationTestCase::settleCaches();
+    memory_reset_peak_usage();
+    $files = [];
+    foreach ($sites as $site) {
+        foreach ($timed("Dividing the pages of $site->handle", static fn(): array => $sitemaps->files($site)) as $file) {
+            $files[$file['name']] = [$site, $file['name']];
+        }
+    }
+    $urls = $bytes = 0;
+    $slowest = 0.0;
+    $timed(sprintf('Making all %d files', count($files)), static function() use ($files, $sitemaps, &$urls, &$bytes, &$slowest): void {
+        foreach ($files as [$site, $name]) {
+            $start = microtime(true);
+            $xml = (string)$sitemaps->file($site, $name);
+            $slowest = max($slowest, microtime(true) - $start);
+            $urls += substr_count($xml, '<url>');
+            $bytes += strlen($xml);
+        }
+    });
+    $print('The slowest file', $slowest);
+    $timed('All files again, from the cache', static function() use ($files, $sitemaps): void {
+        foreach ($files as [$site, $name]) {
+            $sitemaps->file($site, $name);
+        }
+    });
+    $ids = range($first, $first + 99);
+    $timed('One step of the page index (100 entries)', static fn(): array => Plugin::getInstance()->getPageIndex()->update($like::class, $ids));
+    printf("%d URLs, %.1f MB of XML, %d MB of memory at most\n", $urls, $bytes / 1048576, memory_get_peak_usage() / 1048576);
+    if ($urls < $perSite * count($sites)) {
+        fwrite(STDERR, "Pages are missing.\n");
+        exit(1);
+    }
+} finally {
+    $timed('Taking the pages away', static function() use ($first, $perSite): void {
+        for ($start = $first; $start < $first + $perSite; $start += 5000) {
+            Db::delete(CraftTable::ELEMENTS, ['between', 'id', $start, min($start + 5000, $first + $perSite) - 1]);
+        }
+        Plugin::getInstance()->getCaches()->invalidateAll();
+        IntegrationTestCase::settleCaches();
+    });
+}

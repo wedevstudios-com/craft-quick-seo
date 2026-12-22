@@ -39,29 +39,36 @@ it('says in one sentence how the site is doing', function() {
 });
 
 it('lists what to do, the worst first', function() {
-    Compat::$httpHandler = new MockHandler([new Response(200, [], '<html><head><title>x</title></head></html>')]);
+    Compat::$httpHandler = new MockHandler([new Response(200, [], '<html><head><title>x</title></head></html>'), new Response(200, [], "User-agent: *\nDisallow: /"), new Response(200, [], '<html></html>')]);
     $check = Plugin::getInstance()->getOverview()->checkHead(Craft::$app->getSites()->getPrimarySite());
     $steps = overviewOf('steps');
 
     expect($check['error'])->toBeString()
         ->and($steps[0]['state'])->toBe('bad')
         ->and($steps[0]['title'])->toBe('The tags don’t reach your pages')
-        ->and($steps[1]['title'])->toContain('no description')
-        ->and($steps[1]['url'])->toContain('show=no-description');
+        ->and($steps[1]['title'])->toBe('Your robots.txt needs a look')
+        ->and($steps[1]['text'])->toContain('keeps Google out')
+        ->and($steps[2]['title'])->toBe('Search engines can’t open the sitemap')
+        ->and($steps[3]['title'])->toContain('no description')
+        ->and($steps[3]['url'])->toContain('show=no-description');
 });
 
 it('knows what is set up', function() {
     Craft::$app->getUser()->setIdentity(savedUserWith('viewer', 'accessCp', Permissions::VIEW_OVERVIEW));
     $setup = array_column(overviewOf('setup'), null, 'label');
-    expect(array_column($setup, 'isDone'))->toBe([true, false, Plugin::getInstance()->getDefaults()->areChanged(), false])
+    expect(array_column($setup, 'isDone'))->toBe([true, false, Plugin::getInstance()->getDefaults()->areChanged(), false, false])
         // Nobody gets links to screens they can't open.
         ->and($setup['Site name and logo']['url'])->toBeNull();
 
-    Compat::$httpHandler = new MockHandler([new Response(200, [], pageHtml('home'))]);
+    Compat::$httpHandler = new MockHandler([
+        new Response(200, [], pageHtml('home')),
+        new Response(200, [], Plugin::getInstance()->getRootFiles()->robots(Craft::$app->getSites()->getPrimarySite())),
+        new Response(200, [], Plugin::getInstance()->getSitemaps()->index(Craft::$app->getSites()->getPrimarySite())),
+    ]);
     Plugin::getInstance()->getOverview()->checkHead(Craft::$app->getSites()->getPrimarySite());
     Plugin::getInstance()->getDefaults()->save('site', null, null, ['separator' => '|']);
     Plugin::getInstance()->getIdentities()->save(SeedProject::siteId('default'), SiteIdentity::from(['name' => 'Northwind', 'logo' => SeedProject::element('launch')->getFieldValue('qsImage')->one()->id]));
-    expect(array_column(overviewOf('setup'), 'isDone'))->toBe([true, true, true, true]);
+    expect(array_column(overviewOf('setup'), 'isDone'))->toBe([true, true, true, true, true]);
 });
 
 it('adds the SEO field to entry types that miss it', function() {

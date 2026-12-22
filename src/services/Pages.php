@@ -182,10 +182,8 @@ class Pages extends Component
         $context = ['element' => $element, 'siteId' => $siteId, 'separator' => $defaults->text('separator'), 'page' => 1];
         $written = $this->render($value->description ?? $defaults->text('description'), $context);
         $description = $written !== '' ? $written : $this->contentDescription($element);
-        $noindex = $value->noindex ?? $defaults->flag('noindex');
-        $isCopy = $value->canonical !== null && !Urls::same(Urls::absolute($value->canonical, $siteId), Urls::absolute((string)$element->getUrl(), $siteId));
 
-        return [
+        return self::visibility($element, $value, $defaults) + [
             'title' => $this->title($value, $defaults, $context),
             'titleSource' => $value->title !== null ? 'own' : 'default',
             'description' => $description,
@@ -194,6 +192,24 @@ class Pages extends Component
                 $description !== '' => 'content',
                 default => 'none',
             },
+        ];
+    }
+
+    /**
+     * Whether search engines are asked to leave an element's page out, send people to another one, or find it in
+     * the sitemap.
+     *
+     * @return array{noindex: bool, isCopy: bool, inSitemap: bool}
+     */
+    public static function visibility(ElementInterface $element, ?SeoValue $value = null, ?DefaultValues $defaults = null): array
+    {
+        $value ??= SeoField::valueOf($element);
+        $defaults ??= Plugin::getInstance()->getDefaults()->forElement($element);
+        $siteId = (int)$element->siteId;
+        $noindex = $value->noindex ?? $defaults->flag('noindex');
+        $isCopy = $value->canonical !== null && !Urls::same(Urls::absolute($value->canonical, $siteId), Urls::absolute((string)$element->getUrl(), $siteId));
+
+        return [
             'noindex' => $noindex,
             'isCopy' => $isCopy,
             // A sitemap lists what search engines should show.

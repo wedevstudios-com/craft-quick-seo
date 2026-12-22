@@ -18,8 +18,11 @@ final class Tasks
     {
         $plugin = Plugin::getInstance();
         match ($task) {
-            'indexPages' => $plugin->getPageIndex()->update((string)$args['type'], array_map(intval(...), explode(',', (string)$args['ids']))),
+            'indexPages' => $plugin->getIndexNow()->announce($plugin->getPageIndex()->update((string)$args['type'], array_map(intval(...), explode(',', (string)$args['ids'])))),
             'rebuildIndex' => $plugin->getPageIndex()->rebuildStep($args['source'] !== null ? (string)$args['source'] : null, (int)$args['after'], (string)$args['run']),
+            'buildSitemaps' => $plugin->getSitemaps()->buildStep((int)$args['siteId'], (int)$args['from']),
+            'indexNow' => $plugin->getIndexNow()->send((int)$args['id']),
+            'scheduler' => $plugin->getScheduler()->run(),
             default => throw new InvalidArgumentException("Unknown task: $task"),
         };
     }

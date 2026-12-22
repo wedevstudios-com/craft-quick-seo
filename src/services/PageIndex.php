@@ -13,10 +13,13 @@ use craft\elements\Entry;
 use craft\elements\User;
 use craft\helpers\Db;
 use craft\helpers\ElementHelper;
+use craft\helpers\Json;
 use craft\helpers\StringHelper;
 use DateTime;
 use wedevstudios\quickseo\db\Table;
 use wedevstudios\quickseo\helpers\Compat;
+use wedevstudios\quickseo\helpers\PublicPages;
+use wedevstudios\quickseo\helpers\Urls;
 use wedevstudios\quickseo\Plugin;
 
 /**
@@ -50,7 +53,11 @@ class PageIndex extends Component
      */
     public function noteChange(ElementInterface $element): void
     {
-        if ($element->id === null || $element->propagating || !$element::hasUris() || ElementHelper::isDraftOrRevision($element)) {
+        if ($element->id === null || !$element::hasUris() || ElementHelper::isDraftOrRevision($element)) {
+            return;
+        }
+        $this->hide($element);
+        if ($element->propagating) {
             return;
         }
         if ($this->changed === []) {
@@ -59,6 +66,43 @@ class PageIndex extends Component
         $this->changed[$element::class][(int)$element->id] = true;
         if (count($this->changed[$element::class]) >= self::STEP) {
             $this->flush();
+        }
+    }
+
+    /**
+     * Before an element is deleted: takes its pages off the sitemaps, on every site.
+     */
+    public function handleDelete(ElementInterface $element): void
+    {
+        if ($element->id !== null && $element::hasUris() && !ElementHelper::isDraftOrRevision($element)) {
+            $places = array_map(
+                static fn(array $row): array => [(int)$row['siteId'], (string)$row['source']],
+                (new Query())->select(['siteId', 'source'])->from(Table::PAGES)->where(['elementId' => $element->id, 'inSitemap' => true])->all(),
+            );
+            if ($places !== []) {
+                Db::update(Table::PAGES, ['inSitemap' => false], ['elementId' => $element->id]);
+                Plugin::getInstance()->getSitemaps()->invalidate($places);
+            }
+        }
+    }
+
+    /**
+     * Takes a page that nobody may find any more, or not at its old address, off the sitemap at once, before the
+     * queue gets to it.
+     */
+    private function hide(ElementInterface $element): void
+    {
+        $where = ['elementId' => $element->id, 'siteId' => $element->siteId, 'inSitemap' => true];
+        $row = (new Query())->select(['source', 'uri'])->from(Table::PAGES)->where($where)->one();
+        if (!$row) {
+            return;
+        }
+        $isListed = PublicPages::isPublic($element) && Pages::visibility($element)['inSitemap'];
+        if (!$isListed) {
+            Db::update(Table::PAGES, ['inSitemap' => false], $where);
+        }
+        if (!$isListed || $row['uri'] !== $element->uri) {
+            Plugin::getInstance()->getSitemaps()->invalidate([[(int)$element->siteId, (string)$row['source']]]);
         }
     }
 
@@ -75,31 +119,51 @@ class PageIndex extends Component
     }
 
     /**
-     * Writes the rows of some elements of one type, on all their sites.
+     * Writes the rows of some elements of one type, on all their sites, and tells the sitemaps about changes.
      *
      * @param class-string<ElementInterface> $type
      * @param int[] $ids
+     * @return string[] The addresses where search engines would find something new, changed or gone
      */
-    public function update(string $type, array $ids): void
+    public function update(string $type, array $ids): array
     {
         if (!class_exists($type)) {
-            return;
+            return [];
         }
+        $urls = $places = [];
         foreach (array_chunk($ids, self::CHUNK) as $chunk) {
-            $current = [];
+            $before = [];
+            foreach ((new Query())->from(Table::PAGES)->where(['elementId' => $chunk])->all() as $row) {
+                $before["{$row['elementId']}:{$row['siteId']}"] = self::stored($row);
+            }
             foreach ($type::find()->id($chunk)->siteId('*')->status(null)->all() as $element) {
-                if ($this->isPage($element)) {
-                    $this->write($element);
-                    $current[$element->id][] = $element->siteId;
+                if (!$this->isPage($element)) {
+                    continue;
+                }
+                $key = "$element->id:$element->siteId";
+                $old = $before[$key] ?? null;
+                unset($before[$key]);
+                $new = $this->describe($element);
+                if ($old === null || array_replace($new, array_intersect_key($old, $new)) !== $new) {
+                    Db::upsert(Table::PAGES, ['elementId' => $element->id, 'siteId' => $element->siteId] + $new);
+                    foreach (array_filter([$old, $new], static fn(?array $row): bool => $row !== null && $row['inSitemap']) as $row) {
+                        $places["$element->siteId $row[source]"] = [(int)$element->siteId, $row['source']];
+                    }
+                    array_push($urls, ...self::changedUrls((int)$element->siteId, $old, $new));
                 }
             }
-            foreach ($chunk as $id) {
-                Db::delete(Table::PAGES, isset($current[$id])
-                    ? ['and', ['elementId' => $id], ['not', ['siteId' => $current[$id]]]]
-                    : ['elementId' => $id]);
+            // What's left has no page any more.
+            foreach ($before as $key => $old) {
+                [$id, $siteId] = array_map(intval(...), explode(':', $key));
+                Db::delete(Table::PAGES, ['elementId' => $id, 'siteId' => $siteId]);
+                $places["$siteId $old[source]"] = [$siteId, $old['source']];
+                array_push($urls, ...self::changedUrls($siteId, $old, null));
             }
         }
         $this->rows = [];
+        Plugin::getInstance()->getSitemaps()->invalidate(array_values($places));
+
+        return array_values(array_unique($urls));
     }
 
     /**
@@ -123,6 +187,37 @@ class PageIndex extends Component
         if (is_string($latest) && $latest !== $run) {
             return;
         }
+        [$last, $count] = $this->updateAfter($source, $after);
+        if ($count === self::STEP) {
+            $this->queueStep($source, $last, $run);
+        }
+    }
+
+    /**
+     * Writes all rows again without the queue, for the console.
+     *
+     * @param callable(int): void $progress Told how many elements are done
+     */
+    public function rebuildNow(callable $progress): int
+    {
+        Craft::$app->getCache()->set($this->runKey(null), StringHelper::randomString(10));
+        $done = $after = 0;
+        do {
+            [$after, $count] = $this->updateAfter(null, $after);
+            $done += $count;
+            $progress($done);
+        } while ($count === self::STEP);
+
+        return $done;
+    }
+
+    /**
+     * Writes the rows of the next elements that have pages.
+     *
+     * @return array{int, int} The last one's ID, and how many there were
+     */
+    private function updateAfter(?string $source, int $after): array
+    {
         $query = (new Query())
             ->select(['e.id', 'e.type'])
             ->distinct()
@@ -144,9 +239,8 @@ class PageIndex extends Component
         foreach ($types as $type => $ids) {
             $this->update($type, $ids);
         }
-        if ($last > 0 && array_sum(array_map(count(...), $types)) === self::STEP) {
-            $this->queueStep($source, $last, $run);
-        }
+
+        return [$last, array_sum(array_map(count(...), $types))];
     }
 
     /**
@@ -276,12 +370,19 @@ class PageIndex extends Component
             && $element->getUrl() !== null;
     }
 
-    private function write(ElementInterface $element): void
+    /**
+     * What a row says about a page, as it is in the database.
+     *
+     * @return array<string, mixed>
+     */
+    private function describe(ElementInterface $element): array
     {
         $page = Plugin::getInstance()->getPages()->summary($element);
-        Db::upsert(Table::PAGES, [
-            'elementId' => $element->id,
-            'siteId' => $element->siteId,
+        $video = Plugin::getInstance()->getSitemaps()->videoOf($element);
+        // A page that waited for its day is new on that day, whenever it was written.
+        $changed = max($element->dateUpdated, $element->postDate ?? $element->dateUpdated);
+
+        return [
             'elementType' => $element::class,
             'source' => self::sourceOf($element),
             'title' => $page['title'],
@@ -292,9 +393,55 @@ class PageIndex extends Component
             'noindex' => $page['noindex'],
             'isCopy' => $page['isCopy'],
             'inSitemap' => $page['inSitemap'],
+            'uri' => (string)$element->uri,
+            'lastmod' => (string)Db::prepareDateForDb($changed),
+            'video' => $video !== null ? Json::encode($video) : null,
             'liveFrom' => Db::prepareDateForDb($element->postDate ?? null),
             'liveUntil' => Db::prepareDateForDb($element->expiryDate ?? null),
-        ]);
+        ];
+    }
+
+    /**
+     * A row as `describe()` makes it, whatever the database driver returns.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private static function stored(array $row): array
+    {
+        foreach (['noindex', 'isCopy', 'inSitemap'] as $key) {
+            $row[$key] = (bool)$row[$key];
+        }
+
+        return $row;
+    }
+
+    /**
+     * Where a change to a page matters to search engines: a page that's new, changed or gone, and the old address
+     * of one that moved.
+     *
+     * @param array<string, mixed>|null $old
+     * @param array<string, mixed>|null $new
+     * @return string[]
+     */
+    private static function changedUrls(int $siteId, ?array $old, ?array $new): array
+    {
+        $now = (string)Db::prepareDateForDb(new DateTime());
+        $isOpen = static fn(?array $row): bool => $row !== null && !$row['noindex'] && !$row['isCopy']
+            && ($row['liveFrom'] === null || $row['liveFrom'] <= $now)
+            && ($row['liveUntil'] === null || $row['liveUntil'] > $now);
+        $was = $isOpen($old) ? $old : null;
+        $is = $isOpen($new) ? $new : null;
+        $uris = match (true) {
+            $was === null && $is === null => [],
+            $was === null => [$is['uri']],
+            $is === null => [$was['uri']],
+            $was['uri'] !== $is['uri'] => [$was['uri'], $is['uri']],
+            $was['lastmod'] !== $is['lastmod'] => [$is['uri']],
+            default => [],
+        };
+
+        return array_map(static fn(string $uri): string => Urls::page($uri, $siteId), array_values(array_filter($uris, static fn(string $uri): bool => $uri !== '')));
     }
 
     /**

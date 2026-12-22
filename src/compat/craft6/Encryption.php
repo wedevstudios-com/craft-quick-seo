@@ -11,6 +11,11 @@ use Illuminate\Support\Facades\Crypt;
  */
 final class Encryption
 {
+    public static function key(): string
+    {
+        return (string)config('app.key');
+    }
+
     public static function encrypt(string $value): string
     {
         return Crypt::encryptString($value);

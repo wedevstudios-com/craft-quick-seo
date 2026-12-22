@@ -1,0 +1,9 @@
+<nav class="qs-nav" aria-label="{{ 'Settings'|t('quick-seo') }}">
+  <ul>
+    {% for key, label in sections %}
+      <li>
+        <a href="{{ cpUrl(key == 'general' ? 'quick-seo/settings' : "quick-seo/settings/#{key}") }}"{% if key == section %} class="sel" aria-current="page"{% endif %}><span class="label">{{ label }}</span></a>
+      </li>
+    {% endfor %}
+  </ul>
+</nav>

@@ -47,6 +47,30 @@ final class Cache
     }
 
     /**
+     * Returns cached data, or makes and caches it, without noting the elements it's made from.
+     *
+     * @param callable(): array{0: mixed, 1: int} $make The data, and for how many seconds it's good
+     * @param string[] $tags
+     */
+    public static function keep(string $key, callable $make, array $tags): mixed
+    {
+        $cache = Craft::$app->getCache();
+        $cached = $cache->get($key);
+        if (is_array($cached) && array_key_exists('data', $cached)) {
+            return $cached['data'];
+        }
+        $dependency = new TagDependency(['tags' => $tags]);
+        $dependency->evaluateDependency($cache);
+        [$data, $seconds] = $make();
+        // When something changed meanwhile, the data may be from before the change.
+        if (!$dependency->isChanged($cache)) {
+            $cache->set($key, ['data' => $data], max(1, $seconds), $dependency);
+        }
+
+        return $data;
+    }
+
+    /**
      * Makes what's being cached depend on tags, and expire at a time.
      *
      * @param string[] $tags

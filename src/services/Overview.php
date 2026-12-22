@@ -42,6 +42,13 @@ class Overview extends Component
         if ($check !== null && $check['error'] !== null) {
             $add('bad', Craft::t('quick-seo', 'The tags don’t reach your pages'), $check['error'], Craft::t('quick-seo', 'Inspect the page'), UrlHelper::cpUrl('quick-seo/audit/inspector', ['url' => $check['url']]));
         }
+        if (Indexing::isAllowed()) {
+            foreach (['robots' => Craft::t('quick-seo', 'Your robots.txt needs a look'), 'sitemap' => Craft::t('quick-seo', 'Search engines can’t open the sitemap')] as $file => $title) {
+                if (isset($check[$file])) {
+                    $add('bad', $title, $check[$file], Craft::t('quick-seo', 'Open the settings'), Permissions::can(Permissions::MANAGE_SETTINGS) ? UrlHelper::cpUrl($file === 'robots' ? 'quick-seo/settings/files' : 'quick-seo/settings/sitemaps') : null);
+                }
+            }
+        }
         foreach (OtherPlugins::withTags() as $name) {
             $add('warn', Craft::t('quick-seo', '{plugin} adds tags to your pages too', ['plugin' => $name]), Craft::t('quick-seo', 'Search engines then find everything twice. Switch one of them off.'));
         }
@@ -144,13 +151,15 @@ class Overview extends Component
             $step(Craft::t('quick-seo', 'Site name and logo'), $identity->name !== '' && $identity->logo !== null, Permissions::can(Permissions::EDIT_SITE_IDENTITY), 'quick-seo/identity'),
             $step(Craft::t('quick-seo', 'Titles and defaults'), $plugin->getDefaults()->areChanged(), $canSetUp, 'quick-seo/setup/titles'),
             $step(Craft::t('quick-seo', 'Tags appear in the page head'), $check !== null && $check['error'] === null, true, 'quick-seo/setup/check'),
+            $step(Craft::t('quick-seo', 'Sitemap and robots.txt can be read'), $check !== null && !isset($check['robots']) && !isset($check['sitemap']) && $plugin->getSettings()->sitemap, $canSetUp, 'quick-seo/settings/sitemaps'),
         ];
     }
 
     /**
-     * Opens a page of the site as a visitor would, and notes whether it says what the plugin says.
+     * Opens a page of the site as a visitor would, and notes whether it says what the plugin says. Does the same
+     * with robots.txt and the sitemap.
      *
-     * @return array{date: string, url: string, error: ?string}
+     * @return array{date: string, url: string, error: ?string, robots: ?string, sitemap: ?string}
      */
     public function checkHead(Site $site): array
     {
@@ -162,7 +171,7 @@ class Overview extends Component
             $errors = array_column(array_filter($result['issues'], static fn(array $issue): bool => $issue['level'] === 'error'), 'message');
             $check = ['url' => $url, 'error' => $result['error'] ?? $errors[0] ?? null];
         }
-        $check = ['date' => (string)Db::prepareDateForDb(new DateTime())] + $check;
+        $check = ['date' => (string)Db::prepareDateForDb(new DateTime())] + $check + Plugin::getInstance()->getRootFiles()->check($site);
         Db::upsert(Table::SITES, ['siteId' => $site->id, 'headCheck' => Json::encode($check)]);
 
         return $check;
@@ -171,14 +180,14 @@ class Overview extends Component
     /**
      * The last check of a site's head; null before the first.
      *
-     * @return array{date: string, url: string, error: ?string}|null
+     * @return array{date: string, url: string, error: ?string, robots: ?string, sitemap: ?string}|null
      */
     public function headCheck(int $siteId): ?array
     {
         $check = (new Query())->select(['headCheck'])->from(Table::SITES)->where(['siteId' => $siteId])->scalar();
         $check = $check ? Json::decodeIfJson((string)$check) : null;
 
-        return is_array($check) ? ['date' => (string)$check['date'], 'url' => (string)$check['url'], 'error' => $check['error'] ?? null] : null;
+        return is_array($check) ? ['date' => (string)$check['date'], 'url' => (string)$check['url'], 'error' => $check['error'] ?? null, 'robots' => $check['robots'] ?? null, 'sitemap' => $check['sitemap'] ?? null] : null;
     }
 
     /**

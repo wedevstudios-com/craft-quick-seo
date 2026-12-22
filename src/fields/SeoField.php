@@ -82,6 +82,20 @@ class SeoField extends SeoFieldBase
     }
 
     /**
+     * What the field's values are stored under for elements with a layout; null when it has no SEO field.
+     */
+    public static function layoutElementUid(int $layoutId): ?string
+    {
+        foreach (Craft::$app->getFields()->getLayoutById($layoutId)?->getCustomFields() ?? [] as $field) {
+            if ($field instanceof self) {
+                return $field->layoutElement?->uid;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * What an editor set for an element; empty when its layout has no SEO field.
      */
     public static function valueOf(ElementInterface $element): SeoValue

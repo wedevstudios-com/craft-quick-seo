@@ -1,0 +1,18 @@
+{# A setting that's on or off. One in config/quick-seo.php can't be changed here. #}
+{% macro flag(name, label, instructions, settings, fromFile, readOnly) %}
+  {%- import '_includes/forms.twig' as forms -%}
+  {{ forms.lightswitchField({
+    label: label,
+    instructions: instructions,
+    id: name,
+    name: "settings[#{name}]",
+    on: attribute(settings, name),
+    disabled: readOnly or name in fromFile,
+    warning: name in fromFile ? 'This is set in config/quick-seo.php.'|t('quick-seo') : null,
+  }) }}
+{% endmacro %}
+
+{% macro readOnly() %}
+  {%- import 'quick-seo/_ui.twig' as ui -%}
+  {{ ui.note('info', 'Administrative changes are off in this environment, so the settings can only be read.'|t('quick-seo')) }}
+{% endmacro %}

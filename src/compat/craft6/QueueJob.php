@@ -2,6 +2,8 @@
 
 namespace wedevstudios\quickseo\compat\craft6;
 
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Queue\Contracts\DescribableJob;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -11,7 +13,7 @@ use wedevstudios\quickseo\jobs\Tasks;
 /**
  * Craft 6 only: runs a plugin task from Laravel's queue.
  */
-final class QueueJob implements ShouldQueue
+final class QueueJob implements DescribableJob, ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;
@@ -27,6 +29,8 @@ final class QueueJob implements ShouldQueue
         public array $args,
         public string $description = '',
     ) {
+        // The queue that Craft's own jobs are in, and so the one that's worked on.
+        $this->queue = Cms::config()->queue->name;
     }
 
     public function handle(): void
@@ -36,14 +40,23 @@ final class QueueJob implements ShouldQueue
 
     public function displayName(): string
     {
+        return $this->getDescription();
+    }
+
+    /**
+     * What the control panel says it's doing.
+     */
+    public function getDescription(): string
+    {
         return $this->description !== '' ? $this->description : $this->task;
     }
 
     /**
      * @param array<string, scalar|null> $args
      */
-    public static function push(string $task, array $args, string $description): void
+    public static function push(string $task, array $args, string $description, int $delay = 0): void
     {
-        dispatch(new self($task, $args, $description));
+        $job = new self($task, $args, $description);
+        dispatch($delay > 0 ? $job->delay($delay) : $job);
     }
 }

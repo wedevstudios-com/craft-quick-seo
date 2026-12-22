@@ -4,6 +4,8 @@ namespace wedevstudios\quickseo\tests\Support;
 
 use Craft;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\RequestInterface;
+use RuntimeException;
 use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\Plugin;
 use yii\db\Transaction;
@@ -34,6 +36,15 @@ abstract class IntegrationTestCase extends TestCase
         CraftApp::boot();
         $this->transaction = Craft::$app->getDb()->beginTransaction();
         $this->config = Craft::$app->getProjectConfig()->get(Plugin::PROJECT_CONFIG_PATH);
+        self::stayOffline();
+    }
+
+    /**
+     * Refuses every request to another server. Tests that need an answer give the plugin a recorded one.
+     */
+    public static function stayOffline(): void
+    {
+        Compat::$httpHandler = static fn(RequestInterface $request): never => throw new RuntimeException("A test tried to open {$request->getUri()}.");
     }
 
     protected function tearDown(): void
@@ -48,7 +59,7 @@ abstract class IntegrationTestCase extends TestCase
         self::forgetCachedData();
         self::resetPluginServices();
         Craft::$app->getUser()->setIdentity(null);
-        Compat::$httpHandler = null;
+        self::stayOffline();
         parent::tearDown();
     }
 

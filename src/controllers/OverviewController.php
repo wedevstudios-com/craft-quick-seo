@@ -61,10 +61,10 @@ class OverviewController extends BaseCpController
         $site = $this->requestedSite();
         $check = Plugin::getInstance()->getOverview()->checkHead($site);
         Plugin::getInstance()->getPageIndex()->rebuild();
-        if ($check['error'] !== null) {
+        if (($check['error'] ?? $check['robots'] ?? $check['sitemap']) !== null) {
             $this->setFailFlash(Craft::t('quick-seo', 'The check found a problem.'));
         } else {
-            $this->setSuccessFlash(Craft::t('quick-seo', 'Checked: the tags are in the page.'));
+            $this->setSuccessFlash(Craft::t('quick-seo', 'Checked: the tags are in the page, and robots.txt and the sitemap can be read.'));
         }
 
         return $this->redirect(UrlHelper::cpUrl($this->request->getBodyParam('from') === 'setup' ? 'quick-seo/setup/check' : 'quick-seo', ['site' => $site->handle]));

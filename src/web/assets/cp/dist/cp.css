@@ -656,6 +656,29 @@
 }
 .qs-choices-row { display: flex; flex-wrap: wrap; gap: 8px; }
 
+/* Settings */
+.qs-settings > section + section { margin-block-start: 28px; }
+.qs-settings > .qs-note { margin-block-end: 20px; }
+.qs-lines textarea, textarea.qs-lines { inline-size: 100%; field-sizing: content; max-block-size: 60vh; resize: vertical; }
+.qs-settings h3 { margin: 0; font-size: 1em; }
+.qs-settings p { margin: 0; }
+.qs-settings .instructions a, .qs-settings [slot="help-text"] a { text-decoration: underline; }
+.qs-settings th[scope="row"] { font-weight: 400; text-align: start; }
+.qs-number { text-align: end !important; font-variant-numeric: tabular-nums; }
+.qs-break { overflow-wrap: anywhere; }
+.qs-plain { margin: 0; padding: 0; list-style: none; }
+.qs-code {
+  overflow: auto;
+  max-block-size: 320px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--qs-line);
+  border-radius: var(--qs-radius);
+  white-space: pre;
+
+  &:focus-visible { outline: 2px solid var(--qs-link); outline-offset: 1px; }
+}
+
 /* Page inspector */
 .qs-inspector { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .qs-inspector :is(p, hr) { margin: 0; }

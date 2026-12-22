@@ -34,6 +34,7 @@ final class DefaultValues
         'maxImagePreview' => 'large',
         'maxVideoPreview' => -1,
         'sitemap' => true,
+        'news' => false,
         'schemaType' => 'auto',
     ];
 
@@ -44,7 +45,13 @@ final class DefaultValues
     public const SOURCE = '/^(auto|none|field:[a-zA-Z]\w*(\.[a-zA-Z]\w*){0,3}|attribute:(title|postDate|expiryDate|dateUpdated|dateCreated)|section:[a-zA-Z]\w*|text:.+)$/su';
 
     /** Values that only make sense for a whole site. */
-    public const SITE_ONLY = ['separator', 'hreflang'];
+    public const SITE_ONLY = ['separator', 'hreflang', ...self::FILES];
+
+    /** The text of files at the root of a host. */
+    public const FILES = ['robotsTxt', 'adsTxt', 'securityTxt'];
+
+    /** Search engines read this much of a robots.txt, and more is a mistake in the others too. */
+    public const FILE_LENGTH = 100000;
 
     /**
      * @param array<int, array{level: string, values: array<string, mixed>}> $levels From the most specific to the
@@ -120,7 +127,13 @@ final class DefaultValues
                 $clean[$key] = $text;
             }
         }
-        foreach (['noindex', 'nofollow', 'noimageindex', 'nosnippet', 'sitemap'] as $key) {
+        foreach ($forSite ? self::FILES : [] as $key) {
+            $text = is_scalar($values[$key] ?? null) ? Text::clean((string)$values[$key], self::FILE_LENGTH, true) : '';
+            if ($text !== '') {
+                $clean[$key] = $text;
+            }
+        }
+        foreach (['noindex', 'nofollow', 'noimageindex', 'nosnippet', 'sitemap', 'news'] as $key) {
             $flag = SeoValue::flag($values[$key] ?? null);
             if ($flag !== null) {
                 $clean[$key] = $flag;

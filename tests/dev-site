@@ -87,7 +87,10 @@ if ($action === 'update') {
         }
     }
     (new wedevstudios\quickseo\services\PageIndex())->rebuild();
-    setPermissions(User::find()->username('qs-editor')->status(null)->one());
+    $editor = User::find()->username('qs-editor')->status(null)->one();
+    if ($editor !== null) {
+        setPermissions($editor);
+    }
     echo "Updated $version.\n";
     exit;
 }

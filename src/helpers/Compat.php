@@ -2,6 +2,7 @@
 
 namespace wedevstudios\quickseo\helpers;
 
+use BackedEnum;
 use Closure;
 use Craft;
 use craft\base\Element;
@@ -12,6 +13,7 @@ use craft\elements\db\ElementQueryInterface;
 use craft\elements\User;
 use craft\helpers\ArrayHelper;
 use craft\helpers\MoneyHelper;
+use craft\models\Section;
 use craft\web\View;
 use DateTime;
 use GuzzleHttp\Client;
@@ -91,6 +93,17 @@ final class Compat
     public static function remember(string $key, callable $make, array $tags): mixed
     {
         return self::isCraft6() ? Cache::remember($key, $make, $tags) : Craft5Cache::remember($key, $make, $tags);
+    }
+
+    /**
+     * Returns cached data, or makes and caches it, for data made from too many elements to depend on each one.
+     *
+     * @param callable(): array{0: mixed, 1: int} $make The data, and for how many seconds it's good
+     * @param string[] $tags
+     */
+    public static function keep(string $key, callable $make, array $tags): mixed
+    {
+        return self::isCraft6() ? Cache::keep($key, $make, $tags) : Craft5Cache::keep($key, $make, $tags);
     }
 
     /**
@@ -231,6 +244,19 @@ final class Compat
     }
 
     /**
+     * Whether a section is for one entry. Craft 6 has an enum for what Craft 5 has as text.
+     */
+    public static function isSingle(Section $section): bool
+    {
+        return self::plain($section->type) === Section::TYPE_SINGLE;
+    }
+
+    private static function plain(mixed $value): mixed
+    {
+        return $value instanceof BackedEnum ? $value->value : $value;
+    }
+
+    /**
      * Sorts an element query by the date of the last change. Craft 5 takes an array, which Craft 6 deprecates.
      */
     public static function lastChangedFirst(ElementQueryInterface $query): ElementQueryInterface
@@ -251,16 +277,18 @@ final class Compat
      * Runs a task (see `jobs\Tasks`) in the background: Craft's queue on Craft 5, Laravel's on Craft 6.
      *
      * @param array<string, scalar|null> $args IDs and other plain values only
+     * @param int $delay Seconds to wait first
      */
-    public static function queue(string $task, array $args, string $description): void
+    public static function queue(string $task, array $args, string $description, int $delay = 0): void
     {
         if (self::isCraft6()) {
-            QueueJob::push($task, $args, $description);
+            QueueJob::push($task, $args, $description, $delay);
 
             return;
         }
 
-        Craft::$app->getQueue()->push(new Craft5QueueJob(['task' => $task, 'args' => $args, 'description' => $description]));
+        $job = new Craft5QueueJob(['task' => $task, 'args' => $args, 'description' => $description]);
+        $delay > 0 ? Craft::$app->getQueue()->delay($delay)->push($job) : Craft::$app->getQueue()->push($job);
     }
 
     /**
@@ -274,6 +302,15 @@ final class Compat
         if (self::isCraft6()) {
             Scheduling::everyFiveMinutes($name, $task);
         }
+    }
+
+    /**
+     * The key that's this site's own: Craft 5's security key, Craft 6's application key. Only for making others
+     * from it that don't give it away.
+     */
+    public static function siteSecret(): string
+    {
+        return self::isCraft6() ? Encryption::key() : (string)Craft::$app->getConfig()->getGeneral()->securityKey;
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace wedevstudios\quickseo\models;
 
 use craft\base\Model;
+use wedevstudios\quickseo\helpers\Text;
 
 /**
  * The plugin's general settings. They are in project config, and `config/quick-seo.php` can override them.
@@ -25,6 +26,24 @@ class Settings extends Model
     /** Whether front ends outside Craft can read pages' tags as JSON, without signing in. */
     public bool $jsonEndpoint = false;
 
+    /** Whether the plugin serves sitemaps. */
+    public bool $sitemap = true;
+
+    /** Whether sitemaps list the images in pages' asset fields. */
+    public bool $sitemapImages = true;
+
+    /**
+     * @var array<int, array{site: string, path: string}> Pages without an entry of their own to list in the sitemap,
+     * such as a listing made by a template. An empty site stands for all of them, and else it's a site's UID.
+     */
+    public array $sitemapPages = [];
+
+    /** Whether the plugin serves robots.txt. */
+    public bool $robotsTxt = true;
+
+    /** Whether search engines that take part in IndexNow are told about new, changed and deleted pages. */
+    public bool $indexNow = false;
+
     /** Whether uninstalling the plugin deletes its data. */
     public bool $deleteDataOnUninstall = false;
 
@@ -38,7 +57,31 @@ class Settings extends Model
             $environments = is_string($environments) ? (preg_split('/[\s,]+/', $environments) ?: []) : (array)$environments;
             $values['productionEnvironments'] = array_values(array_unique(array_filter(array_map(static fn(mixed $name): string => trim((string)$name), $environments))));
         }
+        if (isset($values['sitemapPages'])) {
+            $pages = [];
+            foreach (is_array($values['sitemapPages']) ? $values['sitemapPages'] : [] as $page) {
+                $path = is_array($page) && is_scalar($page['path'] ?? null) ? self::path((string)$page['path']) : '';
+                $site = is_array($page) && is_scalar($page['site'] ?? null) ? (string)$page['site'] : '';
+                if ($path !== '') {
+                    $pages["$site $path"] = ['site' => $site, 'path' => $path];
+                }
+            }
+            $values['sitemapPages'] = array_values($pages);
+        }
         parent::setAttributes($values, $safeOnly);
+    }
+
+    /**
+     * What somebody typed as a page's address, as a path within its site.
+     */
+    private static function path(string $path): string
+    {
+        $path = Text::clean($path, 500);
+        if (preg_match('#^https?://[^/]+(/.*)?$#i', $path, $match)) {
+            $path = $match[1] ?? '';
+        }
+
+        return ltrim(explode('#', $path, 2)[0], '/');
     }
 
     /**
@@ -47,8 +90,8 @@ class Settings extends Model
     protected function defineRules(): array
     {
         return [
-            [['automaticHead', 'alternatesAcrossGroups', 'jsonEndpoint', 'deleteDataOnUninstall'], 'boolean'],
-            [['productionEnvironments'], 'safe'],
+            [['automaticHead', 'alternatesAcrossGroups', 'jsonEndpoint', 'sitemap', 'sitemapImages', 'robotsTxt', 'indexNow', 'deleteDataOnUninstall'], 'boolean'],
+            [['productionEnvironments', 'sitemapPages'], 'safe'],
         ];
     }
 }

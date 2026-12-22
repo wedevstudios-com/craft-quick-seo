@@ -42,6 +42,20 @@ final class Urls
     }
 
     /**
+     * A URL with only the characters a URL may have, for files and services that don't tidy it up themselves.
+     */
+    public static function encode(string $url): string
+    {
+        $host = parse_url($url, PHP_URL_HOST);
+        if (is_string($host) && preg_match('/[^\x21-\x7e]/', $host)) {
+            $ascii = idn_to_ascii($host, IDNA_DEFAULT, INTL_IDNA_VARIANT_UTS46);
+            $url = $ascii !== false ? substr_replace($url, $ascii, (int)strpos($url, $host), strlen($host)) : $url;
+        }
+
+        return (string)preg_replace_callback('/[^\x21-\x7e]|["<>\\\\^`{|}]/', static fn(array $match): string => rawurlencode($match[0]), $url);
+    }
+
+    /**
      * Whether two URLs are the same page: letter case of the host, a default port, a trailing slash and the
      * fragment make no difference.
      */
