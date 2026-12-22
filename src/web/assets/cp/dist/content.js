@@ -1,7 +1,7 @@
 /** The Content table: titles and descriptions that can be changed in place, and saved together. */
-import { DESCRIPTION_FONT, TITLE_FONT, measure, message, render } from './text.js';
+import { DESCRIPTION_SIZE, TITLE_SIZE, measure, message, render } from './text.js';
 
-const FONTS = { title: TITLE_FONT, description: DESCRIPTION_FONT };
+const SIZES = { title: TITLE_SIZE, description: DESCRIPTION_SIZE };
 
 class QuickSeoContent extends HTMLElement {
   #stop = null;
@@ -63,17 +63,18 @@ class QuickSeoContent extends HTMLElement {
 
   /** Shows what a text means: whether it's the default, missing or changed, and how wide it is. */
   #update(row, input) {
-    const { values, templates } = row.preview;
+    const { values, templates, summary } = row.preview;
     const name = input.dataset.edit;
     const written = input.value.trim();
-    const text = render(written || templates[name], values);
+    const inherited = render(templates[name], values) || (name === 'description' ? summary : '');
+    const text = render(written, values) || inherited;
     const facts = row.querySelector(`[data-facts="${name}"]`);
-    const width = measure(text, FONTS[name]);
+    const width = measure(text, SIZES[name]);
     const limit = this.config.limits[name];
     const isTooLong = width > limit;
 
-    if (written === '' && templates[name]) {
-      input.placeholder = text;
+    if (written === '' && inherited !== '') {
+      input.placeholder = inherited;
     }
     facts.querySelector('[data-unsaved]').hidden = input.value === input.defaultValue;
     facts.querySelector('[data-default]').hidden = written !== '' || text === '';

@@ -246,6 +246,8 @@ class SeoField extends SeoFieldBase
             'value' => SeoValue::from($value),
             'defaults' => $defaults,
             'preview' => $plugin->getPreviews()->forElement($element),
+            'rules' => $plugin->getAnalysis()->rules(),
+            'analysis' => $plugin->getAnalysis()->forEditor($element),
             'canEditAdvanced' => Permissions::can(Permissions::EDIT_ADVANCED),
             'canEditSchema' => Permissions::can(Permissions::EDIT_CUSTOM_SCHEMA),
             'maxKeywords' => SeoValue::MAX_KEYWORDS,

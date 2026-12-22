@@ -5,6 +5,7 @@ namespace wedevstudios\quickseo\services;
 use Craft;
 use craft\base\Component;
 use craft\base\ElementInterface;
+use craft\base\NestedElementInterface;
 use craft\commerce\elements\Product;
 use craft\db\Query;
 use craft\db\Table as CraftTable;
@@ -17,6 +18,7 @@ use craft\helpers\Json;
 use craft\helpers\StringHelper;
 use DateTime;
 use wedevstudios\quickseo\db\Table;
+use wedevstudios\quickseo\elements\Asset;
 use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\PublicPages;
 use wedevstudios\quickseo\helpers\Urls;
@@ -45,6 +47,9 @@ class PageIndex extends Component
     /** @var array<class-string<ElementInterface>, array<int, true>> Pages that changed during this request */
     private array $changed = [];
 
+    /** @var array<string, string> The alternative texts of images that are being saved, by image and site */
+    private array $altTexts = [];
+
     /** @var array<string, array<string, mixed>|null> Rows by element and site, for element indexes */
     private array $rows = [];
 
@@ -60,11 +65,56 @@ class PageIndex extends Component
         if ($element->propagating) {
             return;
         }
+        $this->add($element::class, (int)$element->id);
+        // A nested entry without a page is part of its owner's text.
+        if ($element instanceof NestedElementInterface && $element->uri === null && $element->getOwnerId() !== null) {
+            $root = $element->getRootOwner();
+            if ($root !== $element && $root->id !== null && $root::hasUris() && !ElementHelper::isDraftOrRevision($root)) {
+                $this->add($root::class, (int)$root->id);
+            }
+        }
+    }
+
+    /**
+     * Before and after an image is saved: when its alternative text changed, so did the scores of the pages that
+     * show it.
+     */
+    public function noteAsset(ElementInterface $element, bool $isDone): void
+    {
+        if (!$element instanceof Asset || $element->id === null || $element->kind !== 'image') {
+            return;
+        }
+        $key = "$element->id:$element->siteId";
+        if (!$isDone) {
+            $stored = Asset::find()->id($element->id)->siteId($element->siteId)->status(null)->one();
+            $this->altTexts[$key] ??= $stored instanceof Asset ? (string)$stored->alt : '';
+
+            return;
+        }
+        $before = $this->altTexts[$key] ?? null;
+        unset($this->altTexts[$key]);
+        if ($before === null || $before === (string)$element->alt) {
+            return;
+        }
+        $ids = (new Query())->select(['sourceId'])->distinct()->from(CraftTable::RELATIONS)->where(['targetId' => $element->id])->limit(self::STEP)->column();
+        foreach ($ids as $id) {
+            $source = Craft::$app->getElements()->getElementById((int)$id, null, $element->siteId);
+            if ($source !== null) {
+                $this->noteChange($source);
+            }
+        }
+    }
+
+    /**
+     * @param class-string<ElementInterface> $type
+     */
+    private function add(string $type, int $id): void
+    {
         if ($this->changed === []) {
             Craft::$app->onAfterRequest(static fn() => Plugin::getInstance()->getPageIndex()->flush());
         }
-        $this->changed[$element::class][(int)$element->id] = true;
-        if (count($this->changed[$element::class]) >= self::STEP) {
+        $this->changed[$type][$id] = true;
+        if (count($this->changed[$type]) >= self::STEP) {
             $this->flush();
         }
     }
@@ -256,7 +306,7 @@ class PageIndex extends Component
             'all' => 'COUNT(*)',
             'no-description' => $count("[[p.descriptionSource]] IN ('content', 'none')"),
             'hidden' => $count('[[p.noindex]] = ' . (Compat::isPgsql() ? 'true' : '1')),
-            'low-score' => $count('[[p.score]] < ' . self::GOOD_SCORE),
+            'low-score' => $count('[[p.score]] < ' . self::FAIR_SCORE),
             'scored' => 'COUNT([[p.score]])',
         ])->one() ?: [];
         $counts = array_map(intval(...), $row);
@@ -378,6 +428,7 @@ class PageIndex extends Component
     private function describe(ElementInterface $element): array
     {
         $page = Plugin::getInstance()->getPages()->summary($element);
+        $report = Plugin::getInstance()->getAnalysis()->forElement($element, $page);
         $video = Plugin::getInstance()->getSitemaps()->videoOf($element);
         // A page that waited for its day is new on that day, whenever it was written.
         $changed = max($element->dateUpdated, $element->postDate ?? $element->dateUpdated);
@@ -398,6 +449,9 @@ class PageIndex extends Component
             'video' => $video !== null ? Json::encode($video) : null,
             'liveFrom' => Db::prepareDateForDb($element->postDate ?? null),
             'liveUntil' => Db::prepareDateForDb($element->expiryDate ?? null),
+            'score' => $report->score(),
+            'readability' => $report->ease,
+            'issues' => implode(' ', $report->problems()),
         ];
     }
 
@@ -411,6 +465,9 @@ class PageIndex extends Component
     {
         foreach (['noindex', 'isCopy', 'inSitemap'] as $key) {
             $row[$key] = (bool)$row[$key];
+        }
+        foreach (['score', 'readability'] as $key) {
+            $row[$key] = isset($row[$key]) ? (int)$row[$key] : null;
         }
 
         return $row;
@@ -489,7 +546,7 @@ class PageIndex extends Component
         return match ($filter) {
             'no-description' => $query->andWhere(['p.descriptionSource' => ['content', 'none']]),
             'hidden' => $query->andWhere(['p.noindex' => true]),
-            'low-score' => $query->andWhere(['<', 'p.score', self::GOOD_SCORE]),
+            'low-score' => $query->andWhere(['<', 'p.score', self::FAIR_SCORE]),
             // Google only sees the pages it may show.
             'same-title' => $query->andWhere(['p.noindex' => false, 'p.isCopy' => false])->andWhere([
                 'p.titleHash' => $this->query($siteId, null)

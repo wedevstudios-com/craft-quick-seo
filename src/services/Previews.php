@@ -5,6 +5,7 @@ namespace wedevstudios\quickseo\services;
 use Craft;
 use craft\base\Component;
 use craft\base\ElementInterface;
+use wedevstudios\quickseo\analysis\SearchChecks;
 use wedevstudios\quickseo\helpers\Indexing;
 use wedevstudios\quickseo\helpers\Urls;
 use wedevstudios\quickseo\Plugin;
@@ -16,14 +17,15 @@ use wedevstudios\quickseo\Plugin;
 class Previews extends Component
 {
     /** How much room search results have, in pixels: one line for the title, two for the description. */
-    public const TITLE_WIDTH = 580;
-    public const DESCRIPTION_WIDTH = 920;
+    public const TITLE_WIDTH = SearchChecks::TITLE_WIDTH;
+    public const DESCRIPTION_WIDTH = SearchChecks::DESCRIPTION_WIDTH;
 
     /**
      * @return array{
      *     values: array<string, string>,
      *     templates: array{title: string, description: string, socialTitle: string, socialDescription: string},
      *     contentDescription: string,
+     *     contentSource: 'summary'|'content'|'none',
      *     url: string,
      *     place: string,
      *     host: string,
@@ -41,6 +43,7 @@ class Previews extends Component
         $defaults = $plugin->getDefaults()->forElement($element);
         $image = $plugin->getPages()->defaultImage($element, $defaults)
             ?? $this->siteImage($siteId);
+        $description = $plugin->getPages()->contentDescription($element);
         $url = $element->uri !== null && !str_contains($element->uri, '__temp_') ? Urls::absolute((string)$element->getUrl(), $siteId) : '';
 
         return [
@@ -51,7 +54,8 @@ class Previews extends Component
                 'socialTitle' => $defaults->text('socialTitle'),
                 'socialDescription' => $defaults->text('socialDescription'),
             ],
-            'contentDescription' => $plugin->getPages()->contentDescription($element),
+            'contentDescription' => $description,
+            'contentSource' => $plugin->getPages()->contentSource($element, $description),
             'url' => $url,
             'place' => self::place($url !== '' ? $url : Urls::page('', $siteId)),
             'host' => (string)parse_url($url !== '' ? $url : Urls::page('', $siteId), PHP_URL_HOST),
@@ -66,7 +70,7 @@ class Previews extends Component
     /**
      * The part of a preview that's text, for lists of pages.
      *
-     * @return array{values: array<string, string>, templates: array{title: string, description: string}}
+     * @return array{values: array<string, string>, templates: array{title: string, description: string}, summary: string}
      */
     public function texts(ElementInterface $element): array
     {
@@ -79,6 +83,7 @@ class Previews extends Component
                 'title' => $plugin->getPages()->titleTemplate($element, $defaults),
                 'description' => $defaults->text('description'),
             ],
+            'summary' => $plugin->getContent()->summary($element) !== '' ? $plugin->getPages()->contentDescription($element) : '',
         ];
     }
 

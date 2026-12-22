@@ -8,6 +8,8 @@ use craft\elements\Asset;
 use craft\elements\Category;
 use craft\elements\Entry;
 use craft\enums\PropagationMethod;
+use craft\fieldlayoutelements\assets\AltField;
+use craft\fieldlayoutelements\assets\AssetTitleField;
 use craft\fieldlayoutelements\CustomField;
 use craft\fieldlayoutelements\entries\EntryTitleField;
 use craft\fieldlayoutelements\TitleField;
@@ -26,6 +28,7 @@ use craft\models\Site;
 use craft\models\Volume;
 use CraftCms\Cms\Field\Enums\TranslationMethod;
 use DateTime;
+use ReflectionClass;
 use RuntimeException;
 use wedevstudios\quickseo\fields\SeoField;
 use wedevstudios\quickseo\helpers\Compat;
@@ -206,7 +209,21 @@ final class SeedProject
             ...(Compat::isCraft6() ? ['hasUrls' => true] : []),
         ]);
         $volume->setFsHandle('qsImages');
+        $volume->setFieldLayout(self::imageLayout());
         self::check(Craft::$app->getVolumes()->saveVolume($volume), $volume);
+    }
+
+    /**
+     * A layout for images whose alternative text can be typed.
+     */
+    public static function imageLayout(): FieldLayout
+    {
+        $layout = new FieldLayout(['type' => (new ReflectionClass(Asset::class))->getName()]);
+        $tab = new FieldLayoutTab(['name' => 'Content', 'layout' => $layout]);
+        $tab->setElements([self::craft(AssetTitleField::class), self::craft(AltField::class)]);
+        $layout->setTabs([$tab]);
+
+        return $layout;
     }
 
     /**
@@ -219,7 +236,7 @@ final class SeedProject
     public static function craft(string $class, array $config = []): mixed
     {
         if (Compat::isCraft6()) {
-            $class = strtr($class, ['craft\\fieldlayoutelements\\entries\\' => 'CraftCms\\Cms\\FieldLayout\\LayoutElements\\Entries\\', 'craft\\fields\\' => 'CraftCms\\Cms\\Field\\']);
+            $class = strtr($class, ['craft\\fieldlayoutelements\\assets\\' => 'CraftCms\\Cms\\FieldLayout\\LayoutElements\\Assets\\', 'craft\\fieldlayoutelements\\entries\\' => 'CraftCms\\Cms\\FieldLayout\\LayoutElements\\Entries\\', 'craft\\fields\\' => 'CraftCms\\Cms\\Field\\']);
         }
 
         return new $class($config);

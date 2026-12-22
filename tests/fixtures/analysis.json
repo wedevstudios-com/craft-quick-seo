@@ -1,0 +1,1524 @@
+{
+  "tokens": [
+    [
+      "Pour-over Coffee: 2 cups!",
+      [
+        "pour",
+        "over",
+        "coffee",
+        "2",
+        "cups"
+      ]
+    ],
+    [
+      "Crème brûlée, Œuvre & Straße",
+      [
+        "creme",
+        "brulee",
+        "oeuvre",
+        "strasse"
+      ]
+    ],
+    [
+      "ÉCOLE d’été",
+      [
+        "ecole",
+        "d",
+        "ete"
+      ]
+    ],
+    [
+      "Ångström Łódź Øre",
+      [
+        "angstrom",
+        "lodz",
+        "ore"
+      ]
+    ],
+    [
+      "हिन्दी भाषा",
+      [
+        "हिन्दी",
+        "भाषा"
+      ]
+    ],
+    [
+      "Йога и чай",
+      [
+        "иога",
+        "и",
+        "чаи"
+      ]
+    ],
+    [
+      "",
+      []
+    ]
+  ],
+  "states": {
+    "title.good": "good",
+    "title.long": "warn",
+    "title.short": "warn",
+    "description.good": "good",
+    "description.missing": "bad",
+    "description.content": "warn",
+    "description.long": "warn",
+    "description.short": "warn",
+    "keyword.none": "bad",
+    "keyword-length.long": "warn",
+    "keyword-title.good": "good",
+    "keyword-title.words": "warn",
+    "keyword-title.none": "bad",
+    "keyword-description.good": "good",
+    "keyword-description.none": "warn",
+    "keyword-intro.good": "good",
+    "keyword-intro.words": "warn",
+    "keyword-intro.none": "bad",
+    "keyword-address.good": "good",
+    "keyword-address.none": "warn",
+    "keyword-text.good": "good",
+    "keyword-text.none": "bad",
+    "keyword-text.repeated": "bad",
+    "keyword-text.headings": "warn",
+    "keyword-image.good": "good",
+    "keyword-image.none": "warn"
+  },
+  "checks": [
+    {
+      "name": "everything is fine",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": [
+          "bicycle chain"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [
+          "how to clean a bicycle chain at home",
+          "use a brush",
+          "then dry it",
+          "add a drop of oil",
+          "wipe the rest away",
+          "ride slowly at first",
+          "the bicycle chain lasts longer"
+        ],
+        "headings": [
+          "clean the chain of a bicycle",
+          "what you need"
+        ],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.good",
+        "keyword-title.good",
+        "keyword-description.good",
+        "keyword-intro.good",
+        "keyword-address.good",
+        "keyword-text.good",
+        "keyword-image.good"
+      ]
+    },
+    {
+      "name": "a long title",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind Cycles and Repairs in the Old Town",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": [
+          "bicycle chain"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [
+          "how to clean a bicycle chain at home",
+          "use a brush",
+          "then dry it",
+          "add a drop of oil",
+          "wipe the rest away",
+          "ride slowly at first",
+          "the bicycle chain lasts longer"
+        ],
+        "headings": [
+          "clean the chain of a bicycle",
+          "what you need"
+        ],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.long",
+        "description.good",
+        "keyword-title.good",
+        "keyword-description.good",
+        "keyword-intro.good",
+        "keyword-address.good",
+        "keyword-text.good",
+        "keyword-image.good"
+      ]
+    },
+    {
+      "name": "a short title",
+      "page": {
+        "title": "Bicycle chain",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": [
+          "bicycle chain"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [
+          "how to clean a bicycle chain at home",
+          "use a brush",
+          "then dry it",
+          "add a drop of oil",
+          "wipe the rest away",
+          "ride slowly at first",
+          "the bicycle chain lasts longer"
+        ],
+        "headings": [
+          "clean the chain of a bicycle",
+          "what you need"
+        ],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.short",
+        "description.good",
+        "keyword-title.good",
+        "keyword-description.good",
+        "keyword-intro.good",
+        "keyword-address.good",
+        "keyword-text.good",
+        "keyword-image.good"
+      ]
+    },
+    {
+      "name": "no description",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind",
+        "description": "",
+        "descriptionSource": "none",
+        "keywords": [
+          "bicycle chain"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [
+          "how to clean a bicycle chain at home",
+          "use a brush",
+          "then dry it",
+          "add a drop of oil",
+          "wipe the rest away",
+          "ride slowly at first",
+          "the bicycle chain lasts longer"
+        ],
+        "headings": [
+          "clean the chain of a bicycle",
+          "what you need"
+        ],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.missing",
+        "keyword-title.good",
+        "keyword-intro.good",
+        "keyword-address.good",
+        "keyword-text.good",
+        "keyword-image.good"
+      ]
+    },
+    {
+      "name": "a description from the text",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "content",
+        "keywords": [
+          "bicycle chain"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [
+          "how to clean a bicycle chain at home",
+          "use a brush",
+          "then dry it",
+          "add a drop of oil",
+          "wipe the rest away",
+          "ride slowly at first",
+          "the bicycle chain lasts longer"
+        ],
+        "headings": [
+          "clean the chain of a bicycle",
+          "what you need"
+        ],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.content",
+        "keyword-title.good",
+        "keyword-description.good",
+        "keyword-intro.good",
+        "keyword-address.good",
+        "keyword-text.good",
+        "keyword-image.good"
+      ]
+    },
+    {
+      "name": "a long description",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need. Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": [
+          "bicycle chain"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [
+          "how to clean a bicycle chain at home",
+          "use a brush",
+          "then dry it",
+          "add a drop of oil",
+          "wipe the rest away",
+          "ride slowly at first",
+          "the bicycle chain lasts longer"
+        ],
+        "headings": [
+          "clean the chain of a bicycle",
+          "what you need"
+        ],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.long",
+        "keyword-title.good",
+        "keyword-description.good",
+        "keyword-intro.good",
+        "keyword-address.good",
+        "keyword-text.good",
+        "keyword-image.good"
+      ]
+    },
+    {
+      "name": "a short description",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind",
+        "description": "Clean your bicycle chain.",
+        "descriptionSource": "own",
+        "keywords": [
+          "bicycle chain"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [
+          "how to clean a bicycle chain at home",
+          "use a brush",
+          "then dry it",
+          "add a drop of oil",
+          "wipe the rest away",
+          "ride slowly at first",
+          "the bicycle chain lasts longer"
+        ],
+        "headings": [
+          "clean the chain of a bicycle",
+          "what you need"
+        ],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.short",
+        "keyword-title.good",
+        "keyword-description.good",
+        "keyword-intro.good",
+        "keyword-address.good",
+        "keyword-text.good",
+        "keyword-image.good"
+      ]
+    },
+    {
+      "name": "no keyword",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": []
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [
+          "how to clean a bicycle chain at home",
+          "use a brush",
+          "then dry it",
+          "add a drop of oil",
+          "wipe the rest away",
+          "ride slowly at first",
+          "the bicycle chain lasts longer"
+        ],
+        "headings": [
+          "clean the chain of a bicycle",
+          "what you need"
+        ],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.good",
+        "keyword.none"
+      ]
+    },
+    {
+      "name": "a keyword without letters",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": [
+          "–"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [
+          "how to clean a bicycle chain at home",
+          "use a brush",
+          "then dry it",
+          "add a drop of oil",
+          "wipe the rest away",
+          "ride slowly at first",
+          "the bicycle chain lasts longer"
+        ],
+        "headings": [
+          "clean the chain of a bicycle",
+          "what you need"
+        ],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.good",
+        "keyword.none"
+      ]
+    },
+    {
+      "name": "a long keyword",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": [
+          "clean a bicycle chain at home"
+        ]
+      },
+      "facts": {
+        "address": null,
+        "intro": "clean a bicycle chain at home",
+        "sentences": [
+          "clean a bicycle chain at home"
+        ],
+        "headings": [],
+        "alts": [],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.good",
+        "keyword-length.long",
+        "keyword-title.good",
+        "keyword-description.none",
+        "keyword-intro.good",
+        "keyword-text.good"
+      ]
+    },
+    {
+      "name": "the words, but not together",
+      "page": {
+        "title": "The chain of a bicycle, clean again | Northwind",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": [
+          "bicycle chain"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "your chain and the rest of the bicycle",
+        "sentences": [
+          "how to clean a bicycle chain at home",
+          "use a brush",
+          "then dry it",
+          "add a drop of oil",
+          "wipe the rest away",
+          "ride slowly at first",
+          "the bicycle chain lasts longer"
+        ],
+        "headings": [
+          "clean the chain of a bicycle",
+          "what you need"
+        ],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.good",
+        "keyword-title.words",
+        "keyword-description.good",
+        "keyword-intro.words",
+        "keyword-address.good",
+        "keyword-text.good",
+        "keyword-image.good"
+      ]
+    },
+    {
+      "name": "another keyword",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": [
+          "brake pad"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [
+          "how to clean a bicycle chain at home",
+          "use a brush",
+          "then dry it",
+          "add a drop of oil",
+          "wipe the rest away",
+          "ride slowly at first",
+          "the bicycle chain lasts longer"
+        ],
+        "headings": [
+          "clean the chain of a bicycle",
+          "what you need"
+        ],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.good",
+        "keyword-title.none",
+        "keyword-description.none",
+        "keyword-intro.none",
+        "keyword-address.none",
+        "keyword-text.none",
+        "keyword-image.none"
+      ]
+    },
+    {
+      "name": "three times in a sentence",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": [
+          "bicycle chain"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [
+          "bicycle chain bicycle chain and bicycle chains",
+          "use a brush"
+        ],
+        "headings": [
+          "clean the chain of a bicycle",
+          "what you need"
+        ],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.good",
+        "keyword-title.good",
+        "keyword-description.good",
+        "keyword-intro.good",
+        "keyword-address.good",
+        "keyword-text.repeated",
+        "keyword-image.good"
+      ]
+    },
+    {
+      "name": "in most sentences",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": [
+          "bicycle chain"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [
+          "a bicycle chain",
+          "a bicycle chain",
+          "a bicycle chain",
+          "a bicycle chain",
+          "a brush",
+          "a brush",
+          "a brush"
+        ],
+        "headings": [
+          "clean the chain of a bicycle",
+          "what you need"
+        ],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.good",
+        "keyword-title.good",
+        "keyword-description.good",
+        "keyword-intro.good",
+        "keyword-address.good",
+        "keyword-text.repeated",
+        "keyword-image.good"
+      ]
+    },
+    {
+      "name": "in half of the sentences",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": [
+          "bicycle chain"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [
+          "a bicycle chain",
+          "a bicycle chain",
+          "a bicycle chain",
+          "a brush",
+          "a brush",
+          "a brush"
+        ],
+        "headings": [
+          "clean the chain of a bicycle",
+          "what you need"
+        ],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.good",
+        "keyword-title.good",
+        "keyword-description.good",
+        "keyword-intro.good",
+        "keyword-address.good",
+        "keyword-text.good",
+        "keyword-image.good"
+      ]
+    },
+    {
+      "name": "no heading has it",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": [
+          "bicycle chain"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [
+          "how to clean a bicycle chain at home",
+          "use a brush",
+          "then dry it",
+          "add a drop of oil",
+          "wipe the rest away",
+          "ride slowly at first",
+          "the bicycle chain lasts longer"
+        ],
+        "headings": [
+          "what you need"
+        ],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.good",
+        "keyword-title.good",
+        "keyword-description.good",
+        "keyword-intro.good",
+        "keyword-address.good",
+        "keyword-text.headings",
+        "keyword-image.good"
+      ]
+    },
+    {
+      "name": "no headings",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": [
+          "bicycle chain"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [
+          "how to clean a bicycle chain at home",
+          "use a brush",
+          "then dry it",
+          "add a drop of oil",
+          "wipe the rest away",
+          "ride slowly at first",
+          "the bicycle chain lasts longer"
+        ],
+        "headings": [],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.good",
+        "keyword-title.good",
+        "keyword-description.good",
+        "keyword-intro.good",
+        "keyword-address.good",
+        "keyword-text.good",
+        "keyword-image.good"
+      ]
+    },
+    {
+      "name": "only a heading has it",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": [
+          "bicycle chain"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [
+          "use a brush"
+        ],
+        "headings": [
+          "clean the chain of a bicycle",
+          "what you need"
+        ],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.good",
+        "keyword-title.good",
+        "keyword-description.good",
+        "keyword-intro.good",
+        "keyword-address.good",
+        "keyword-text.good",
+        "keyword-image.good"
+      ]
+    },
+    {
+      "name": "no text, address or images",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": [
+          "bicycle chain"
+        ]
+      },
+      "facts": {
+        "address": null,
+        "intro": "",
+        "sentences": [],
+        "headings": [],
+        "alts": [],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.good",
+        "keyword-title.good",
+        "keyword-description.good"
+      ]
+    },
+    {
+      "name": "other forms and capitals",
+      "page": {
+        "title": "Cleaning BICYCLE CHAINS at home | Northwind",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": [
+          "bicycle chain"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [
+          "how to clean a bicycle chain at home",
+          "use a brush",
+          "then dry it",
+          "add a drop of oil",
+          "wipe the rest away",
+          "ride slowly at first",
+          "the bicycle chain lasts longer"
+        ],
+        "headings": [
+          "clean the chain of a bicycle",
+          "what you need"
+        ],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.good",
+        "keyword-title.good",
+        "keyword-description.good",
+        "keyword-intro.good",
+        "keyword-address.good",
+        "keyword-text.good",
+        "keyword-image.good"
+      ]
+    },
+    {
+      "name": "accents make no difference",
+      "page": {
+        "title": "The Café at the Bicycle Workshop | Northwind",
+        "description": "Our cafe is open every day from eight in the morning. Coffee, cake and soup while we repair your bicycle.",
+        "descriptionSource": "own",
+        "keywords": [
+          "café"
+        ]
+      },
+      "facts": {
+        "address": "cafe",
+        "intro": "the cafe is open",
+        "sentences": [
+          "the cafe is open"
+        ],
+        "headings": [],
+        "alts": [],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.good",
+        "keyword-title.good",
+        "keyword-description.good",
+        "keyword-intro.good",
+        "keyword-address.good",
+        "keyword-text.good"
+      ]
+    },
+    {
+      "name": "German forms and ß",
+      "page": {
+        "title": "Fahrräder für die Straße kaufen | Nordwind",
+        "description": "Welches Fahrrad passt zu dir? Wir zeigen dir die Unterschiede und helfen dir, das richtige für deinen Alltag zu finden.",
+        "descriptionSource": "own",
+        "keywords": [
+          "Fahrrad Strasse"
+        ]
+      },
+      "facts": {
+        "address": null,
+        "intro": "das fahrrad auf der strasse",
+        "sentences": [
+          "das fahrrad auf der strasse",
+          "fahrrad strasse"
+        ],
+        "headings": [],
+        "alts": [],
+        "forms": [
+          [
+            "",
+            "e"
+          ],
+          [
+            "",
+            "n"
+          ],
+          [
+            "",
+            "en"
+          ],
+          [
+            "",
+            "er"
+          ],
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ]
+        ]
+      },
+      "expected": [
+        "title.good",
+        "description.good",
+        "keyword-title.words",
+        "keyword-description.none",
+        "keyword-intro.words",
+        "keyword-text.good"
+      ]
+    },
+    {
+      "name": "Japanese has no spaces",
+      "page": {
+        "title": "自転車のチェーンを掃除する方法と必要な道具について",
+        "description": "自転車のチェーンを家で掃除する方法を紹介します。必要な道具と手順、長持ちさせるコツも写真で説明します。",
+        "descriptionSource": "own",
+        "keywords": [
+          "自転車"
+        ]
+      },
+      "facts": {
+        "address": null,
+        "intro": "自転車のチェーン",
+        "sentences": [
+          "自転車のチェーンは汚れます",
+          "油を使います"
+        ],
+        "headings": [],
+        "alts": [],
+        "forms": []
+      },
+      "expected": [
+        "title.good",
+        "description.good",
+        "keyword-title.good",
+        "keyword-description.good",
+        "keyword-intro.good",
+        "keyword-text.good"
+      ]
+    }
+  ],
+  "others": [
+    {
+      "name": "everywhere",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": [
+          "chain",
+          "bicycle chain"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [
+          "how to clean a bicycle chain at home",
+          "use a brush",
+          "then dry it",
+          "add a drop of oil",
+          "wipe the rest away",
+          "ride slowly at first",
+          "the bicycle chain lasts longer"
+        ],
+        "headings": [
+          "clean the chain of a bicycle",
+          "what you need"
+        ],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        {
+          "keyword": "bicycle chain",
+          "missing": []
+        }
+      ]
+    },
+    {
+      "name": "in the text only",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": [
+          "chain",
+          "drop of oil",
+          "brush",
+          "wipe"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [
+          "how to clean a bicycle chain at home",
+          "use a brush",
+          "then dry it",
+          "add a drop of oil",
+          "wipe the rest away",
+          "ride slowly at first",
+          "the bicycle chain lasts longer"
+        ],
+        "headings": [
+          "clean the chain of a bicycle",
+          "what you need"
+        ],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        {
+          "keyword": "drop of oil",
+          "missing": [
+            "title"
+          ]
+        },
+        {
+          "keyword": "brush",
+          "missing": [
+            "title"
+          ]
+        },
+        {
+          "keyword": "wipe",
+          "missing": [
+            "title",
+            "description"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "without a text",
+      "page": {
+        "title": "How to clean a bicycle chain at home | Northwind",
+        "description": "Clean your bicycle chain in ten minutes with a brush, warm water and a drop of oil. We show each step and what you need.",
+        "descriptionSource": "own",
+        "keywords": [
+          "chain",
+          "saddle"
+        ]
+      },
+      "facts": {
+        "address": "guides bicycle chain",
+        "intro": "how to clean a bicycle chain at home",
+        "sentences": [],
+        "headings": [],
+        "alts": [
+          "a bicycle chain in a bath of cleaner"
+        ],
+        "forms": [
+          [
+            "",
+            "s"
+          ],
+          [
+            "",
+            "es"
+          ],
+          [
+            "y",
+            "ies"
+          ]
+        ]
+      },
+      "expected": [
+        {
+          "keyword": "saddle",
+          "missing": [
+            "title",
+            "description"
+          ]
+        }
+      ]
+    }
+  ],
+  "scores": [
+    {
+      "name": "nothing",
+      "checks": [],
+      "score": null
+    },
+    {
+      "name": "only things to know",
+      "checks": [
+        [
+          "age",
+          "info"
+        ]
+      ],
+      "score": null
+    },
+    {
+      "name": "all fine",
+      "checks": [
+        [
+          "title",
+          "good"
+        ],
+        [
+          "alt",
+          "good"
+        ]
+      ],
+      "score": 100
+    },
+    {
+      "name": "all bad",
+      "checks": [
+        [
+          "title",
+          "bad"
+        ],
+        [
+          "alt",
+          "bad"
+        ]
+      ],
+      "score": 0
+    },
+    {
+      "name": "weights",
+      "checks": [
+        [
+          "title",
+          "good"
+        ],
+        [
+          "description",
+          "bad"
+        ],
+        [
+          "alt",
+          "warn"
+        ]
+      ],
+      "score": 44
+    },
+    {
+      "name": "rounds half up",
+      "checks": [
+        [
+          "title",
+          "good"
+        ],
+        [
+          "keyword-title",
+          "bad"
+        ],
+        [
+          "links",
+          "warn"
+        ]
+      ],
+      "score": 50
+    },
+    {
+      "name": "rounds",
+      "checks": [
+        [
+          "length",
+          "good"
+        ],
+        [
+          "description",
+          "bad"
+        ],
+        [
+          "age",
+          "info"
+        ]
+      ],
+      "score": 43
+    }
+  ]
+}

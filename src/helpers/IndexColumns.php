@@ -55,7 +55,7 @@ final class IndexColumns
             'title' => $row['titleSource'] === 'own' ? Html::encode($row['title']) : $quiet($row['title']),
             'description' => match ($row['descriptionSource']) {
                 'own' => Html::encode($row['description']),
-                'default' => $quiet($row['description']),
+                'default', 'summary' => $quiet($row['description']),
                 default => $quiet(Craft::t('quick-seo', 'Missing')),
             },
             'visibility' => match (true) {

@@ -11,6 +11,7 @@
 {% set tabs = {
   search: 'Search'|t('quick-seo'),
   social: 'Social'|t('quick-seo'),
+  checks: 'Checks'|t('quick-seo'),
   advanced: 'Advanced'|t('quick-seo'),
 } %}
 {% set yes = 'Yes'|t('quick-seo') %}
@@ -18,10 +19,12 @@
 {# Craft stores “noindex”, but people decide whether a page is shown: `hides` values are asked the other way round. #}
 {% macro flag(value) %}{{ value is same as(null) ? '' : (value ? '1' : '0') }}{% endmacro %}
 
-<quick-seo-field class="qs qs-field" data-config="{{ preview|json_encode }}" data-noindex="{{ preview.noindex ? 1 : 0 }}">
+<quick-seo-field class="qs qs-field" data-config="{{ preview|json_encode }}" data-rules="{{ rules|json_encode }}" data-analysis="{{ analysis|json_encode }}" data-element="{{ element.id }}" data-site="{{ element.siteId }}" data-noindex="{{ preview.noindex ? 1 : 0 }}">
+  {# The script puts it next to the field's name. #}
+  <span class="qs-status qs-field-score" data-score hidden>{{ ui.icon('good', 14) }}{{ ui.icon('warn', 14) }}{{ ui.icon('bad', 14) }}<span class="qs-hidden">{{ 'SEO score'|t('quick-seo') }}: </span><strong></strong> <span data-label></span></span>
   <div class="qs-tabs" role="tablist" aria-label="{{ 'SEO'|t('quick-seo') }}">
     {% for key, label in tabs %}
-      <button type="button" role="tab" id="{{ name }}-tab-{{ key }}" aria-selected="{{ key == selectedTab ? 'true' : 'false' }}">{{ label }}</button>
+      <button type="button" role="tab" id="{{ name }}-tab-{{ key }}" aria-selected="{{ key == selectedTab ? 'true' : 'false' }}">{{ label }}{% if key == 'checks' %}<span class="qs-badge" data-badge hidden><span aria-hidden="true"></span><span class="qs-hidden"></span></span>{% endif %}</button>
     {% endfor %}
   </div>
 
@@ -126,6 +129,26 @@
           selectionLabel: 'Choose another image'|t('quick-seo'),
         }) }}
       </div>
+    </div>
+  </div>
+
+  <div role="tabpanel" aria-labelledby="{{ name }}-tab-checks" hidden="until-found">
+    <div class="qs-panel" data-checks>
+      <p data-summary></p>
+      {% for key, label in {
+        fix: 'To fix'|t('quick-seo'),
+        others: 'Other keywords'|t('quick-seo'),
+        know: 'Good to know'|t('quick-seo'),
+        fine: 'Fine'|t('quick-seo'),
+      } %}
+        <section data-group="{{ key }}" hidden>
+          <h2>{{ label }}</h2>
+          <ul class="qs-checks"></ul>
+        </section>
+      {% endfor %}
+      <template>
+        <li>{{ ui.icon('good') }}{{ ui.icon('warn') }}{{ ui.icon('bad') }}{{ ui.icon('info') }}<div><strong></strong><span data-detail></span></div></li>
+      </template>
     </div>
   </div>
 

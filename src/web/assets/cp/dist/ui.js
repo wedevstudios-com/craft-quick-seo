@@ -67,8 +67,8 @@ export function setUpTabs(root, signal) {
  *
  * @param {Element} meter What the `meter` macro printed
  */
-export function updateMeter(meter, text, font, limit, strings) {
-  const width = measure(text, font);
+export function updateMeter(meter, text, size, limit, strings) {
+  const width = measure(text, size);
   const state = text === '' ? 'none' : (width > limit ? 'warn' : 'good');
   meter.dataset.state = state;
   meter.style.setProperty('--qs-used', `${Math.min(100, width / limit * 100)}%`);
@@ -86,7 +86,8 @@ export function setUpChips(root, strings, signal) {
   const list = root.querySelector('ul');
   const max = Number(root.dataset.max);
   const isDisabled = input.disabled;
-  let items = input.value.split(',').map(item => item.trim()).filter(Boolean);
+  const parse = () => input.value.split(',').map(item => item.trim()).filter(Boolean);
+  let items = parse();
 
   const draw = () => {
     list.replaceChildren(...items.map((item, i) => {
@@ -137,7 +138,18 @@ export function setUpChips(root, strings, signal) {
       save(items.slice(0, -1));
     }
   }, { signal });
-  typing.addEventListener('blur', add, { signal });
+  // Only when someone goes elsewhere, not when Craft takes the input off the page to put a new one there.
+  typing.addEventListener('blur', () => setTimeout(() => typing.isConnected && add()), { signal });
   root.addEventListener('click', event => event.target === root && typing.focus(), { signal });
   draw();
+
+  return {
+    /** Shows what the input has now, after something else than this changed it. */
+    read() {
+      if (parse().join() !== items.join()) {
+        items = parse();
+        draw();
+      }
+    },
+  };
 }

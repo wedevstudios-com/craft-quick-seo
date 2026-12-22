@@ -27,10 +27,20 @@
   & h2, & h3 { margin: 0; font-size: 1em; font-weight: 700; line-height: 1.4; }
 }
 
+/* Colours for what the field's script puts next to the field's name. */
+:is(.heading, craft-field) > .qs-field-score {
+  --qs-good: light-dark(#0b6b4c, #7fe0b6);
+  --qs-good-bg: light-dark(#dcf3ea, #173a2d);
+  --qs-warn: light-dark(#8a4b00, #f3cc6b);
+  --qs-warn-bg: light-dark(#fdf0d5, #40310f);
+  --qs-bad: light-dark(#a81d13, #ffaba2);
+  --qs-bad-bg: light-dark(#fde6e3, #4a1f1b);
+}
+
 /* States: an icon and a word say it, the colour only helps. */
-.qs [data-state="good"], .qs[data-state="good"] { --qs-state: var(--qs-good); --qs-state-bg: var(--qs-good-bg); }
-.qs [data-state="warn"] { --qs-state: var(--qs-warn); --qs-state-bg: var(--qs-warn-bg); }
-.qs [data-state="bad"] { --qs-state: var(--qs-bad); --qs-state-bg: var(--qs-bad-bg); }
+.qs [data-state="good"], .qs[data-state="good"], .qs-field-score[data-state="good"] { --qs-state: var(--qs-good); --qs-state-bg: var(--qs-good-bg); }
+.qs [data-state="warn"], .qs-field-score[data-state="warn"] { --qs-state: var(--qs-warn); --qs-state-bg: var(--qs-warn-bg); }
+.qs [data-state="bad"], .qs-field-score[data-state="bad"] { --qs-state: var(--qs-bad); --qs-state-bg: var(--qs-bad-bg); }
 .qs [data-state="info"], .qs [data-state="none"] { --qs-state: var(--qs-muted); --qs-state-bg: var(--qs-tag); }
 
 .qs-status {
@@ -316,6 +326,53 @@
   & li { display: flex; align-items: flex-start; gap: 6px; margin: 0; }
   & svg { margin-block-start: 2px; color: var(--qs-state); }
 }
+
+/* The score is moved next to the field's name, out of the field's own styles. */
+.qs-hidden { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; clip-path: inset(50%); white-space: nowrap; }
+.qs-field-score { margin-inline-start: auto; }
+.qs-field > .qs-field-score { margin-block-end: 6px; }
+:is(.qs-field-score, .qs-checks > li):not([data-state="good"]) [data-qs-icon="good"],
+:is(.qs-field-score, .qs-checks > li):not([data-state="warn"]) [data-qs-icon="warn"],
+:is(.qs-field-score, .qs-checks > li):not([data-state="bad"]) [data-qs-icon="bad"],
+.qs-checks > li:not([data-state="info"]) [data-qs-icon="info"] { display: none; }
+
+.qs-badge {
+  min-inline-size: 20px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--qs-state-bg);
+  color: var(--qs-state);
+  font-size: .86em;
+  line-height: 1.4;
+  text-align: center;
+}
+
+[data-checks] {
+  & > p { margin: 0; }
+  & section { display: grid; gap: 4px; }
+}
+
+.qs-checks {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & > li { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding-block: 5px; }
+  & > li > svg { margin-block-start: 2px; color: var(--qs-state); }
+  & > li > div { display: grid; justify-items: start; gap: 2px; min-inline-size: 0; overflow-wrap: anywhere; }
+  & strong { font-weight: 400; }
+  & span { color: var(--qs-muted); }
+  & button { min-block-size: 24px; padding: 0; border: 0; background: none; color: var(--qs-link); font: inherit; cursor: pointer; }
+  & button:hover { text-decoration: underline; }
+  & button:focus-visible { outline: 2px solid var(--qs-link); outline-offset: 2px; border-radius: 2px; }
+}
+
+[data-group="fix"] .qs-checks {
+  & > li { padding-block: 12px; border-block-end: 1px solid var(--qs-line); }
+  & strong { font-weight: 700; }
+}
+[data-group="others"] .qs-checks strong { font-weight: 700; }
 
 .qs-more > summary { inline-size: fit-content; padding-block: 4px; color: var(--qs-link); cursor: pointer; }
 

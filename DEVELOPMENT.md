@@ -46,6 +46,16 @@ three sites in two languages, sections, nested entries with and without URLs, im
   stop the others.
 - The control panel's scripts are ES modules without a build step. `text.js` fills in placeholders like
   `services/Placeholders` does; `tests/fixtures/placeholders.json` holds both to the same cases.
+- `analysis/` checks what a page says and how it's written. `Reader` takes the text from the element's fields,
+  `TextChecks` and `SearchChecks` judge it, `Report` turns that into a score. PHP runs all checks, so every page has
+  a stored score without anyone opening it. In the browser, `analysis.js` repeats only `SearchChecks`, which depend on
+  what's being typed; the rest comes from `quick-seo/analysis/page` after each autosave.
+  `tests/fixtures/analysis.json` holds both to the same results, and a test compares the stored scores of all seed
+  pages with those the field shows.
+- A check only runs when the entry's fields let someone pass it: no advice about links in an entry without rich text.
+  What depends on a language is in `src/data/languages`. Other languages get the checks that need none of it.
+- Search results cut titles off by width, so letters are measured with `src/data/letter-widths.json` (and the same table
+  in `letter-widths.js`), not with the fonts a computer happens to have.
 - The plugin registers no element types and never evaluates Twig from stored data.
 
 ## Things to know
@@ -58,3 +68,6 @@ three sites in two languages, sections, nested entries with and without URLs, im
   until they are saved again, and get a redirect then.
 - The control panel adds `site` to its requests by itself, so a list's own filter needs another name. A form field
   called `redirect` is where Craft goes after saving.
+- Craft 6 replaces the markup of the SEO field after each autosave that changes it, also while someone types.
+  `field.js` hands the open tab, the focus and what's half typed over to the field that takes its place.
+- Craft 5 tells scripts about saved drafts with `Craft.ElementEditor`'s `afterSaveDraft`; Craft 6's entry page doesn't.

@@ -189,8 +189,7 @@ class Pages extends Component
             'description' => $description,
             'descriptionSource' => match (true) {
                 $written !== '' => $value->description !== null ? 'own' : 'default',
-                $description !== '' => 'content',
-                default => 'none',
+                default => $this->contentSource($element, $description),
             },
         ];
     }
@@ -272,6 +271,21 @@ class Pages extends Component
         }
 
         return Text::truncate($text, self::DESCRIPTION_LENGTH);
+    }
+
+    /**
+     * Where {@see contentDescription()} found its text: a `summary` was written to describe the page, other
+     * `content` wasn't.
+     *
+     * @return 'summary'|'content'|'none'
+     */
+    public function contentSource(ElementInterface $element, string $description): string
+    {
+        return match (true) {
+            $description === '' => 'none',
+            Plugin::getInstance()->getContent()->summary($element) !== '' => 'summary',
+            default => 'content',
+        };
     }
 
     /**

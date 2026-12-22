@@ -46,6 +46,7 @@ use wedevstudios\quickseo\integrations\Blitz;
 use wedevstudios\quickseo\models\Settings;
 use wedevstudios\quickseo\schema\ProductItem;
 use wedevstudios\quickseo\services\Alternates;
+use wedevstudios\quickseo\services\Analysis;
 use wedevstudios\quickseo\services\Breadcrumbs;
 use wedevstudios\quickseo\services\Caches;
 use wedevstudios\quickseo\services\Content;
@@ -104,6 +105,7 @@ class Plugin extends BasePlugin
         return [
             'components' => [
                 'alternates' => Alternates::class,
+                'analysis' => Analysis::class,
                 'breadcrumbs' => Breadcrumbs::class,
                 'caches' => Caches::class,
                 'content' => Content::class,
@@ -164,6 +166,11 @@ class Plugin extends BasePlugin
     public function getAlternates(): Alternates
     {
         return $this->get('alternates');
+    }
+
+    public function getAnalysis(): Analysis
+    {
+        return $this->get('analysis');
     }
 
     public function getBreadcrumbs(): Breadcrumbs
@@ -386,9 +393,13 @@ class Plugin extends BasePlugin
         $changed = static function(ElementEvent $event): void {
             self::getInstance()->getBreadcrumbs()->handleChange($event->element);
             self::getInstance()->getPageIndex()->noteChange($event->element);
+            self::getInstance()->getPageIndex()->noteAsset($event->element, true);
             self::getInstance()->getSitemaps()->noteAsset($event->element, true);
         };
-        ClassEvents::on(Elements::class, Elements::EVENT_BEFORE_SAVE_ELEMENT, static fn(ElementEvent $event) => self::getInstance()->getSitemaps()->noteAsset($event->element, false));
+        ClassEvents::on(Elements::class, Elements::EVENT_BEFORE_SAVE_ELEMENT, static function(ElementEvent $event): void {
+            self::getInstance()->getPageIndex()->noteAsset($event->element, false);
+            self::getInstance()->getSitemaps()->noteAsset($event->element, false);
+        });
         // When it's deleted for good, its rows in the index go with it.
         ClassEvents::on(Elements::class, Elements::EVENT_BEFORE_DELETE_ELEMENT, static fn(ElementEvent $event) => self::getInstance()->getPageIndex()->handleDelete($event->element));
         foreach ([Elements::EVENT_AFTER_SAVE_ELEMENT, Elements::EVENT_AFTER_UPDATE_SLUG_AND_URI, Elements::EVENT_AFTER_DELETE_ELEMENT, Elements::EVENT_AFTER_RESTORE_ELEMENT] as $name) {
@@ -451,6 +462,7 @@ class Plugin extends BasePlugin
         // Project config changes to a site don't always clear Craft's caches; the plugin's hold its name and language.
         ClassEvents::on(Sites::class, Sites::EVENT_AFTER_SAVE_SITE, static function(): void {
             self::getInstance()->getCaches()->invalidateAll();
+            self::getInstance()->getAnalysis()->forgetSites();
             self::getInstance()->getPageIndex()->rebuild();
         });
     }

@@ -47,10 +47,20 @@ it('lists the pages of each site', function() {
 });
 
 it('knows where titles and descriptions come from', function() {
+    expect(indexRow('launch'))->toMatchArray(['description' => 'Six new city bikes are in the shop.', 'descriptionSource' => 'summary'])
+        ->and(found(['filter' => 'no-description']))->toContain('History')->not->toContain('Spring launch');
     expect(indexRow('history'))->toMatchArray(['titleSource' => 'default', 'descriptionSource' => 'content', 'noindex' => false, 'inSitemap' => true]);
 
     setSeo('history', ['title' => 'Our story', 'description' => 'How it all began.', 'noindex' => true]);
     expect(indexRow('history'))->toMatchArray(['title' => 'Our story', 'titleSource' => 'own', 'description' => 'How it all began.', 'descriptionSource' => 'own', 'noindex' => true, 'inSitemap' => false]);
+});
+
+it('finds pages with a poor score, and not all that could be better', function() {
+    Db::update(Table::PAGES, ['score' => PageIndex::FAIR_SCORE], ['siteId' => SeedProject::siteId('default')]);
+    Db::update(Table::PAGES, ['score' => PageIndex::FAIR_SCORE - 1], ['siteId' => SeedProject::siteId('default'), 'elementId' => SeedProject::element('history')->id]);
+
+    expect(found(['filter' => 'low-score']))->toBe(['History'])
+        ->and(pageIndex()->counts(SeedProject::siteId('default'))['low-score'])->toBe(1);
 });
 
 it('finds pages without a description, hidden pages and pages with the same title', function() {
@@ -60,11 +70,11 @@ it('finds pages without a description, hidden pages and pages with the same titl
     setSeo('history', ['title' => 'Same title', 'noindex' => true]);
     indexAll();
 
-    expect(found(['filter' => 'no-description']))->toContain('Team', 'History')->not->toContain('About us')
+    expect(found(['filter' => 'no-description']))->toContain('History')->not->toContain('About us')
         ->and(found(['filter' => 'hidden']))->toBe(['History'])
         // What search engines can't see doesn't compete.
         ->and(array_values(array_diff(found(['filter' => 'same-title']), ['News'])))->toEqualCanonicalizing(['About us', 'Team'])
-        ->and(pageIndex()->counts(SeedProject::siteId('default')))->toMatchArray(['hidden' => 1, 'same-title' => $before + 2, 'low-score' => 0, 'scored' => 0]);
+        ->and(pageIndex()->counts(SeedProject::siteId('default')))->toMatchArray(['hidden' => 1, 'same-title' => $before + 2, 'scored' => pageIndex()->counts(SeedProject::siteId('default'))['all']]);
 });
 
 it('searches names, addresses and search titles', function() {

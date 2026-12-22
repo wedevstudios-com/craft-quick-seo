@@ -1,5 +1,5 @@
 /** The defaults screens: buttons for placeholders, a live example, and the fields of the chosen type. */
-import { DESCRIPTION_FONT, TITLE_FONT, fit, render } from './text.js';
+import { DESCRIPTION_SIZE, TITLE_SIZE, fit, render } from './text.js';
 import { updateMeter } from './ui.js';
 
 class QuickSeoDefaults extends HTMLElement {
@@ -112,10 +112,10 @@ class QuickSeoDefaults extends HTMLElement {
     const description = text('description') || contentDescription;
 
     this.#show('place', this.example.place);
-    this.#show('title', fit(title, TITLE_FONT, limits.title));
-    this.#show('description', fit(description, DESCRIPTION_FONT, limits.description));
-    updateMeter(this.querySelector('[data-meter="title"]'), title, TITLE_FONT, limits.title, strings);
-    updateMeter(this.querySelector('[data-meter="description"]'), description, DESCRIPTION_FONT, limits.description, strings);
+    this.#show('title', fit(title, TITLE_SIZE, limits.title));
+    this.#show('description', fit(description, DESCRIPTION_SIZE, limits.description));
+    updateMeter(this.querySelector('[data-meter="title"]'), title, TITLE_SIZE, limits.title, strings);
+    updateMeter(this.querySelector('[data-meter="description"]'), description, DESCRIPTION_SIZE, limits.description, strings);
     this.querySelector('[data-written-note]').hidden = !isWritten.title && !isWritten.description;
   }
 

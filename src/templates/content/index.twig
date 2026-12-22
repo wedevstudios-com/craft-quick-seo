@@ -15,7 +15,7 @@
 {# What a text came from and how long it is. The script keeps it up to date while someone types. #}
 {% macro facts(row, key) %}
   {%- import 'quick-seo/_ui.twig' as ui -%}
-  {%- set isDefault = row["#{key}Source"] == 'default' -%}
+  {%- set isDefault = row["#{key}Source"] in ['default', 'summary'] -%}
   {%- set isMissing = key == 'description' and row.descriptionSource in ['content', 'none'] -%}
   <span class="qs-facts" data-facts="{{ key }}">
     <strong data-unsaved hidden>{{ 'Not saved'|t('quick-seo') }}</strong>
@@ -111,7 +111,7 @@
             </td>
             <td data-heading="{{ 'Search description'|t('quick-seo') }}">
               {% if row.canEdit %}
-                <textarea class="text" rows="2" data-edit="description" placeholder="{{ row.descriptionSource == 'default' ? row.description : 'No description yet'|t('quick-seo') }}" aria-label="{{ 'Search description of “{page}”'|t('quick-seo', {page: row.name}) }}">{{ row.own.description }}</textarea>
+                <textarea class="text" rows="2" data-edit="description" placeholder="{{ row.descriptionSource in ['default', 'summary'] ? row.description : 'No description yet'|t('quick-seo') }}" aria-label="{{ 'Search description of “{page}”'|t('quick-seo', {page: row.name}) }}">{{ row.own.description }}</textarea>
                 {{ self.facts(row, 'description') }}
               {% elseif row.descriptionSource in ['content', 'none'] %}
                 <span class="qs-missing" data-state="warn">{{ ui.icon('warn', 13) }} {{ 'Missing'|t('quick-seo') }}</span>

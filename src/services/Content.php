@@ -41,6 +41,23 @@ class Content extends Component
     }
 
     /**
+     * What someone wrote into an element's summary field; empty when it has none.
+     */
+    public function summary(ElementInterface $element): string
+    {
+        foreach ($this->fieldsOf($element) as $field) {
+            if ($this->isSummary($field) && $this->isText($field)) {
+                $text = $this->textOf($element->getFieldValue($field->handle), $field);
+                if ($text !== '') {
+                    return $text;
+                }
+            }
+        }
+
+        return '';
+    }
+
+    /**
      * The image to show an element with, which social networks can read.
      */
     public function firstImage(ElementInterface $element): ?Asset
@@ -226,15 +243,11 @@ class Content extends Component
 
     private function findText(ElementInterface $element, int $depth): string
     {
-        $fields = $this->fieldsOf($element);
-        foreach ($fields as $field) {
-            if (preg_match(self::SUMMARY_HANDLES, (string)$field->handle) && $this->isText($field)) {
-                $text = $this->textOf($element->getFieldValue($field->handle), $field);
-                if ($text !== '') {
-                    return $text;
-                }
-            }
+        $summary = $this->summary($element);
+        if ($summary !== '') {
+            return $summary;
         }
+        $fields = $this->fieldsOf($element);
         foreach ($fields as $field) {
             if ($this->isText($field)) {
                 $text = $this->textOf($element->getFieldValue($field->handle), $field);
@@ -293,10 +306,10 @@ class Content extends Component
      *
      * @return ElementInterface[]
      */
-    private function ownNested(ElementInterface $element, FieldInterface $field): array
+    public function ownNested(ElementInterface $element, FieldInterface $field, int $limit = self::MAX_NESTED): array
     {
         return array_filter(
-            $this->nestedIn($element->getFieldValue($field->handle)),
+            $this->nestedIn($element->getFieldValue($field->handle), $limit),
             static fn(ElementInterface $nested): bool => $nested->uri === null,
         );
     }
@@ -313,6 +326,14 @@ class Content extends Component
         }
 
         return null;
+    }
+
+    /**
+     * Whether a field is named like one for a short summary.
+     */
+    public function isSummary(FieldInterface $field): bool
+    {
+        return (bool)preg_match(self::SUMMARY_HANDLES, (string)$field->handle);
     }
 
     /**

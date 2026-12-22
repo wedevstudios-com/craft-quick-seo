@@ -23,7 +23,7 @@ use wedevstudios\quickseo\schema\Values;
  */
 class Schemas extends Component
 {
-    private const ARTICLES = ['Article', 'NewsArticle', 'BlogPosting'];
+    public const ARTICLES = ['Article', 'NewsArticle', 'BlogPosting'];
 
     /**
      * @return array<int, array<string, mixed>>

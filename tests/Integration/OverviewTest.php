@@ -91,6 +91,10 @@ it('adds the SEO field to entry types that miss it', function() {
 });
 
 it('has dashboard widgets for people who may see the overview', function() {
+    $launch = SeedProject::element('launch');
+    $launch->setFieldValue('qsSummary', '');
+    SeedProject::save($launch);
+    indexAll();
     Craft::$app->getUser()->setIdentity(savedUserWith('nobody', 'accessCp'));
     expect(OverviewWidget::isSelectable())->toBeFalse()
         ->and((new OverviewWidget())->getBodyHtml())->toContain('don’t have permission');
