@@ -209,8 +209,8 @@ class Pages extends Component
     {
         $plugin = Plugin::getInstance();
         $identity = $plugin->getIdentities()->get($siteId);
-        $image ??= $identity->socialImage !== null ? $this->asset($identity->socialImage, $siteId) : null;
         $picture = $image !== null ? $this->picture($image, $siteId) : null;
+        $picture ??= $identity->socialImage !== null ? $this->sitePicture($identity->socialImage, $siteId) : null;
         $language = (string)Craft::$app->getSites()->getSiteById($siteId)?->language;
 
         return [
@@ -226,6 +226,20 @@ class Pages extends Component
             'xSite' => $identity->xHandle,
             'fediverseCreator' => $identity->fediverseHandle,
         ];
+    }
+
+    /**
+     * The site's own image, for pages without one.
+     *
+     * @return array{url: string, width: ?int, height: ?int, alt: string, id: int}|null
+     */
+    private function sitePicture(int $assetId, int $siteId): ?array
+    {
+        return Plugin::getInstance()->getCaches()->remember("site-image:$siteId:$assetId", function() use ($assetId, $siteId): ?array {
+            $asset = $this->asset($assetId, $siteId);
+
+            return $asset !== null ? $this->picture($asset, $siteId) : null;
+        });
     }
 
     private function socialImage(ElementInterface $element, SeoValue $value, DefaultValues $defaults): ?Asset
@@ -262,7 +276,7 @@ class Pages extends Component
      *
      * @return array{url: string, width: ?int, height: ?int, alt: string, id: int}|null
      */
-    private function picture(Asset $asset, int $siteId): ?array
+    public function picture(Asset $asset, int $siteId): ?array
     {
         // A query only notes what kind of assets it looked for; this page depends on this one.
         Craft::$app->getElements()->collectCacheInfoForElement($asset);
@@ -295,7 +309,7 @@ class Pages extends Component
     /**
      * The URL of one page of a list, as Craft's pagination makes it.
      */
-    private function pageUrl(string $url, int $page): string
+    public function pageUrl(string $url, int $page): string
     {
         if ($page < 2 || $url === '') {
             return $url;

@@ -1,0 +1,68 @@
+<?php
+
+namespace wedevstudios\quickseo\integrations;
+
+use Craft;
+use putyourlightson\blitz\Blitz as BlitzPlugin;
+use wedevstudios\quickseo\fields\SeoField;
+use wedevstudios\quickseo\models\PageSeo;
+use wedevstudios\quickseo\Plugin;
+use wedevstudios\quickseo\services\Caches;
+use wedevstudios\quickseo\services\CurrentPage;
+use yii\base\Event;
+
+/**
+ * Keeps Blitz's static pages up to date. Blitz follows the elements and fields a page's template reads, but not
+ * the plugin's settings, nor what the plugin has cached itself.
+ */
+final class Blitz
+{
+    private static bool $refreshing = false;
+
+    public static function register(): void
+    {
+        if (!class_exists(BlitzPlugin::class)) {
+            return;
+        }
+        Event::on(Caches::class, Caches::EVENT_AFTER_INVALIDATE_ALL, static function(): void {
+            if (self::plugin() === null || self::$refreshing) {
+                return;
+            }
+            // Once for each request, however many settings it saves.
+            self::$refreshing = true;
+            Craft::$app->onAfterRequest(static function(): void {
+                self::$refreshing = false;
+                self::plugin()?->refreshCache->refreshAll();
+            });
+        });
+        Event::on(CurrentPage::class, CurrentPage::EVENT_OUTPUT, static fn() => self::follow(Plugin::getInstance()->getCurrentPage()->seo()));
+    }
+
+    /**
+     * Tells Blitz what the page's tags are made of.
+     */
+    private static function follow(PageSeo $page): void
+    {
+        $data = self::plugin()?->generateCache->generateData;
+        $element = Plugin::getInstance()->getCurrentPage()->element();
+        if ($data === null || $element === null) {
+            return;
+        }
+        // Without a site it means every site: the page also lists its versions in other languages.
+        $data->addElementId((int)$element->id);
+        $layout = $element->getFieldLayout();
+        foreach ($layout?->getCustomFields() ?? [] as $field) {
+            $data->addElementIdsTrackField([(int)$element->id], $layout, $field->handle, $field instanceof SeoField ? null : $element->siteId);
+        }
+        if (($page->social['image']['id'] ?? 0) > 0) {
+            $data->addElementId($page->social['image']['id']);
+        }
+    }
+
+    private static function plugin(): ?BlitzPlugin
+    {
+        $plugin = Craft::$app->getPlugins()->getPlugin('blitz');
+
+        return $plugin instanceof BlitzPlugin ? $plugin : null;
+    }
+}

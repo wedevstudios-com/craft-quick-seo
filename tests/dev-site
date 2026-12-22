@@ -6,8 +6,8 @@
  * `qs-admin`, and `qs-editor` with some of the plugin's permissions. `remove` takes all of it away again.
  *
  * Usage: php tests/dev-site seed|remove craft5|craft6
- * The sites are found at ../.. and ../../craft6, or at QS_CRAFT5_ROOT and QS_CRAFT6_ROOT. The users'
- * passwords come from QS_DEV_PASSWORD in tests/.env.
+ * The sites are found at ../.. and ../../craft6, or at QS_CRAFT5_ROOT (with its port in QS_DEV_PORT) and
+ * QS_CRAFT6_ROOT. The users' passwords come from QS_DEV_PASSWORD in tests/.env.
  */
 
 declare(strict_types=1);
@@ -27,7 +27,7 @@ if ($version === 'craft5') {
     $site = getenv('QS_CRAFT5_ROOT') ?: dirname($pluginRoot, 2);
     require $site . '/bootstrap.php';
     require CRAFT_VENDOR_PATH . '/craftcms/cms/bootstrap/console.php';
-    [$webPath, $templatePath, $port] = [$site . '/web', $site . '/templates', 8080];
+    [$webPath, $templatePath, $port] = [$site . '/web', $site . '/templates', (int)(getenv('QS_DEV_PORT') ?: 8080)];
 } else {
     $site = getenv('QS_CRAFT6_ROOT') ?: dirname($pluginRoot, 2) . '/craft6';
     [$webPath, $templatePath, $port] = [$site . '/public', $site . '/resources/views', 8081];

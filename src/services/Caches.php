@@ -12,6 +12,9 @@ use wedevstudios\quickseo\helpers\Compat;
  */
 class Caches extends Component
 {
+    /** After settings changed what every page says. For static caches that don't follow Craft's own caches. */
+    public const EVENT_AFTER_INVALIDATE_ALL = 'afterInvalidateAll';
+
     /** Tag on everything the plugin caches. */
     public const TAG = 'quick-seo';
 
@@ -38,11 +41,12 @@ class Caches extends Component
 
     /**
      * Forgets everything the plugin cached, and tells Craft that pages changed, which also clears template
-     * caches, Craft Cloud's edge cache and static caches such as Blitz.
+     * caches and Craft Cloud's edge cache. Other static caches can listen to the event.
      */
     public function invalidateAll(): void
     {
         Compat::invalidateTags([self::TAG]);
         Craft::$app->getElements()->invalidateAllCaches();
+        $this->trigger(self::EVENT_AFTER_INVALIDATE_ALL);
     }
 }

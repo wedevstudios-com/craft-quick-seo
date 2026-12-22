@@ -34,6 +34,62 @@ final class Types
     }
 
     /**
+     * What a page outputs.
+     */
+    public static function page(): ObjectType
+    {
+        return GqlEntityRegistry::getOrCreate('QuickSeoPage', static fn(): ObjectType => new ObjectType([
+            'name' => 'QuickSeoPage',
+            'description' => 'The search and social tags of a page.',
+            'fields' => [
+                'title' => ['type' => Type::string(), 'description' => 'The title.'],
+                'description' => ['type' => Type::string(), 'description' => 'The description.'],
+                'url' => ['type' => Type::string(), 'description' => 'The page’s URL.'],
+                'canonical' => ['type' => Type::string(), 'description' => 'The URL search engines should use.'],
+                'robots' => ['type' => Type::string(), 'description' => 'The content of the robots tag.'],
+                'noindex' => ['type' => Type::boolean(), 'description' => 'Whether the page stays out of search results.'],
+                'language' => ['type' => Type::string(), 'description' => 'The page’s language.'],
+                'alternates' => ['type' => Type::listOf(self::object('QuickSeoAlternate', 'The page in another language.', [
+                    'hreflang' => Type::string(),
+                    'url' => Type::string(),
+                ])), 'description' => 'The page in every language, this one included.'],
+                'social' => ['type' => self::object('QuickSeoSocial', 'What social networks show.', [
+                    'title' => Type::string(),
+                    'description' => Type::string(),
+                    'siteName' => Type::string(),
+                    'image' => self::object('QuickSeoImage', 'An image for social networks.', [
+                        'url' => Type::string(),
+                        'width' => Type::int(),
+                        'height' => Type::int(),
+                        'alt' => Type::string(),
+                    ]),
+                ]), 'description' => 'What social networks show.'],
+                'tags' => ['type' => Type::listOf(self::object('QuickSeoTag', 'A tag for the page’s head.', [
+                    'tag' => Type::string(),
+                    'attributes' => Type::listOf(self::object('QuickSeoTagAttribute', 'An attribute of a tag.', [
+                        'name' => Type::string(),
+                        'value' => Type::string(),
+                    ])),
+                    'content' => Type::string(),
+                ])), 'description' => 'Every tag for the page’s head, in order.'],
+                'html' => ['type' => Type::string(), 'description' => 'The same tags as HTML.'],
+            ],
+        ]));
+    }
+
+    /**
+     * @param array<string, Type> $fields
+     */
+    private static function object(string $name, string $description, array $fields): ObjectType
+    {
+        return GqlEntityRegistry::getOrCreate($name, static fn(): ObjectType => new ObjectType([
+            'name' => $name,
+            'description' => $description,
+            'fields' => $fields,
+        ]));
+    }
+
+    /**
      * @return array<string, array<string, mixed>>
      */
     private static function valueFields(): array

@@ -69,6 +69,14 @@ abstract class IntegrationTestCase extends TestCase
     private static function forgetCachedData(): void
     {
         Craft::$app->getCache()->flush();
+        self::settleCaches();
+    }
+
+    /**
+     * Clears what changes in this test's transaction should clear: Craft 6 waits for a commit that never comes.
+     */
+    public static function settleCaches(): void
+    {
         if (CraftApp::isCraft6()) {
             app(\CraftCms\Cms\Cache\CacheInvalidator::class)->invalidatePendingTags();
         }

@@ -15,6 +15,7 @@ use craft\events\RegisterComponentTypesEvent;
 use craft\events\RegisterUrlRulesEvent;
 use craft\events\RegisterUserPermissionsEvent;
 use craft\events\SectionEvent;
+use craft\events\TemplateEvent;
 use craft\helpers\UrlHelper;
 use craft\services\Categories;
 use craft\services\Entries;
@@ -22,20 +23,31 @@ use craft\services\Fields;
 use craft\services\ProjectConfig;
 use craft\services\Sites;
 use craft\services\UserPermissions;
+use craft\web\twig\variables\CraftVariable;
 use craft\web\UrlManager;
+use craft\web\View;
 use wedevstudios\quickseo\elements\Asset;
 use wedevstudios\quickseo\fields\FieldInterface;
 use wedevstudios\quickseo\fields\SeoField;
+use wedevstudios\quickseo\gql\Schema as GqlSchema;
 use wedevstudios\quickseo\helpers\ClassEvents;
+use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\Permissions;
+use wedevstudios\quickseo\helpers\Requests;
+use wedevstudios\quickseo\integrations\Blitz;
 use wedevstudios\quickseo\models\Settings;
 use wedevstudios\quickseo\services\Alternates;
 use wedevstudios\quickseo\services\Caches;
 use wedevstudios\quickseo\services\Content;
+use wedevstudios\quickseo\services\CurrentPage;
 use wedevstudios\quickseo\services\Defaults;
+use wedevstudios\quickseo\services\Head;
 use wedevstudios\quickseo\services\Identities;
+use wedevstudios\quickseo\services\Inspector;
 use wedevstudios\quickseo\services\Pages;
 use wedevstudios\quickseo\services\Placeholders;
+use wedevstudios\quickseo\variables\QuickSeoVariable;
+use yii\base\Event;
 
 /**
  * Quick SEO plugin.
@@ -67,8 +79,11 @@ class Plugin extends BasePlugin
                 'alternates' => Alternates::class,
                 'caches' => Caches::class,
                 'content' => Content::class,
+                'currentPage' => CurrentPage::class,
                 'defaults' => Defaults::class,
+                'head' => Head::class,
                 'identities' => Identities::class,
+                'inspector' => Inspector::class,
                 'pages' => Pages::class,
                 'placeholders' => Placeholders::class,
             ],
@@ -91,6 +106,9 @@ class Plugin extends BasePlugin
 
         $this->registerFieldType();
         $this->registerProjectConfigHandlers();
+        $this->registerHeadOutput();
+        GqlSchema::register();
+        Blitz::register();
         $this->registerPermissions();
         $this->registerCpRoutes();
     }
@@ -115,9 +133,24 @@ class Plugin extends BasePlugin
         return $this->get('defaults');
     }
 
+    public function getCurrentPage(): CurrentPage
+    {
+        return $this->get('currentPage');
+    }
+
+    public function getHead(): Head
+    {
+        return $this->get('head');
+    }
+
     public function getIdentities(): Identities
     {
         return $this->get('identities');
+    }
+
+    public function getInspector(): Inspector
+    {
+        return $this->get('inspector');
     }
 
     public function getPages(): Pages
@@ -168,6 +201,7 @@ class Plugin extends BasePlugin
         $items = [];
         if (Permissions::can(Permissions::VIEW_OVERVIEW)) {
             $items['overview'] = ['label' => Craft::t(self::HANDLE, 'Overview'), 'url' => 'quick-seo'];
+            $items['inspector'] = ['label' => Craft::t(self::HANDLE, 'Page inspector'), 'url' => 'quick-seo/inspector'];
         }
         if (Permissions::can(Permissions::MANAGE_SETTINGS)) {
             $items['settings'] = ['label' => Craft::t(self::HANDLE, 'Settings'), 'url' => 'quick-seo/settings'];
@@ -180,6 +214,27 @@ class Plugin extends BasePlugin
     {
         ClassEvents::on(Fields::class, Fields::EVENT_REGISTER_FIELD_TYPES, static function(RegisterComponentTypesEvent $event): void {
             $event->types[] = SeoField::class;
+        });
+    }
+
+    private function registerHeadOutput(): void
+    {
+        ClassEvents::on(CraftVariable::class, CraftVariable::EVENT_INIT, static function(Event $event): void {
+            /** @var CraftVariable $variable */
+            $variable = $event->sender;
+            $variable->set('quickSeo', QuickSeoVariable::class);
+        });
+        ClassEvents::on(View::class, View::EVENT_AFTER_RENDER_PAGE_TEMPLATE, static function(TemplateEvent $event): void {
+            if ($event->templateMode !== View::TEMPLATE_MODE_SITE || !Requests::isSite()) {
+                return;
+            }
+            $plugin = self::getInstance();
+            if (!$plugin->getHead()->isIndexable()) {
+                Compat::setHeader('X-Robots-Tag', 'noindex, nofollow');
+            }
+            if ($plugin->getSettings()->automaticHead) {
+                $event->output = $plugin->getHead()->inject($event->output, Craft::$app->getResponse()->getStatusCode());
+            }
         });
     }
 
@@ -244,6 +299,7 @@ class Plugin extends BasePlugin
             UrlManager::EVENT_REGISTER_CP_URL_RULES,
             static function(RegisterUrlRulesEvent $event): void {
                 $event->rules['quick-seo'] = 'quick-seo/overview/index';
+                $event->rules['quick-seo/inspector'] = 'quick-seo/inspector/index';
                 $event->rules['quick-seo/settings'] = 'quick-seo/settings/index';
             }
         );

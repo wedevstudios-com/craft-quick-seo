@@ -1,0 +1,97 @@
+{% import '_includes/forms.twig' as forms %}
+
+<form method="get" action="{{ cpUrl('quick-seo/inspector') }}">
+  {{ forms.textField({
+    label: 'Page URL'|t('quick-seo'),
+    instructions: 'The full address of a page of this site. It’s opened as a visitor would open it.'|t('quick-seo'),
+    id: 'url',
+    name: 'url',
+    value: url,
+    type: 'url',
+    placeholder: siteUrl(),
+    required: true,
+  }) }}
+  <button type="submit" class="btn submit">{{ 'Inspect'|t('quick-seo') }}</button>
+</form>
+
+{% if result %}
+  <hr>
+  {% if result.error %}
+    <p class="error" role="alert">{{ result.error }}</p>
+  {% endif %}
+
+  {% if result.redirect %}
+    <p>{{ 'Redirects to {url}'|t('quick-seo', {url: result.redirect}) }}</p>
+  {% endif %}
+
+  {% if result.issues %}
+    <h2>{{ 'Findings'|t('quick-seo') }}</h2>
+    <ul class="bullets">
+      {% for issue in result.issues %}
+        <li{% if issue.level == 'error' %} class="error"{% elseif issue.level == 'warning' %} class="warning"{% endif %}>{{ issue.message }}</li>
+      {% endfor %}
+    </ul>
+  {% elseif result.status %}
+    <p>{{ 'Nothing to fix: the page says what Quick SEO says.'|t('quick-seo') }}</p>
+  {% endif %}
+
+  {% if result.page %}
+    {% set page = result.page %}
+    <h2>{{ 'What Quick SEO says'|t('quick-seo') }}</h2>
+    <table class="data fullwidth">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'Tag'|t('quick-seo') }}</th>
+          <th scope="col">{{ 'Value'|t('quick-seo') }}</th>
+          <th scope="col">{{ 'Comes from'|t('quick-seo') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in [
+          {label: 'Title'|t('quick-seo'), value: page.title, source: result.sources.title},
+          {label: 'Description'|t('quick-seo'), value: page.description, source: result.sources.description},
+          {label: 'Robots'|t('quick-seo'), value: page.robotsContent(), source: result.sources.robots},
+          {label: 'Canonical URL'|t('quick-seo'), value: page.canonical, source: result.sources.canonical},
+          {label: 'Social image'|t('quick-seo'), value: page.social.image.url ?? null, source: result.sources.socialImage},
+        ] %}
+          <tr>
+            <th scope="row">{{ row.label }}</th>
+            <td style="overflow-wrap: anywhere">{{ row.value ?: '–' }}</td>
+            <td>{{ row.value ? sourceLabels[row.source] ?? row.source : '' }}</td>
+          </tr>
+        {% endfor %}
+        {% for alternate in page.alternates %}
+          <tr>
+            <th scope="row">{{ 'Language {code}'|t('quick-seo', {code: alternate.hreflang}) }}</th>
+            <td style="overflow-wrap: anywhere">{{ alternate.url }}</td>
+            <td>{{ 'The site’s language'|t('quick-seo') }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+
+  {% if result.tags %}
+    <h2>{{ 'What the page sends'|t('quick-seo') }}</h2>
+    <table class="data fullwidth">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'Tag'|t('quick-seo') }}</th>
+          <th scope="col">{{ 'Value'|t('quick-seo') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tag in result.tags %}
+          {% set attributes = tag.attributes %}
+          <tr>
+            <th scope="row"><code>{{ tag.tag }}{{ attributes.name ?? attributes.property ?? attributes.rel ?? attributes.type ?? false ? ' ' ~ (attributes.name ?? attributes.property ?? attributes.rel ?? attributes.type) }}</code></th>
+            <td style="overflow-wrap: anywhere">
+              {%- if tag.content %}{{ tag.content|slice(0, 1000) }}
+              {%- else %}{{ attributes.content ?? attributes.href ?? attributes.src ?? attributes.charset ?? '' }}{{ attributes.hreflang ?? false ? ' (' ~ attributes.hreflang ~ ')' }}{% endif -%}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+{% endif %}

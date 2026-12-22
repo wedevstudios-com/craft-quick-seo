@@ -6,6 +6,8 @@ parameters:
     excludePaths:
         # Craft 5 code, analysed by phpstan.neon
         - src/compat/craft5
+        # Uses a plugin that isn't there on Craft 6
+        - src/integrations/Blitz.php
     bootstrapFiles:
         - tests/phpstan/craft6-bootstrap.php
     tmpDir: .phpstan-cache-craft6

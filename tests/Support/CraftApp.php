@@ -72,6 +72,35 @@ final class CraftApp
         return class_exists(\CraftCms\Cms\Cms::class);
     }
 
+    /**
+     * Answers one web request of the server that Support\Web starts, on the same database, config and storage
+     * as the tests.
+     */
+    public static function serve(): void
+    {
+        $runPath = (string)getenv('QS_TEST_RUN');
+        if (self::isCraft6()) {
+            $app = Craft6Site::application((string)getenv('QS_CRAFT6_ROOT'), $runPath);
+            $app->booted(static fn() => \wedevstudios\quickseo\compat\craft6\TemplateRoots::register('qs', self::pluginRoot() . '/tests/_craft/templates/qs'));
+            $app->handleRequest(\Illuminate\Http\Request::capture());
+
+            return;
+        }
+        self::definePaths($runPath);
+        $app = require self::pluginRoot() . '/vendor/craftcms/cms/bootstrap/web.php';
+        $app->run();
+    }
+
+    private static function definePaths(string $runPath): void
+    {
+        defined('CRAFT_BASE_PATH') || define('CRAFT_BASE_PATH', self::pluginRoot() . '/tests/_craft');
+        defined('CRAFT_VENDOR_PATH') || define('CRAFT_VENDOR_PATH', self::pluginRoot() . '/vendor');
+        defined('CRAFT_CONFIG_PATH') || define('CRAFT_CONFIG_PATH', "$runPath/config");
+        defined('CRAFT_STORAGE_PATH') || define('CRAFT_STORAGE_PATH', "$runPath/storage");
+        defined('CRAFT_ENVIRONMENT') || define('CRAFT_ENVIRONMENT', getenv('QS_TEST_ENVIRONMENT') ?: 'test');
+        defined('CRAFT_DOTENV_PATH') || define('CRAFT_DOTENV_PATH', "$runPath/.env.none");
+    }
+
     private static function bootCraft5(string $driver, string $runPath, bool $fresh): void
     {
         $root = self::pluginRoot();
@@ -98,12 +127,8 @@ final class CraftApp
             copy($file, "$runPath/config/" . basename($file));
         }
 
-        defined('CRAFT_BASE_PATH') || define('CRAFT_BASE_PATH', $craftPath);
-        defined('CRAFT_VENDOR_PATH') || define('CRAFT_VENDOR_PATH', $root . '/vendor');
-        defined('CRAFT_CONFIG_PATH') || define('CRAFT_CONFIG_PATH', "$runPath/config");
-        defined('CRAFT_STORAGE_PATH') || define('CRAFT_STORAGE_PATH', "$runPath/storage");
-        defined('CRAFT_ENVIRONMENT') || define('CRAFT_ENVIRONMENT', 'test');
-        defined('CRAFT_DOTENV_PATH') || define('CRAFT_DOTENV_PATH', "$runPath/.env.none");
+        self::setEnv('QS_TEST_RUN', $runPath);
+        self::definePaths($runPath);
 
         // Wipe the database before Craft boots, so no service caches state from the previous run.
         if ($fresh) {
@@ -173,6 +198,7 @@ final class CraftApp
         self::setEnv('DB_DATABASE', $database);
         self::setEnv('DB_USERNAME', $user);
         self::setEnv('DB_PASSWORD', $password);
+        self::setEnv('APP_KEY', 'base64:' . base64_encode('quick-seo-test-key-not-a-secret!'));
         self::setEnv('CACHE_STORE', 'array');
         self::setEnv('SESSION_DRIVER', 'array');
         self::setEnv('QUEUE_CONNECTION', 'sync');

@@ -22,6 +22,9 @@ class Settings extends Model
     /** Whether sites in different site groups are versions of each other for hreflang. */
     public bool $alternatesAcrossGroups = false;
 
+    /** Whether front ends outside Craft can read pages' tags as JSON, without signing in. */
+    public bool $jsonEndpoint = false;
+
     /** Whether uninstalling the plugin deletes its data. */
     public bool $deleteDataOnUninstall = false;
 
@@ -44,7 +47,7 @@ class Settings extends Model
     protected function defineRules(): array
     {
         return [
-            [['automaticHead', 'alternatesAcrossGroups', 'deleteDataOnUninstall'], 'boolean'],
+            [['automaticHead', 'alternatesAcrossGroups', 'jsonEndpoint', 'deleteDataOnUninstall'], 'boolean'],
             [['productionEnvironments'], 'safe'],
         ];
     }

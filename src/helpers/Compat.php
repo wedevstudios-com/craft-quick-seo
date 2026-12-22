@@ -25,6 +25,7 @@ use wedevstudios\quickseo\compat\craft6\Cache;
 use wedevstudios\quickseo\compat\craft6\EditorSidebar;
 use wedevstudios\quickseo\compat\craft6\Encryption;
 use wedevstudios\quickseo\compat\craft6\Environment;
+use wedevstudios\quickseo\compat\craft6\Headers;
 use wedevstudios\quickseo\compat\craft6\Locale;
 use wedevstudios\quickseo\compat\craft6\Mcp;
 use wedevstudios\quickseo\compat\craft6\Migrations;
@@ -111,6 +112,18 @@ final class Compat
     public static function transformUrl(Asset $asset, array $transform): ?string
     {
         return self::isCraft6() ? Transforms::url($asset, $transform) : $asset->getUrl($transform, true);
+    }
+
+    /**
+     * Sets a header on the response to this request.
+     */
+    public static function setHeader(string $name, string $value): void
+    {
+        if (self::isCraft6()) {
+            Headers::set($name, $value);
+        } else {
+            Craft::$app->getResponse()->getHeaders()->set($name, $value);
+        }
     }
 
     /**

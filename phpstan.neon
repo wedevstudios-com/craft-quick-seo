@@ -8,6 +8,8 @@ parameters:
     excludePaths:
         # Craft 6 code, analysed by phpstan.craft6.neon
         - src/compat/craft6
+        # Uses another plugin's classes
+        - src/integrations/Blitz.php
     tmpDir: .phpstan-cache
     treatPhpDocTypesAsCertain: false
     ignoreErrors:
