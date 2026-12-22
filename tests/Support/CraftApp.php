@@ -3,6 +3,7 @@
 namespace wedevstudios\quickseo\tests\Support;
 
 use Craft;
+use craft\elements\User;
 use craft\enums\CmsEdition;
 use Dotenv\Dotenv;
 use FilesystemIterator;
@@ -82,13 +83,33 @@ final class CraftApp
         if (self::isCraft6()) {
             $app = Craft6Site::application((string)getenv('QS_CRAFT6_ROOT'), $runPath);
             $app->booted(static fn() => \wedevstudios\quickseo\compat\craft6\TemplateRoots::register('qs', self::pluginRoot() . '/tests/_craft/templates/qs'));
+            $app->booted(static function(): void {
+                $user = self::webUser();
+                if ($user !== null) {
+                    \Illuminate\Support\Facades\Auth::onceUsingId($user->id);
+                }
+            });
             $app->handleRequest(\Illuminate\Http\Request::capture());
 
             return;
         }
         self::definePaths($runPath);
         $app = require self::pluginRoot() . '/vendor/craftcms/cms/bootstrap/web.php';
+        $user = self::webUser();
+        if ($user !== null) {
+            $app->getUser()->setIdentity($user);
+        }
         $app->run();
+    }
+
+    /**
+     * Who a request to the test server is from: Support\Web names the user in a header, instead of signing in.
+     */
+    private static function webUser(): mixed
+    {
+        $username = $_SERVER['HTTP_X_TEST_USER'] ?? null;
+
+        return $username !== null ? User::find()->username($username)->status(null)->one() : null;
     }
 
     private static function definePaths(string $runPath): void

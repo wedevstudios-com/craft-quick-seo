@@ -30,7 +30,7 @@ function userWith(string ...$permissions): User
 
 function savedUserWith(string $username, string ...$permissions): User
 {
-    $user = new User(['username' => $username, 'email' => "$username@example.test"]);
+    $user = new User(['username' => $username, 'email' => "$username@example.test", 'active' => true]);
     if (!Craft::$app->getElements()->saveElement($user, false)) {
         throw new RuntimeException('User could not be saved: ' . json_encode(Compat::errors($user)));
     }
@@ -49,22 +49,25 @@ function searchSeesTestRows(): bool
 }
 
 /**
- * How many database queries a callback runs.
+ * How many database queries a callback runs. On Craft 6 they come from Laravel and from the adapter's Yii.
  */
 function queriesDuring(callable $callback): int
 {
-    if (Compat::isCraft6()) {
-        $db = Illuminate\Support\Facades\DB::connection();
-        $db->enableQueryLog();
-        $db->flushQueryLog();
-        $before = 0;
-        $callback();
-        $count = count($db->getQueryLog()) - $before;
-        $db->disableQueryLog();
-
-        return $count;
+    if (!Compat::isCraft6()) {
+        return yiiQueriesDuring($callback);
     }
 
+    $db = Illuminate\Support\Facades\DB::connection();
+    $db->enableQueryLog();
+    $db->flushQueryLog();
+    $count = yiiQueriesDuring($callback) + count($db->getQueryLog());
+    $db->disableQueryLog();
+
+    return $count;
+}
+
+function yiiQueriesDuring(callable $callback): int
+{
     $logger = Craft::getLogger();
     [$messages, $flush] = [$logger->messages, $logger->flushInterval];
     $logger->messages = [];

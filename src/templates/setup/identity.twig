@@ -1,0 +1,55 @@
+{% extends 'quick-seo/setup/_layout.twig' %}
+{% import '_includes/forms.twig' as forms %}
+{% block body %}
+  {% set values = form.values %}
+  {% set logo = values.logo ?? null %}{% set logoId = logo is iterable ? logo|first : logo %}
+  {% set logo = logoId ? craft.app.elements.getElementById(logoId, null, site.id) : null %}
+  <p>{{ 'Google shows the name above your pages in search results, and can show the logo.'|t('quick-seo') }}</p>
+  {{ forms.selectField({
+    label: 'The site belongs to'|t('quick-seo'),
+    id: 'type',
+    name: 'identity[type]',
+    value: values.type ?? 'organization',
+    options: [
+      {label: 'An organization'|t('quick-seo'), value: 'organization'},
+      {label: 'A local business'|t('quick-seo'), value: 'localBusiness'},
+      {label: 'A person'|t('quick-seo'), value: 'person'},
+    ],
+  }) }}
+  {{ forms.textField({
+    label: 'Name'|t('quick-seo'),
+    id: 'name',
+    name: 'identity[name]',
+    value: values.name ?? site.name|t('site'),
+  }) }}
+  {{ forms.textareaField({
+    label: 'Description'|t('quick-seo'),
+    instructions: 'One or two sentences about what you do.'|t('quick-seo'),
+    id: 'description',
+    name: 'identity[description]',
+    value: values.description ?? null,
+    rows: 3,
+  }) }}
+  {{ forms.elementSelectField({
+    label: 'Logo or portrait'|t('quick-seo'),
+    instructions: 'At least 112 × 112 pixels.'|t('quick-seo'),
+    id: 'logo',
+    name: 'identity[logo]',
+    elementType: 'craft\\elements\\Asset',
+    elements: logo ? [logo] : [],
+    criteria: {kind: 'image'},
+    limit: 1,
+    single: true,
+    selectionLabel: 'Choose an image'|t('quick-seo'),
+  }) }}
+  {{ forms.textareaField({
+    label: 'Profile URLs'|t('quick-seo'),
+    instructions: 'One per line: your pages on LinkedIn, Instagram, Wikipedia and so on.'|t('quick-seo'),
+    id: 'profiles',
+    name: 'identity[profiles]',
+    value: values.profiles is defined ? (values.profiles is iterable ? values.profiles|join("\n") : values.profiles) : null,
+    rows: 3,
+    errors: form.getErrors('profiles'),
+  }) }}
+  <p class="light">{{ 'There’s more under Site identity: address, opening hours, shipping and returns.'|t('quick-seo') }}</p>
+{% endblock %}

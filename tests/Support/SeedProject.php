@@ -235,7 +235,7 @@ final class SeedProject
         $save(self::craft(PlainText::class, ['name' => 'Summary', 'handle' => 'qsSummary'] + $translatable));
         $save(self::craft(PlainText::class, ['name' => 'Body', 'handle' => 'qsBody', 'multiline' => true, 'initialRows' => 6] + $translatable));
         $save(self::craft(PlainText::class, ['name' => 'Date and place', 'handle' => 'qsPlace'] + $translatable));
-        $save(self::craft(AssetsField::class, ['name' => 'Image', 'handle' => 'qsImage', 'maxRelations' => 1, 'restrictFiles' => true, 'allowedKinds' => ['image'], 'sources' => ["volume:$volumeUid"]]));
+        $save(self::craft(AssetsField::class, ['name' => 'Image', 'handle' => 'qsImage', 'maxRelations' => 1, 'restrictFiles' => true, 'allowedKinds' => ['image'], 'sources' => ["volume:$volumeUid"], 'defaultUploadLocationSource' => "volume:$volumeUid"]));
 
         $save(new SeoField(['name' => 'SEO', 'handle' => 'qsSeo']));
 

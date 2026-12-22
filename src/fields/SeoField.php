@@ -13,6 +13,7 @@ use wedevstudios\quickseo\helpers\Permissions;
 use wedevstudios\quickseo\models\SeoValue;
 use wedevstudios\quickseo\Plugin;
 use wedevstudios\quickseo\schema\Catalogue;
+use wedevstudios\quickseo\schema\Subject;
 use yii\db\Schema;
 
 /**
@@ -129,7 +130,6 @@ class SeoField extends SeoFieldBase
         return $current->with($input);
     }
 
-
     public function getSearchKeywords(mixed $value, ElementInterface $element): string
     {
         $value = SeoValue::from($value);
@@ -166,7 +166,7 @@ class SeoField extends SeoFieldBase
                 'socialDescription' => $text('The description on social media, when it should differ.'),
                 'socialImage' => ['type' => ['integer', 'null'], 'description' => 'The ID of an image asset for social media.'],
                 'breadcrumbTitle' => $text('A shorter title for breadcrumbs.'),
-                'schemaType' => $text('The structured data type of the page, such as Article or Event.'),
+                'schemaType' => $text('The structured data type of the page, such as Article or Event. Needs permission.'),
                 'canonical' => $text('The URL of the original when this page is a copy. Needs permission.'),
                 'noindex' => $flag('Keeps the page out of search results. Needs permission.'),
                 'nofollow' => $flag('Asks search engines not to follow the page’s links. Needs permission.'),
@@ -197,6 +197,18 @@ class SeoField extends SeoFieldBase
         return Plugin::getInstance()->getPages()->problems(SeoValue::from($element->getFieldValue($this->handle)));
     }
 
+    /**
+     * The tab with a property, to open the one with a problem.
+     */
+    private static function tabOf(string $property): string
+    {
+        return match ($property) {
+            'canonical', 'customSchema' => 'advanced',
+            'socialTitle', 'socialDescription' => 'social',
+            default => 'search',
+        };
+    }
+
     protected function valueFromRequest(mixed $value, ?ElementInterface $element): mixed
     {
         $current = $element !== null ? SeoValue::from($element->getFieldValue($this->handle)) : new SeoValue();
@@ -206,14 +218,27 @@ class SeoField extends SeoFieldBase
 
     protected function inputHtml(mixed $value, ?ElementInterface $element, bool $inline): string
     {
+        if ($element === null) {
+            return '';
+        }
+        $plugin = Plugin::getInstance();
+        $defaults = $plugin->getDefaults()->forElement($element);
+        $types = Catalogue::labels();
+        $defaultType = Subject::typeFor($element, $defaults->text('schemaType'));
+
         return Compat::view()->renderTemplate('quick-seo/_field/input', [
             'field' => $this,
             'element' => $element,
             'value' => SeoValue::from($value),
+            'defaults' => $defaults,
+            'preview' => $plugin->getPreviews()->forElement($element),
             'canEditAdvanced' => Permissions::can(Permissions::EDIT_ADVANCED),
             'canEditSchema' => Permissions::can(Permissions::EDIT_CUSTOM_SCHEMA),
-            'schemaTypes' => Catalogue::labels(),
-            'schemaProblems' => $element?->id !== null ? Plugin::getInstance()->getSchemas()->problems($element) : [],
+            'maxKeywords' => SeoValue::MAX_KEYWORDS,
+            'schemaTypes' => $types,
+            'defaultSchemaLabel' => $types[$defaultType ?? ''] ?? Craft::t('quick-seo', 'None'),
+            'schemaProblems' => $element->id !== null ? $plugin->getSchemas()->problems($element) : [],
+            'selectedTab' => isset(Compat::errors($element)[$this->handle]) ? self::tabOf((string)array_key_first($this->problemsWith($element))) : 'search',
         ]);
     }
 }

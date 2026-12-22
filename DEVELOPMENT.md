@@ -11,6 +11,9 @@ every run drops everything in them). Then:
   `-- --filter=…` for some of the tests. `QS_TEST_FRESH=0` reuses the last install, which is quicker while
   working on one test.
 
+- `node tests/a11y/cp-axe.mjs <siteUrl> <username>` opens the control panel screens of a running site and checks
+  them with axe-core, at a desktop and a phone width. The file's first lines say what it needs.
+
 Craft 6 is a separate site, found at `../../craft6` or `QS_CRAFT6_ROOT`, with this plugin linked in as a
 Composer path repository. The tests use its packages, with a config and storage folder of their own.
 
@@ -23,6 +26,10 @@ three sites in two languages, sections, nested entries with and without URLs, im
   `compat/craft5` and `compat/craft6`; everything else uses APIs both have, Craft 6's through its Yii 2 adapter.
 - Structure (what a section's pages get by default) is in project config. Content (site identity, redirects) is
   in the database.
+- `services/Pages` works out what one page says, as an immutable `PageSeo`; the head, JSON, GraphQL and previews
+  all read that. `services/PageIndex` keeps the main values of every page in a table, for lists and counts.
+- The control panel's scripts are ES modules without a build step. `text.js` fills in placeholders like
+  `services/Placeholders` does; `tests/fixtures/placeholders.json` holds both to the same cases.
 - The plugin registers no element types and never evaluates Twig from stored data.
 
 ## Things to know

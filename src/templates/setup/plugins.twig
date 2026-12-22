@@ -1,0 +1,11 @@
+{% extends 'quick-seo/setup/_layout.twig' %}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% block body %}
+  <p>{{ 'This site already has plugins for some of what Quick SEO does:'|t('quick-seo') }}</p>
+  <ul class="bullets">
+    {% for name in found %}<li>{{ name }}</li>{% endfor %}
+  </ul>
+  {% if withTags %}
+    {{ ui.note('warn', '{plugins} adds tags to your pages by itself. Until you switch it off, search engines find everything twice.'|t('quick-seo', {plugins: withTags|join(', ')})) }}
+  {% endif %}
+{% endblock %}

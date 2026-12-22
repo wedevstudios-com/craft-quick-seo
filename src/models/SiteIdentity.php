@@ -2,6 +2,7 @@
 
 namespace wedevstudios\quickseo\models;
 
+use Craft;
 use wedevstudios\quickseo\helpers\Text;
 
 /**
@@ -121,6 +122,59 @@ final class SiteIdentity
         $values['returns'] = self::returns($data['returns'] ?? null);
 
         return new self(...$values);
+    }
+
+    /**
+     * What's wrong with what somebody typed: `from()` leaves such values out, and people should know.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, string> Messages by the value they're about
+     */
+    public static function problems(array $data): array
+    {
+        $identity = self::from($data);
+        $text = static fn(mixed $value): string => is_scalar($value) ? trim((string)$value) : '';
+        $rows = static fn(string $key): array => array_filter(is_array($data[$key] ?? null) ? $data[$key] : [], static fn(mixed $row): bool => is_array($row) && array_filter($row) !== []);
+        $problems = [];
+
+        if ($text($data['email'] ?? null) !== '' && !filter_var($text($data['email']), FILTER_VALIDATE_EMAIL)) {
+            $problems['email'] = Craft::t('quick-seo', 'Enter a valid email address.');
+        }
+        foreach (['latitude' => 90, 'longitude' => 180] as $key => $max) {
+            if ($text($data[$key] ?? null) !== '' && $identity->$key === null) {
+                $problems[$key] = Craft::t('quick-seo', 'Enter a number between {min} and {max}.', ['min' => -$max, 'max' => $max]);
+            }
+        }
+        if ($identity->foundingDate === '' && $text($data['foundingDate'] ?? null) !== '') {
+            $problems['foundingDate'] = Craft::t('quick-seo', 'Enter a year such as “1998”, or a date such as “1998-05-20”.');
+        }
+        if (count($rows('openingHours')) !== count($identity->openingHours)) {
+            $problems['openingHours'] = Craft::t('quick-seo', 'Enter both when it opens and when it closes, such as “09:00” and “17:30”.');
+        }
+        $profiles = $data['profiles'] ?? [];
+        $profiles = is_string($profiles) ? (preg_split('/\s+/', trim($profiles), -1, PREG_SPLIT_NO_EMPTY) ?: []) : $profiles;
+        $wrong = array_filter(is_array($profiles) ? $profiles : [], static fn(mixed $url): bool => !preg_match('#^https?://\S+$#i', $text($url)));
+        if ($wrong !== []) {
+            $problems['profiles'] = Craft::t('quick-seo', 'These aren’t full URLs: {urls}', ['urls' => implode(', ', array_map($text, $wrong))]);
+        }
+        foreach (self::VERIFICATION as $service) {
+            if ($text($data['verification'][$service] ?? null) !== '' && !isset($identity->verification[$service])) {
+                $problems["verification.$service"] = Craft::t('quick-seo', 'That doesn’t look like a verification code.');
+            }
+        }
+        if (count($rows('shipping')) !== count($identity->shipping)) {
+            $problems['shipping'] = Craft::t('quick-seo', 'Every row needs a country, a price and a currency such as “EUR”.');
+        }
+        $returns = is_array($data['returns'] ?? null) ? $data['returns'] : [];
+        if ($text($returns['policy'] ?? null) !== '' && $identity->returns === []) {
+            $problems['returns'] = $returns['policy'] === 'finite'
+                ? Craft::t('quick-seo', 'Enter the countries the policy is for, and the number of days.')
+                : Craft::t('quick-seo', 'Enter the countries the policy is for.');
+        } elseif (($returns['fees'] ?? null) === 'fixed' && $identity->returns !== [] && !isset($identity->returns['amount'])) {
+            $problems['returns'] = Craft::t('quick-seo', 'A fixed fee needs an amount and a currency such as “EUR”.');
+        }
+
+        return $problems;
     }
 
     /**

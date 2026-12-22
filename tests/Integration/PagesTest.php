@@ -179,7 +179,7 @@ it('keeps drafts and revisions apart from the page', function() {
 });
 
 it('keeps text that looks like code as text', function() {
-    $title = '{{ craft.app.config.general.securityKey }} {% if 1 %} <script>alert(1)</script> {title} {unknown} "x"';
+    $title = '{{ craft.app.config.general.securityKey }} {% if 1 %} <script>alert(1)</script> {title} "x"';
     setSeo('launch', ['title' => $title, 'description' => '{field:qsSummary} {{ 7 * 7 }}']);
     Plugin::getInstance()->getIdentities()->save(SeedProject::siteId('default'), SiteIdentity::from(['name' => '{title} {{ 7 * 7 }}']));
 

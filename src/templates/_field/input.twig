@@ -1,98 +1,227 @@
+{#
+  The SEO field. Everything here is optional: an empty input shows what the page inherits, and the previews
+  follow what's typed (web/assets/cp/dist/field.js).
+#}
 {% import '_includes/forms.twig' as forms %}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
+
 {% set name = field.handle %}
-{% set elementSelect = value.socialImage ? craft.app.elements.getElementById(value.socialImage, null, element.siteId ?? null) : null %}
-{% set inherit = [
-  {label: 'Default'|t('quick-seo'), value: ''},
-  {label: 'Yes'|t('quick-seo'), value: '1'},
-  {label: 'No'|t('quick-seo'), value: '0'},
-] %}
+{% set image = value.socialImage ? craft.app.elements.getElementById(value.socialImage, null, element.siteId ?? null) : null %}
+{% set tabs = {
+  search: 'Search'|t('quick-seo'),
+  social: 'Social'|t('quick-seo'),
+  advanced: 'Advanced'|t('quick-seo'),
+} %}
+{% set yes = 'Yes'|t('quick-seo') %}
+{% set no = 'No'|t('quick-seo') %}
+{# Craft stores “noindex”, but people decide whether a page is shown: `hides` values are asked the other way round. #}
 {% macro flag(value) %}{{ value is same as(null) ? '' : (value ? '1' : '0') }}{% endmacro %}
 
-{{ forms.textField({
-  label: 'Search title'|t('quick-seo'),
-  id: name ~ '-title',
-  name: name ~ '[title]',
-  value: value.title,
-}) }}
-{{ forms.textareaField({
-  label: 'Search description'|t('quick-seo'),
-  id: name ~ '-description',
-  name: name ~ '[description]',
-  value: value.description,
-  rows: 3,
-}) }}
-{{ forms.textField({
-  label: 'Focus keywords'|t('quick-seo'),
-  id: name ~ '-keywords',
-  name: name ~ '[keywords]',
-  value: value.keywords|join(', '),
-}) }}
-{{ forms.textField({
-  label: 'Social title'|t('quick-seo'),
-  id: name ~ '-social-title',
-  name: name ~ '[socialTitle]',
-  value: value.socialTitle,
-}) }}
-{{ forms.textareaField({
-  label: 'Social description'|t('quick-seo'),
-  id: name ~ '-social-description',
-  name: name ~ '[socialDescription]',
-  value: value.socialDescription,
-  rows: 3,
-}) }}
-{{ forms.elementSelectField({
-  label: 'Social image'|t('quick-seo'),
-  id: name ~ '-social-image',
-  name: name ~ '[socialImage]',
-  elementType: 'craft\\elements\\Asset',
-  elements: elementSelect ? [elementSelect] : [],
-  criteria: {kind: 'image'},
-  limit: 1,
-  single: true,
-}) }}
-{{ forms.textField({
-  label: 'Breadcrumb title'|t('quick-seo'),
-  id: name ~ '-breadcrumb-title',
-  name: name ~ '[breadcrumbTitle]',
-  value: value.breadcrumbTitle,
-}) }}
-{{ forms.selectField({
-  label: 'Structured data type'|t('quick-seo'),
-  id: name ~ '-schema-type',
-  name: name ~ '[schemaType]',
-  options: [{label: 'Default'|t('quick-seo'), value: ''}, {label: 'None'|t('quick-seo'), value: 'none'}]|merge(schemaTypes|map((label, type) => {label: label, value: type})),
-  value: value.schemaType,
-}) }}
-{% if schemaProblems %}
-  <ul class="bullets">
-    {% for problem in schemaProblems %}
-      <li{% if problem.level == 'required' %} class="error"{% endif %}>{{ problem.message }}</li>
+<quick-seo-field class="qs qs-field" data-config="{{ preview|json_encode }}" data-noindex="{{ preview.noindex ? 1 : 0 }}">
+  <div class="qs-tabs" role="tablist" aria-label="{{ 'SEO'|t('quick-seo') }}">
+    {% for key, label in tabs %}
+      <button type="button" role="tab" id="{{ name }}-tab-{{ key }}" aria-selected="{{ key == selectedTab ? 'true' : 'false' }}">{{ label }}</button>
     {% endfor %}
-  </ul>
-{% endif %}
-{% if canEditSchema %}
-  {{ forms.textareaField({
-    label: 'Custom structured data'|t('quick-seo'),
-    instructions: 'JSON-LD that’s added to the page.'|t('quick-seo'),
-    id: name ~ '-custom-schema',
-    name: name ~ '[customSchema]',
-    value: value.customSchema,
-    class: 'code',
-    rows: 6,
-  }) }}
-{% endif %}
-{% if canEditAdvanced %}
-  {{ forms.selectField({
-    label: 'Keep out of search results'|t('quick-seo'),
-    id: name ~ '-noindex',
-    name: name ~ '[noindex]',
-    options: inherit,
-    value: _self.flag(value.noindex),
-  }) }}
-  {{ forms.textField({
-    label: 'Canonical URL'|t('quick-seo'),
-    id: name ~ '-canonical',
-    name: name ~ '[canonical]',
-    value: value.canonical,
-  }) }}
-{% endif %}
+  </div>
+
+  <div role="tabpanel" aria-labelledby="{{ name }}-tab-search"{% if selectedTab != 'search' %} hidden="until-found"{% endif %}>
+    <div class="qs-panel">
+      <div class="qs-preview">
+        <div class="qs-bar">
+          <h2>{{ 'Search preview'|t('quick-seo') }}</h2>
+          <div class="qs-segments" role="group" aria-label="{{ 'Preview size'|t('quick-seo') }}">
+            <button type="button" data-size="desktop" aria-pressed="true">{{ ui.icon('desktop', 14) }}{{ 'Desktop'|t('quick-seo') }}</button>
+            <button type="button" data-size="phone" aria-pressed="false">{{ ui.icon('phone', 14) }}{{ 'Phone'|t('quick-seo') }}</button>
+          </div>
+        </div>
+        {{ ui.serp(preview) }}
+        {{ ui.note('warn', 'This page asks search engines to leave it out of their results.'|t('quick-seo'), {'data-hidden-note': true, hidden: true}) }}
+      </div>
+
+      <div class="qs-group">
+        {{ forms.textField({
+          label: 'Search title'|t('quick-seo'),
+          headingSuffix: ui.tag('Default'|t('quick-seo'), {'data-default-for': 'title'}),
+          id: name ~ '-title',
+          name: name ~ '[title]',
+          value: value.title,
+          describedBy: name ~ '-title-meter',
+          inputAttributes: {data: {seo: 'title'}},
+        }) }}
+        {{ ui.meter(name ~ '-title-meter', 'title') }}
+      </div>
+
+      <div class="qs-group">
+        {{ forms.textareaField({
+          label: 'Search description'|t('quick-seo'),
+          headingSuffix: ui.tag('Default'|t('quick-seo'), {'data-default-for': 'description'}),
+          id: name ~ '-description',
+          name: name ~ '[description]',
+          value: value.description,
+          rows: 3,
+          describedBy: name ~ '-description-meter',
+          inputAttributes: {data: {seo: 'description'}},
+        }) }}
+        {{ ui.meter(name ~ '-description-meter', 'description') }}
+      </div>
+
+      <div class="field qs-keywords">
+        <div class="heading"><label for="{{ name }}-keyword">{{ 'Focus keywords'|t('quick-seo') }}</label></div>
+        <div class="instructions" id="{{ name }}-keyword-help"><p>{{ 'Up to {max}. The checks look for them in this page.'|t('quick-seo', {max: maxKeywords}) }}</p></div>
+        <div class="qs-chips" data-chips data-max="{{ maxKeywords }}">
+          <input type="text" name="{{ name }}[keywords]" value="{{ value.keywords|join(', ') }}" hidden data-list aria-label="{{ 'Focus keywords'|t('quick-seo') }}">
+          <ul hidden></ul>
+          <input type="text" id="{{ name }}-keyword" data-typing autocomplete="off" aria-describedby="{{ name }}-keyword-help" placeholder="{{ 'Add a keyword'|t('quick-seo') }}">
+          <template>{{ ui.icon('remove', 12) }}</template>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div role="tabpanel" aria-labelledby="{{ name }}-tab-social"{% if selectedTab != 'social' %} hidden="until-found"{% endif %}>
+    <div class="qs-panel">
+      <div class="qs-preview">
+        <h2>{{ 'When someone shares this page'|t('quick-seo') }}</h2>
+        <div class="qs-share">
+          <img data-show="image" alt="" hidden>
+          <p class="qs-share-empty" data-no-image>{{ 'This page has no image to share.'|t('quick-seo') }}</p>
+          <div class="qs-share-text">
+            <span class="qs-share-site">{{ preview.host }}</span>
+            <strong data-show="social-title"></strong>
+            <span data-show="social-description"></span>
+          </div>
+        </div>
+      </div>
+
+      {{ forms.textField({
+        label: 'Social title'|t('quick-seo'),
+        headingSuffix: ui.tag('Default'|t('quick-seo'), {'data-default-for': 'socialTitle'}),
+        id: name ~ '-social-title',
+        name: name ~ '[socialTitle]',
+        value: value.socialTitle,
+        inputAttributes: {data: {seo: 'socialTitle'}},
+      }) }}
+      {{ forms.textareaField({
+        label: 'Social description'|t('quick-seo'),
+        headingSuffix: ui.tag('Default'|t('quick-seo'), {'data-default-for': 'socialDescription'}),
+        id: name ~ '-social-description',
+        name: name ~ '[socialDescription]',
+        value: value.socialDescription,
+        rows: 3,
+        inputAttributes: {data: {seo: 'socialDescription'}},
+      }) }}
+      <div data-image>
+        {{ forms.elementSelectField({
+          label: 'Social image'|t('quick-seo'),
+          headingSuffix: ui.tag('Default'|t('quick-seo'), {'data-default-image': true}),
+          instructions: 'Shown in full at 1200 × 630 pixels.'|t('quick-seo'),
+          id: name ~ '-social-image',
+          name: name ~ '[socialImage]',
+          elementType: 'craft\\elements\\Asset',
+          elements: image ? [image] : [],
+          criteria: {kind: 'image'},
+          limit: 1,
+          single: true,
+          selectionLabel: 'Choose another image'|t('quick-seo'),
+        }) }}
+      </div>
+    </div>
+  </div>
+
+  <div role="tabpanel" aria-labelledby="{{ name }}-tab-advanced"{% if selectedTab != 'advanced' %} hidden="until-found"{% endif %}>
+    <div class="qs-panel">
+      {% if canEditAdvanced %}
+        {{ forms.selectField({
+          label: 'Show this page in search results'|t('quick-seo'),
+          id: name ~ '-noindex',
+          name: name ~ '[noindex]',
+          options: [
+            {label: 'Default: {value}'|t('quick-seo', {value: defaults.flag('noindex') ? no : yes}), value: ''},
+            {label: yes, value: '0'},
+            {label: no, value: '1'},
+          ],
+          value: _self.flag(value.noindex),
+          inputAttributes: {data: {seo: 'noindex'}},
+        }) }}
+        {{ forms.textField({
+          label: 'Canonical URL'|t('quick-seo'),
+          instructions: 'Only for a page that repeats another one. Leave it empty otherwise.'|t('quick-seo'),
+          id: name ~ '-canonical',
+          name: name ~ '[canonical]',
+          value: value.canonical,
+          placeholder: preview.url,
+          inputmode: 'url',
+          class: 'ltr',
+        }) }}
+      {% endif %}
+      {{ forms.textField({
+        label: 'Name in breadcrumbs'|t('quick-seo'),
+        id: name ~ '-breadcrumb-title',
+        name: name ~ '[breadcrumbTitle]',
+        value: value.breadcrumbTitle,
+        inputAttributes: {data: {seo: 'breadcrumbTitle'}},
+      }) }}
+      {% if canEditAdvanced %}
+        <div class="qs-group">
+          {{ forms.selectField({
+            label: 'Structured data type'|t('quick-seo'),
+            id: name ~ '-schema-type',
+            name: name ~ '[schemaType]',
+            options: [
+              {label: 'Default: {value}'|t('quick-seo', {value: defaultSchemaLabel}), value: ''},
+              {label: 'None'|t('quick-seo'), value: 'none'},
+            ]|merge(schemaTypes|map((label, type) => {label: label, value: type})),
+            value: value.schemaType,
+            describedBy: schemaProblems ? name ~ '-schema-problems' : null,
+          }) }}
+          {% if schemaProblems %}
+            <ul class="qs-problems" id="{{ name }}-schema-problems">
+              {% for problem in schemaProblems %}
+                {% set isRequired = problem.level == 'required' %}
+                <li data-state="{{ isRequired ? 'bad' : 'info' }}">{{ ui.icon(isRequired ? 'bad' : 'info', 15) }}<span>{{ problem.message }}</span></li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </div>
+      {% endif %}
+      {% if canEditSchema %}
+        {{ forms.textareaField({
+          label: 'Custom structured data'|t('quick-seo'),
+          instructions: 'JSON-LD that’s added to the page.'|t('quick-seo'),
+          id: name ~ '-custom-schema',
+          name: name ~ '[customSchema]',
+          value: value.customSchema,
+          placeholder: '{"@type": "Event", …}',
+          class: 'code',
+          rows: 5,
+        }) }}
+      {% endif %}
+      {% if canEditAdvanced %}
+        <details class="qs-more"{% if value.nofollow is not null or value.noimageindex is not null or value.nosnippet is not null or value.sitemap is not null %} open{% endif %}>
+          <summary>{{ 'More options for search engines'|t('quick-seo') }}</summary>
+          <div class="qs-panel">
+            {% for option in [
+              {key: 'sitemap', id: 'sitemap', label: 'List this page in the sitemap'|t('quick-seo'), hides: false},
+              {key: 'nofollow', id: 'nofollow', label: 'Follow the links on this page'|t('quick-seo'), hides: true},
+              {key: 'nosnippet', id: 'nosnippet', label: 'Show text from this page in search results'|t('quick-seo'), hides: true},
+              {key: 'noimageindex', id: 'noimageindex', label: 'Show the images of this page in image search'|t('quick-seo'), hides: true},
+            ] %}
+              {{ forms.selectField({
+                label: option.label,
+                id: name ~ '-' ~ option.id,
+                name: name ~ '[' ~ option.key ~ ']',
+                options: [
+                  {label: 'Default: {value}'|t('quick-seo', {value: defaults.flag(option.key) != option.hides ? yes : no}), value: ''},
+                  {label: yes, value: option.hides ? '0' : '1'},
+                  {label: no, value: option.hides ? '1' : '0'},
+                ],
+                value: _self.flag(attribute(value, option.key)),
+              }) }}
+            {% endfor %}
+          </div>
+        </details>
+      {% endif %}
+    </div>
+  </div>
+</quick-seo-field>

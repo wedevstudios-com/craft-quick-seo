@@ -1,0 +1,13 @@
+{% import 'quick-seo/_ui.twig' as ui %}
+{% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
+<div class="qs qs-widget">
+  <p class="qs-widget-verdict" data-state="{{ verdict.state }}">{{ ui.icon(verdict.state, 20) }} <strong>{{ verdict.title }}</strong></p>
+  {% if steps %}
+    <ul class="qs-steps">
+      {% for step in steps %}
+        <li data-state="{{ step.state }}">{{ ui.icon(step.state, 18) }} {% if step.url %}<a href="{{ step.url }}">{{ step.title }}</a>{% else %}<span>{{ step.title }}</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  <p><a href="{{ cpUrl('quick-seo', {site: site.handle}) }}">{{ more ? '{number, plural, one{# more} other{# more}}'|t('quick-seo', {number: more}) : 'Open the overview'|t('quick-seo') }}</a></p>
+</div>

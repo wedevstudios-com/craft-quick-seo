@@ -1,0 +1,19 @@
+{# Everything that can have defaults of its own. #}
+<nav class="qs-nav" aria-label="{{ 'Defaults'|t('quick-seo') }}">
+  {% for list in lists %}
+    {% if list.heading %}
+      <h2 class="heading qs-nav-heading">{{ list.heading }}</h2>
+    {% endif %}
+    <ul>
+      {% for place in list.places %}
+        {% set isSelected = place.scope == scope and place.uid == uid %}
+        <li>
+          <a href="{{ cpUrl(place.uid ? "quick-seo/defaults/#{place.scope}/#{place.uid}" : 'quick-seo/defaults') }}"{% if isSelected %} class="sel" aria-current="page"{% endif %}>
+            <span class="label">{{ place.label }}</span>
+            {%- if place.isChanged %} <span class="qs-changed">{{ 'Changed'|t('quick-seo') }}</span>{% endif -%}
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endfor %}
+</nav>

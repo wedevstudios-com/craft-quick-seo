@@ -1,0 +1,27 @@
+{# One step of the setup, with the way through all of them. #}
+{% import '_includes/forms.twig' as forms %}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
+
+<div class="qs qs-screen qs-wizard">
+  <nav aria-label="{{ 'Steps'|t('quick-seo') }}">
+    <ol class="qs-progress">
+      {% for name, label in steps %}
+        <li><a href="{{ cpUrl("quick-seo/setup/#{name}", {site: site.handle}) }}"{% if name == step %} aria-current="step"{% endif %}><span>{{ loop.index }}</span> {{ label }}</a></li>
+      {% endfor %}
+    </ol>
+  </nav>
+  {{ hiddenInput('step', step) }}
+  {{ hiddenInput('site', site.handle) }}
+  <div class="qs-panel">
+    {% block body %}{% endblock %}
+  </div>
+  <p class="qs-wizard-nav">
+    {% if previous %}<a class="btn" href="{{ cpUrl("quick-seo/setup/#{previous}", {site: site.handle}) }}">{{ 'Back'|t('quick-seo') }}</a>{% endif %}
+    {% if next %}
+      <a class="btn{% if not canSave %} submit{% endif %}" href="{{ cpUrl("quick-seo/setup/#{next}", {site: site.handle}) }}">{{ canSave ? 'Skip this step'|t('quick-seo') : 'Continue'|t('quick-seo') }}</a>
+    {% else %}
+      <a class="btn submit" href="{{ cpUrl('quick-seo', {site: site.handle}) }}">{{ 'Go to the overview'|t('quick-seo') }}</a>
+    {% endif %}
+  </p>
+</div>

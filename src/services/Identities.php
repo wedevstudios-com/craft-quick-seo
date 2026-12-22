@@ -45,5 +45,7 @@ class Identities extends Component
             'socialImageId' => $identity->socialImage,
         ]);
         Plugin::getInstance()->getCaches()->invalidateAll();
+        // Titles and descriptions can have the site's name and description in them.
+        Plugin::getInstance()->getPageIndex()->rebuild();
     }
 }

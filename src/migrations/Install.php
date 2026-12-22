@@ -102,6 +102,30 @@ class Install extends Migration
             'identity' => $this->text(),
             'description' => $this->text(),
             'socialImageId' => $this->integer(),
+            'headCheck' => $this->text(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createTable(Table::PAGES, [
+            'id' => $this->primaryKey(),
+            'elementId' => $this->integer()->notNull(),
+            'siteId' => $this->integer()->notNull(),
+            'elementType' => $this->string(150)->notNull(),
+            'source' => $this->string(60)->notNull(),
+            'title' => $this->text(),
+            'titleHash' => $this->char(40)->notNull(),
+            'titleSource' => $this->string(10)->notNull(),
+            'description' => $this->text(),
+            'descriptionSource' => $this->string(10)->notNull(),
+            'noindex' => $this->boolean()->notNull()->defaultValue(false),
+            'isCopy' => $this->boolean()->notNull()->defaultValue(false),
+            'inSitemap' => $this->boolean()->notNull()->defaultValue(true),
+            'liveFrom' => $this->dateTime(),
+            'liveUntil' => $this->dateTime(),
+            'score' => $this->smallInteger(),
+            'readability' => $this->smallInteger(),
+            'issues' => $this->text(),
             'dateCreated' => $this->dateTime()->notNull(),
             'dateUpdated' => $this->dateTime()->notNull(),
             'uid' => $this->uid(),
@@ -110,11 +134,16 @@ class Install extends Migration
 
     private function createIndexes(): void
     {
+        $this->createIndex(null, Table::PAGES, ['elementId', 'siteId'], true);
+        $this->createIndex(null, Table::PAGES, ['siteId', 'source']);
+        $this->createIndex(null, Table::PAGES, ['siteId', 'titleHash']);
         $this->createIndex(null, Table::SITES, ['siteId'], true);
     }
 
     private function addForeignKeys(): void
     {
+        $this->addForeignKey(null, Table::PAGES, ['elementId'], CraftTable::ELEMENTS, ['id'], 'CASCADE', null);
+        $this->addForeignKey(null, Table::PAGES, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
         $this->addForeignKey(null, Table::SITES, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
         $this->addForeignKey(null, Table::SITES, ['socialImageId'], CraftTable::ASSETS, ['id'], 'SET NULL', null);
     }

@@ -1,0 +1,26 @@
+{% extends 'quick-seo/setup/_layout.twig' %}
+{% import '_includes/forms.twig' as forms %}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% block body %}
+  <p>{{ 'How titles look in search results and browser tabs, unless a page has its own.'|t('quick-seo') }}</p>
+  {% if not canSave %}
+    {{ ui.note('info', 'Administrative changes are off in this environment, so the defaults can only be read. Change them where you develop, and deploy them with project config.'|t('quick-seo')) }}
+  {% endif %}
+  {% set examples = {'{title}': 'Page title'|t('quick-seo'), '{separator}': separator, '{site.name}': siteName} %}
+  <fieldset class="qs-choices"{% if not canSave %} disabled{% endif %}>
+    <legend>{{ 'Title'|t('quick-seo') }}</legend>
+    {% for option in titles %}
+      <label><input type="radio" name="title" value="{{ option }}"{% if option == title %} checked{% endif %}> <span>{{ option|replace(examples) }}</span></label>
+    {% endfor %}
+    {% if title not in titles %}
+      <label><input type="radio" name="title" value="" checked> <span>{{ 'Keep what’s set now: {title}'|t('quick-seo', {title: title}) }}</span></label>
+    {% endif %}
+  </fieldset>
+  <fieldset class="qs-choices qs-choices-row"{% if not canSave %} disabled{% endif %}>
+    <legend>{{ 'Separator'|t('quick-seo') }}</legend>
+    {% for option in separators %}
+      <label><input type="radio" name="separator" value="{{ option }}"{% if option == separator %} checked{% endif %}> <span>{{ option }}</span></label>
+    {% endfor %}
+  </fieldset>
+  <p class="light">{{ 'Under Defaults you can set more, and for each section by itself.'|t('quick-seo') }}</p>
+{% endblock %}

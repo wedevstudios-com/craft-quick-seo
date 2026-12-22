@@ -88,16 +88,25 @@ class Pages extends Component
     /**
      * What's wrong with a value an editor typed, if anything.
      *
-     * @return string[]
+     * @return array<string, string> Messages by the property they're about
      */
     public function problems(SeoValue $value): array
     {
         $problems = [];
+        foreach (['title', 'description', 'socialTitle', 'socialDescription'] as $name) {
+            // They would vanish from the page without a word.
+            $unknown = $value->$name !== null ? Plugin::getInstance()->getPlaceholders()->unknown($value->$name) : [];
+            if ($unknown !== []) {
+                $problems[$name] = Craft::t('quick-seo', 'There’s no placeholder {names}.', ['names' => implode(', ', array_map(static fn(string $unknown): string => '{' . $unknown . '}', $unknown))]);
+            }
+        }
         if ($value->canonical !== null && !preg_match('#^(https?://[^\s/]+|/)\S*$#i', $value->canonical)) {
-            $problems[] = Craft::t('quick-seo', 'The canonical URL must be a full URL, or a path that starts with a slash.');
+            $problems['canonical'] = Craft::t('quick-seo', 'The canonical URL must be a full URL, or a path that starts with a slash.');
         }
 
-        return [...$problems, ...($value->customSchema !== null ? CustomSchema::problems($value->customSchema) : [])];
+        $schema = $value->customSchema !== null ? CustomSchema::problems($value->customSchema) : [];
+
+        return $problems + ($schema !== [] ? ['customSchema' => implode(' ', $schema)] : []);
     }
 
     private function build(ElementInterface $element, int $page): PageSeo
@@ -161,16 +170,57 @@ class Pages extends Component
     }
 
     /**
+     * The parts of a page that lists of pages show, without the work for the rest.
+     *
+     * @return array{title: string, titleSource: string, description: string, descriptionSource: string, noindex: bool, isCopy: bool, inSitemap: bool}
+     */
+    public function summary(ElementInterface $element): array
+    {
+        $siteId = (int)$element->siteId;
+        $value = SeoField::valueOf($element);
+        $defaults = Plugin::getInstance()->getDefaults()->forElement($element);
+        $context = ['element' => $element, 'siteId' => $siteId, 'separator' => $defaults->text('separator'), 'page' => 1];
+        $written = $this->render($value->description ?? $defaults->text('description'), $context);
+        $description = $written !== '' ? $written : $this->contentDescription($element);
+        $noindex = $value->noindex ?? $defaults->flag('noindex');
+        $isCopy = $value->canonical !== null && !Urls::same(Urls::absolute($value->canonical, $siteId), Urls::absolute((string)$element->getUrl(), $siteId));
+
+        return [
+            'title' => $this->title($value, $defaults, $context),
+            'titleSource' => $value->title !== null ? 'own' : 'default',
+            'description' => $description,
+            'descriptionSource' => match (true) {
+                $written !== '' => $value->description !== null ? 'own' : 'default',
+                $description !== '' => 'content',
+                default => 'none',
+            },
+            'noindex' => $noindex,
+            'isCopy' => $isCopy,
+            // A sitemap lists what search engines should show.
+            'inSitemap' => !$noindex && !$isCopy && ($value->sitemap ?? $defaults->flag('sitemap')),
+        ];
+    }
+
+    /**
+     * The title an element's page gets when nobody wrote one.
+     */
+    public function titleTemplate(ElementInterface $element, DefaultValues $defaults): string
+    {
+        // Nobody searches for “Home”: until someone writes a title, the home page has the site's name.
+        if ($defaults->source('title') === 'builtIn' && $element->uri === Element::HOMEPAGE_URI) {
+            return '{site.name}';
+        }
+
+        return $defaults->text('title');
+    }
+
+    /**
      * @param array{element: ElementInterface, siteId: int, separator: string, page: int} $context
      */
     private function title(SeoValue $value, DefaultValues $defaults, array $context): string
     {
         $placeholders = Plugin::getInstance()->getPlaceholders();
-        $template = $value->title ?? $defaults->text('title');
-        // Nobody searches for “Home”: until someone writes a title, the home page has the site's name.
-        if ($value->title === null && $defaults->source('title') === 'builtIn' && $context['element']->uri === Element::HOMEPAGE_URI) {
-            $template = '{site.name}';
-        }
+        $template = $value->title ?? $this->titleTemplate($context['element'], $defaults);
         $title = $placeholders->render($template, $context);
         if ($title === '') {
             $title = $placeholders->siteName($context['siteId']);
@@ -191,9 +241,18 @@ class Pages extends Component
         if ($written !== '') {
             return $written;
         }
+
+        return $this->contentDescription($element);
+    }
+
+    /**
+     * The description that's made from an element's own content.
+     */
+    public function contentDescription(ElementInterface $element): string
+    {
         $text = Plugin::getInstance()->getContent()->firstText($element);
         if ($text === '' && $element->uri === Element::HOMEPAGE_URI) {
-            $text = Plugin::getInstance()->getIdentities()->get($context['siteId'])->description;
+            $text = Plugin::getInstance()->getIdentities()->get((int)$element->siteId)->description;
         }
 
         return Text::truncate($text, self::DESCRIPTION_LENGTH);
@@ -270,6 +329,15 @@ class Pages extends Component
                 return $image;
             }
         }
+
+        return $this->defaultImage($element, $defaults);
+    }
+
+    /**
+     * The image that stands for an element's page when nobody chose one.
+     */
+    public function defaultImage(ElementInterface $element, DefaultValues $defaults): ?Asset
+    {
         $content = Plugin::getInstance()->getContent();
         $source = $defaults->text('socialImage');
 

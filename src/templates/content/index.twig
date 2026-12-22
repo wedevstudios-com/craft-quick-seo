@@ -1,0 +1,154 @@
+{# Every page of a site with its search title and description, to compare and to change. #}
+{% import '_includes/forms.twig' as forms %}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% import _self as self %}
+{% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
+{% set params = {
+  site: site.handle,
+  show: criteria.filter,
+  search: criteria.search ?: null,
+  source: criteria.source,
+  sort: criteria.sort == 'changed' ? null : criteria.sort,
+} %}
+{% set hasScores = counts.scored > 0 %}
+
+{# What a text came from and how long it is. The script keeps it up to date while someone types. #}
+{% macro facts(row, key) %}
+  {%- import 'quick-seo/_ui.twig' as ui -%}
+  {%- set isDefault = row["#{key}Source"] == 'default' -%}
+  {%- set isMissing = key == 'description' and row.descriptionSource in ['content', 'none'] -%}
+  <span class="qs-facts" data-facts="{{ key }}">
+    <strong data-unsaved hidden>{{ 'Not saved'|t('quick-seo') }}</strong>
+    {{ ui.tag('Default'|t('quick-seo'), {'data-default': true, hidden: not isDefault}) }}
+    <span class="qs-missing" data-state="warn" data-missing{% if not isMissing %} hidden{% endif %}>{{ ui.icon('warn', 13) }} {{ 'Missing'|t('quick-seo') }}</span>
+    <span class="light" data-width></span>
+  </span>
+{% endmacro %}
+
+<quick-seo-content class="qs qs-screen qs-content" data-config="{{ config|json_encode }}">
+  {{ ui.sites(sites, site, 'quick-seo/content') }}
+
+  <nav class="qs-filters" aria-label="{{ 'Show'|t('quick-seo') }}">
+    {% for filter in filters %}
+      <a href="{{ cpUrl('quick-seo/content', params|merge({show: filter.value})|filter) }}"{% if filter.value == criteria.filter %} aria-current="page"{% endif %}>{{ filter.label }} <strong data-count="{{ filter.value ?? 'all' }}">{{ filter.count|number }}</strong></a>
+    {% endfor %}
+  </nav>
+
+  <search>
+    <form method="get" action="{{ cpUrl('quick-seo/content') }}" class="qs-search">
+      {{ hiddenInput('site', site.handle) }}
+      {% if criteria.filter %}{{ hiddenInput('show', criteria.filter) }}{% endif %}
+      <span class="qs-grow">{{ forms.text({
+        id: 'search',
+        name: 'search',
+        type: 'search',
+        value: criteria.search,
+        placeholder: 'Search pages'|t('quick-seo'),
+        inputAttributes: {aria: {label: 'Search pages'|t('quick-seo')}},
+      }) }}</span>
+      {{ forms.select({
+        id: 'source',
+        name: 'source',
+        value: criteria.source ?? '',
+        options: [{label: 'All sections'|t('quick-seo'), value: ''}]|merge(places|map((label, value) => {label: label, value: value})|values),
+        inputAttributes: {aria: {label: 'Section'|t('quick-seo')}},
+      }) }}
+      {{ forms.select({
+        id: 'sort',
+        name: 'sort',
+        value: criteria.sort,
+        options: sorts|map((label, value) => {label: 'Sort: {name}'|t('quick-seo', {name: label}), value: value})|values,
+        inputAttributes: {aria: {label: 'Sort by'|t('quick-seo')}},
+      }) }}
+      <button type="submit" class="btn">{{ 'Search'|t('quick-seo') }}</button>
+      <a class="btn" href="{{ actionUrl('quick-seo/content/export', params|filter) }}" download>{{ 'Export'|t('quick-seo') }}</a>
+    </form>
+  </search>
+
+  {% if rows %}
+    {% if canEdit %}
+      <div class="qs-bulk" data-bulk hidden>
+        <strong data-selected></strong>
+        <button type="button" class="btn small" data-bulk-action="title">{{ 'Use the default title'|t('quick-seo') }}</button>
+        <button type="button" class="btn small" data-bulk-action="description">{{ 'Remove the description'|t('quick-seo') }}</button>
+        {% if canHide %}
+          <button type="button" class="btn small" data-bulk-action="hide">{{ 'Hide from search'|t('quick-seo') }}</button>
+          <button type="button" class="btn small" data-bulk-action="show">{{ 'Show in search'|t('quick-seo') }}</button>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <table class="data fullwidth qs-pages">
+      <caption class="visually-hidden">{{ 'Pages with their search titles and descriptions'|t('quick-seo') }}</caption>
+      <thead>
+        <tr>
+          {% if canEdit %}<th scope="col" class="qs-check"><input type="checkbox" data-select-all aria-label="{{ 'Select all pages in this list'|t('quick-seo') }}"></th>{% endif %}
+          <th scope="col" class="qs-col-page">{{ 'Page'|t('quick-seo') }}</th>
+          <th scope="col" class="qs-col-title">{{ 'Search title'|t('quick-seo') }}</th>
+          <th scope="col">{{ 'Search description'|t('quick-seo') }}</th>
+          {% if hasScores %}<th scope="col" class="qs-col-score">{{ 'Score'|t('quick-seo') }}</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          {% set nameId = "page-#{row.elementId}" %}
+          <tr data-page="{{ row.elementId }}"{% if row.preview %} data-preview="{{ row.preview|json_encode }}"{% endif %} data-hidden-now="{{ row.isHidden ? 'true' : 'false' }}">
+            {% if canEdit %}<td class="qs-check">{% if row.canEdit %}<input type="checkbox" data-select aria-labelledby="{{ nameId }}">{% endif %}</td>{% endif %}
+            <th scope="row">
+              {% if row.editUrl %}<a id="{{ nameId }}" href="{{ row.editUrl }}">{{ row.name ?: row.uri }}</a>{% else %}<span id="{{ nameId }}">{{ row.name ?: row.uri }}</span>{% endif %}
+              <span class="light qs-place">{{ row.place }}</span>
+              <span class="qs-status" data-state="info" data-is-hidden{% if not row.isHidden %} hidden{% endif %}>{{ ui.icon('info', 13) }} {{ 'Hidden from search'|t('quick-seo') }}</span>
+              {% if row.isScheduled %}<span class="qs-status" data-state="info">{{ ui.icon('info', 13) }} {{ 'Not public yet'|t('quick-seo') }}</span>{% endif %}
+              {% if canEdit and not row.hasField %}<span class="light qs-place">{{ 'Has no SEO field'|t('quick-seo') }}</span>{% endif %}
+            </th>
+            <td data-heading="{{ 'Search title'|t('quick-seo') }}">
+              {% if row.canEdit %}
+                <textarea class="text" rows="1" data-edit="title" placeholder="{{ row.titleSource == 'default' ? row.title }}" aria-label="{{ 'Search title of “{page}”'|t('quick-seo', {page: row.name}) }}">{{ row.own.title }}</textarea>
+                {{ self.facts(row, 'title') }}
+              {% else %}
+                {{ row.title }}
+              {% endif %}
+            </td>
+            <td data-heading="{{ 'Search description'|t('quick-seo') }}">
+              {% if row.canEdit %}
+                <textarea class="text" rows="2" data-edit="description" placeholder="{{ row.descriptionSource == 'default' ? row.description : 'No description yet'|t('quick-seo') }}" aria-label="{{ 'Search description of “{page}”'|t('quick-seo', {page: row.name}) }}">{{ row.own.description }}</textarea>
+                {{ self.facts(row, 'description') }}
+              {% elseif row.descriptionSource in ['content', 'none'] %}
+                <span class="qs-missing" data-state="warn">{{ ui.icon('warn', 13) }} {{ 'Missing'|t('quick-seo') }}</span>
+              {% else %}
+                {{ row.description }}
+              {% endif %}
+              <span class="error" data-error role="alert" hidden></span>
+            </td>
+            {% if hasScores %}<td data-heading="{{ 'Score'|t('quick-seo') }}">{{ ui.score(row.score) }}</td>{% endif %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {% if pages > 1 or total > rows|length %}
+      <nav class="qs-pagination" aria-label="{{ 'Pages of this list'|t('quick-seo') }}">
+        {% if page > 1 %}<a class="btn" rel="prev" href="{{ cpUrl('quick-seo/content', params|merge({page: page - 1})|filter) }}">{{ 'Previous'|t('quick-seo') }}</a>{% endif %}
+        <span>{{ '{first} to {last} of {total} pages'|t('quick-seo', {first: (page - 1) * perPage + 1, last: min(page * perPage, total), total: total|number}) }}</span>
+        {% if page < pages %}<a class="btn" rel="next" href="{{ cpUrl('quick-seo/content', params|merge({page: page + 1})|filter) }}">{{ 'Next'|t('quick-seo') }}</a>{% endif %}
+      </nav>
+    {% endif %}
+
+    {% if canEdit %}
+      <div class="qs-savebar" data-savebar hidden>
+        <strong data-changes></strong>
+        <span>
+          <button type="button" class="btn" data-undo>{{ 'Undo'|t('quick-seo') }}</button>
+          <button type="button" class="btn submit" data-save>{{ 'Save'|t('quick-seo') }}</button>
+        </span>
+      </div>
+    {% endif %}
+    <p class="visually-hidden" role="status" data-status></p>
+  {% elseif counts.all == 0 %}
+    <p>{{ 'There are no pages here yet. New pages appear a moment after they’re saved.'|t('quick-seo') }}</p>
+  {% elseif criteria.filter and not criteria.search and not criteria.source %}
+    {{ ui.note('good', 'Nothing to do here: no page of this site matches.'|t('quick-seo')) }}
+  {% else %}
+    <p>{{ 'No page matches.'|t('quick-seo') }} <a href="{{ cpUrl('quick-seo/content', {site: site.handle}) }}">{{ 'Show all pages'|t('quick-seo') }}</a></p>
+  {% endif %}
+</quick-seo-content>

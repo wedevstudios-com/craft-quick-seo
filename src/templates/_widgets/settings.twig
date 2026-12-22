@@ -1,0 +1,8 @@
+{% import '_includes/forms.twig' as forms %}
+{{ forms.selectField({
+  label: 'Site'|t('quick-seo'),
+  id: 'siteId',
+  name: 'siteId',
+  value: widget.siteId,
+  options: sites|map(site => {label: site.name|t('site'), value: site.id}),
+}) }}

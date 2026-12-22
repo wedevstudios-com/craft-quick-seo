@@ -15,7 +15,7 @@ final class SeoValue implements JsonSerializable
     public const MAX_KEYWORDS = 5;
 
     /** Values only users with the “advanced” permission may change. */
-    public const ADVANCED = ['noindex', 'nofollow', 'noimageindex', 'nosnippet', 'canonical', 'sitemap'];
+    public const ADVANCED = ['noindex', 'nofollow', 'noimageindex', 'nosnippet', 'canonical', 'sitemap', 'schemaType'];
 
     /** Values only users with the “custom structured data” permission may change. */
     public const CUSTOM_SCHEMA = ['customSchema'];

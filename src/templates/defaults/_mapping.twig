@@ -1,0 +1,63 @@
+{# Where each property of a structured data type comes from. #}
+{% import '_includes/forms.twig' as forms %}
+{% import 'quick-seo/_ui.twig' as ui %}
+{{ hiddenInput('mappedType', mapping.rows ? type : '') }}
+{% if mapping.rows %}
+  {% if mapping.rows|filter(row => row.isSuggested)|length %}
+    {{ ui.note('info', 'Fields marked “Suggested” were matched by their name. Check them: they’re used once you save.'|t('quick-seo')) }}
+  {% endif %}
+  <div class="qs-table-wrap" role="region" tabindex="0" aria-label="{{ 'Where the properties come from'|t('quick-seo') }}">
+    <table class="data fullwidth qs-mapping">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'Property'|t('quick-seo') }}</th>
+          <th scope="col">{{ 'Comes from'|t('quick-seo') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in mapping.rows %}
+          <tr>
+            <th scope="row">
+              <span id="property-{{ row.name }}">{{ row.label }}</span>
+              {% if row.level %}<span class="light qs-level" id="property-{{ row.name }}-level">{{ row.level == 'required' ? 'Google needs it'|t('quick-seo') : 'Google recommends it'|t('quick-seo') }}</span>{% endif %}
+            </th>
+            <td>
+              <div class="qs-source" data-source>
+                {% set options = [{label: row.default, value: ''}] %}
+                {% if row.missing %}{% set options = options|merge([{label: 'Missing: {name}'|t('quick-seo', {name: row.missing|replace({'field:': ''})}), value: row.missing}]) %}{% endif %}
+                {% for group in mapping.sources %}
+                  {% set options = options|merge([{optgroup: group.label}])|merge(group.options|map((label, source) => {label: label, value: source})|values) %}
+                {% endfor %}
+                {{ forms.select({
+                  id: "mapping-#{row.name}",
+                  name: "mapping[#{row.name}]",
+                  value: row.source,
+                  options: options|merge([
+                    {optgroup: 'Other'|t('quick-seo')},
+                    {label: 'A fixed text'|t('quick-seo'), value: 'text'},
+                    {label: 'Leave out'|t('quick-seo'), value: 'none'},
+                  ]),
+                  labelledBy: "property-#{row.name}",
+                  describedBy: row.level ? "property-#{row.name}-level" : null,
+                  disabled: readOnly,
+                }) }}
+                {% if row.isSuggested %}{{ ui.tag('Suggested'|t('quick-seo'), {'data-suggested': true}) }}{% endif %}
+                <span class="qs-fixed-text" data-fixed-text{% if row.source != 'text' %} hidden{% endif %}>
+                  {{ forms.text({
+                    id: "mapping-text-#{row.name}",
+                    name: "mappingText[#{row.name}]",
+                    value: row.text,
+                    disabled: readOnly,
+                    inputAttributes: {aria: {label: 'Fixed text for “{property}”'|t('quick-seo', {property: row.label})}},
+                  }) }}
+                </span>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="light">{{ 'Pages get the structured data every page has: the site, the page itself and its breadcrumbs. Choose a type to add what the page is about.'|t('quick-seo') }}</p>
+{% endif %}

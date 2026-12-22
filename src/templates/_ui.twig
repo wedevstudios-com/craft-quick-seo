@@ -1,0 +1,80 @@
+{# Pieces the plugin's screens share. States always have an icon and a word, never only a colour. #}
+
+{% macro icon(name, size = 16, label = null) %}
+  {%- set paths = {
+    good: '<path d="m5 12 5 5L20 7"/>',
+    warn: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/>',
+    bad: '<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8l5-5Z"/><path d="m9 9 6 6M15 9l-6 6"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/>',
+    open: '<circle cx="12" cy="12" r="9"/>',
+    remove: '<path d="m6 6 12 12M18 6 6 18"/>',
+    desktop: '<rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20h8"/>',
+    phone: '<rect x="7" y="3" width="10" height="18" rx="2"/>',
+    next: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  } -%}
+  <svg {% if label %}role="img" aria-label="{{ label }}"{% else %}aria-hidden="true"{% endif %} width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-qs-icon="{{ name }}">{{ paths[name]|raw }}</svg>
+{%- endmacro %}
+
+{# A state as a pill: `kind` is good, warn, bad or info. #}
+{% macro status(kind, label, number = null) %}
+  {%- import _self as ui -%}
+  <span class="qs-status" data-state="{{ kind }}">{{ ui.icon(kind, 14) }}{% if number is not null %}<strong>{{ number }}</strong> {% endif %}{{ label }}</span>
+{%- endmacro %}
+
+{# How much of the room in search results a text takes. The scripts fill it in. #}
+{% macro meter(id, name, label = null) %}
+  {%- import _self as ui -%}
+  <div class="qs-meter" id="{{ id }}" data-meter="{{ name }}" data-state="none">
+    <span class="qs-meter-bar" aria-hidden="true"></span>
+    <span class="qs-meter-text">{{ ui.icon('good', 13) }}{{ ui.icon('warn', 13) }}{% if label %}<span>{{ label }}:</span> {% endif %}<span data-text></span></span>
+  </div>
+{%- endmacro %}
+
+{% macro tag(label, attributes = {}) %}
+  {{- tag('span', attributes|merge({class: 'qs-tag', text: label})) -}}
+{% endmacro %}
+
+{# Something to know about what's below it. #}
+{% macro note(kind, text, attributes = {}) %}
+  {%- import _self as ui -%}
+  {%- set content %}{{ ui.icon(kind) }}<span>{{ text }}</span>{% endset -%}
+  {{- tag('p', attributes|merge({class: 'qs-note', 'data-state': kind, html: content})) -}}
+{% endmacro %}
+
+{# A search result. The scripts fill in its title and description. #}
+{% macro serp(preview) %}
+  <div class="qs-serp" data-serp data-view="desktop">
+    <div class="qs-serp-site">
+      <span class="qs-serp-icon" aria-hidden="true">{{ preview.values['site.name']|slice(0, 1)|upper }}</span>
+      <span><span class="qs-serp-name">{{ preview.values['site.name'] }}</span><span class="qs-serp-place" data-show="place">{{ preview.place }}</span></span>
+    </div>
+    <div class="qs-serp-title" data-show="title"></div>
+    <div class="qs-serp-text" data-show="description"></div>
+  </div>
+{% endmacro %}
+
+{# Links between a screen's sites, when there are several. `all` is the label of a first link to none of them. #}
+{% macro sites(sites, current, path, param = 'site', all = null) %}
+  {% if sites|length > 1 %}
+    <nav class="qs-sites" aria-label="{{ 'Sites'|t('quick-seo') }}">
+      {% if all %}<a href="{{ cpUrl(path) }}"{% if not current %} aria-current="page"{% endif %}>{{ all }}</a>{% endif %}
+      {% for site in sites %}
+        <a href="{{ cpUrl(path, {(param): site.handle}) }}"{% if current and site.id == current.id %} aria-current="page"{% endif %}>{{ site.name|t('site') }}</a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+{% endmacro %}
+
+{# A page's score as a state. #}
+{% macro score(score) %}
+  {%- import _self as ui -%}
+  {%- if score is null -%}
+    <span class="qs-status" data-state="none">{{ 'Not scored yet'|t('quick-seo') }}</span>
+  {%- elseif score >= 70 -%}
+    {{ ui.status('good', 'Good'|t('quick-seo'), score) }}
+  {%- elseif score >= 40 -%}
+    {{ ui.status('warn', 'Needs work'|t('quick-seo'), score) }}
+  {%- else -%}
+    {{ ui.status('bad', 'Poor'|t('quick-seo'), score) }}
+  {%- endif -%}
+{%- endmacro %}

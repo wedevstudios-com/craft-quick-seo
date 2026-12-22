@@ -3,6 +3,8 @@
 namespace wedevstudios\quickseo\controllers;
 
 use Craft;
+use craft\helpers\Cp;
+use craft\models\Site;
 use craft\web\Controller;
 use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\Permissions;
@@ -42,6 +44,42 @@ abstract class BaseCpController extends Controller
             throw new ForbiddenHttpException(Craft::t('quick-seo', 'User is not authorized to perform this action.'));
         }
         parent::requirePermission($permissionName);
+    }
+
+    /**
+     * Whether what lives in project config can be changed in this environment.
+     */
+    protected function allowsAdminChanges(): bool
+    {
+        return (bool)Craft::$app->getConfig()->getGeneral()->allowAdminChanges;
+    }
+
+    /**
+     * The sites the user can edit.
+     *
+     * @return Site[]
+     */
+    protected function editableSites(): array
+    {
+        return array_values(Craft::$app->getSites()->getEditableSites());
+    }
+
+    /**
+     * The site a screen is about: the `site` parameter's, or the one the control panel is on.
+     */
+    protected function requestedSite(): Site
+    {
+        $sites = [];
+        foreach ($this->editableSites() as $site) {
+            $sites[$site->handle] = $site;
+        }
+        $handle = $this->request->getParam('site');
+        if (!is_string($handle) || $handle === '') {
+            $handle = Cp::requestedSite()->handle ?? '';
+            $handle = isset($sites[$handle]) ? $handle : (string)array_key_first($sites);
+        }
+
+        return $sites[$handle] ?? throw new ForbiddenHttpException(Craft::t('quick-seo', 'User is not authorized to perform this action.'));
     }
 
     /**

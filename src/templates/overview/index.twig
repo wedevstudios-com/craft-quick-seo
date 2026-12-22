@@ -1,1 +1,67 @@
-<p>{{ 'Quick SEO is installed.'|t('quick-seo') }}</p>
+{# How the site is doing in one sentence, then what to do next. #}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
+
+<div class="qs qs-screen qs-overview">
+  {{ ui.sites(sites, site, 'quick-seo') }}
+  <div class="qs-cards">
+    <section class="qs-card" aria-labelledby="verdict">
+      <header class="qs-verdict" data-state="{{ verdict.state }}">
+        <span class="qs-verdict-icon">{{ ui.icon(verdict.state, 24) }}</span>
+        <div>
+          <h2 id="verdict">{{ verdict.title }}</h2>
+          <p class="light">{{ verdict.text }}{% if check %} {{ 'Last checked {date}.'|t('quick-seo', {date: check.date|datetime('short')}) }}{% endif %}</p>
+        </div>
+        <form method="post" accept-charset="UTF-8">
+          {{ csrfInput() }}
+          {{ actionInput('quick-seo/overview/check') }}
+          {{ hiddenInput('site', site.handle) }}
+          <button type="submit" class="btn">{{ 'Check now'|t('quick-seo') }}</button>
+        </form>
+      </header>
+      {% if steps %}
+        <ol class="qs-steps qs-steps-wide">
+          {% for step in steps %}
+            <li data-state="{{ step.state }}">
+              {{ ui.icon(step.state, 20) }}
+              <div>
+                <h3>{{ step.title }}</h3>
+                <p class="light">{{ step.text }}</p>
+              </div>
+              {% if step.url %}<a class="btn" href="{{ step.url }}">{{ step.action }}</a>{% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+        <p class="light">{{ 'Sorted by how much each one matters.'|t('quick-seo') }}</p>
+      {% else %}
+        <p>{{ 'Nothing to do right now.'|t('quick-seo') }}</p>
+      {% endif %}
+    </section>
+
+    {% if setup %}
+      <section class="qs-card" aria-labelledby="setup-heading">
+        <header class="qs-card-head">
+          <h2 id="setup-heading">{{ 'Setup'|t('quick-seo') }}</h2>
+          <span class="light">{{ '{done} of {total} done'|t('quick-seo', {done: done, total: setup|length}) }}</span>
+        </header>
+        <ul class="qs-setup">
+          {% for item in setup %}
+            <li data-state="{{ item.isDone ? 'good' : 'none' }}">
+              {{ item.isDone ? ui.icon('good', 18, 'Done'|t('quick-seo')) : ui.icon('open', 18, 'Not done'|t('quick-seo')) }}
+              {% if item.url and not item.isDone %}<a href="{{ item.url }}">{{ item.label }}</a>{% else %}<span>{{ item.label }}</span>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+        {% if canSetUp and done < setup|length %}
+          <p><a class="btn" href="{{ cpUrl('quick-seo/setup', {site: site.handle}) }}">{{ 'Set up step by step'|t('quick-seo') }}</a></p>
+        {% endif %}
+        <form method="post" accept-charset="UTF-8">
+          {{ csrfInput() }}
+          {{ actionInput('quick-seo/overview/hide-setup') }}
+          {{ hiddenInput('site', site.handle) }}
+          <button type="submit" class="qs-link">{{ 'Hide this list'|t('quick-seo') }}</button>
+        </form>
+      </section>
+    {% endif %}
+  </div>
+</div>

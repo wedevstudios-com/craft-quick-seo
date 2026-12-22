@@ -1,0 +1,15 @@
+[
+  {"name": "fills in values", "template": "{title} {separator} {site.name}", "values": {"title": "About us", "site.name": "Northwind", "separator": "–"}, "expected": "About us – Northwind"},
+  {"name": "leaves out a separator next to nothing", "template": "{title} {separator} {page} {separator} {site.name}", "values": {"title": "News", "page": "", "site.name": "Northwind", "separator": "|"}, "expected": "News | Northwind"},
+  {"name": "leaves out a separator at the start", "template": "{parent.title} {separator} {title}", "values": {"title": "News", "parent.title": "", "separator": "·"}, "expected": "News"},
+  {"name": "leaves out a separator at the end", "template": "{title} {separator} {site.name}", "values": {"title": "News", "site.name": "", "separator": "·"}, "expected": "News"},
+  {"name": "takes the first value there is", "template": "{field:summary|text|site.description}", "values": {"field:summary": "", "text": "The page’s text", "site.description": "The site"}, "expected": "The page’s text"},
+  {"name": "has nothing to say about unknown names", "template": "{title} {nope}", "values": {"title": "News"}, "expected": "News"},
+  {"name": "never reads a value as a template", "template": "{title} {separator} {site.name}", "values": {"title": "{site.name} and {separator}", "site.name": "Northwind", "separator": "–"}, "expected": "{site.name} and {separator} – Northwind"},
+  {"name": "keeps other braces", "template": "{ title } {Title} {{title}}", "values": {"title": "News"}, "expected": "{ title } {Title} {News}"},
+  {"name": "makes one space of many", "template": "  {title}\n\t{site.name} ", "values": {"title": "News  today", "site.name": "Northwind"}, "expected": "News today Northwind"},
+  {"name": "keeps what is typed around the values", "template": "Buy {title} at {site.name}!", "values": {"title": "a city bike", "site.name": "Northwind"}, "expected": "Buy a city bike at Northwind!"},
+  {"name": "handles other alphabets", "template": "{title} {separator} {site.name}", "values": {"title": "Über uns 自転車", "site.name": "Fahrräder & Söhne", "separator": "•"}, "expected": "Über uns 自転車 • Fahrräder & Söhne"},
+  {"name": "is empty when everything is", "template": "{title} {separator} {site.name}", "values": {"title": "", "site.name": "", "separator": "–"}, "expected": ""},
+  {"name": "keeps special replacement characters", "template": "{title} {separator} {site.name}", "values": {"title": "$1 $& \\0", "site.name": "$$", "separator": "$'"}, "expected": "$1 $& \\0 $' $$"}
+]

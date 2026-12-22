@@ -80,7 +80,7 @@
         "test:pgsql": "QS_TEST_DB=pgsql pest",
         "test:mysql": "QS_TEST_DB=mysql pest",
         "test:craft6": "php tests/pest-craft6",
-        "test:js": "node --test \"tests/js/**/*.test.mjs\"",
+        "test:js": "node --test tests/js/*.test.mjs",
         "test:all": "php tests/run-all",
         "check": "php tests/run-all --with-checks"
     },

@@ -1,0 +1,14 @@
+{% import 'quick-seo/_ui.twig' as ui %}
+{% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
+<div class="qs qs-widget">
+  {% if rows %}
+    <ul class="qs-steps">
+      {% for row in rows %}
+        <li><a href="{{ cpUrl('quick-seo/content', {site: site.handle, show: 'no-description', search: row.name}) }}">{{ row.name ?: row.uri }}</a></li>
+      {% endfor %}
+    </ul>
+    <p><a href="{{ cpUrl('quick-seo/content', {site: site.handle, show: 'no-description'}) }}">{{ '{number, plural, one{Show the page} other{Show all # pages}}'|t('quick-seo', {number: total}) }}</a></p>
+  {% else %}
+    <p class="qs-widget-verdict" data-state="good">{{ ui.icon('good', 20) }} {{ 'Every page has one.'|t('quick-seo') }}</p>
+  {% endif %}
+</div>

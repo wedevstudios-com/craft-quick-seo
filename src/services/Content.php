@@ -211,6 +211,19 @@ class Content extends Component
         return $fields;
     }
 
+    /**
+     * The handles of an element's fields that hold text.
+     *
+     * @return string[]
+     */
+    public function textHandles(ElementInterface $element): array
+    {
+        return array_values(array_map(
+            static fn(FieldInterface $field): string => (string)$field->handle,
+            array_filter($this->fieldsOf($element), $this->isText(...)),
+        ));
+    }
+
     private function findText(ElementInterface $element, int $depth): string
     {
         $fields = $this->fieldsOf($element);
@@ -302,7 +315,10 @@ class Content extends Component
         return null;
     }
 
-    private function isText(FieldInterface $field): bool
+    /**
+     * Whether a field holds text: plain, Markdown or rich.
+     */
+    public function isText(FieldInterface $field): bool
     {
         if (Compat::isField($field, 'PlainText')) {
             return true;

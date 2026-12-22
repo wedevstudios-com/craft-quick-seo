@@ -33,9 +33,16 @@ final class Subject
      */
     public function type(): ?string
     {
-        $type = $this->value->schemaType ?? $this->defaults->text('schemaType');
+        return self::typeFor($this->element, $this->value->schemaType ?? $this->defaults->text('schemaType'));
+    }
+
+    /**
+     * What a choice means for an element: `auto` depends on what it is.
+     */
+    public static function typeFor(ElementInterface $element, string $type): ?string
+    {
         if ($type === 'auto') {
-            return ProductItem::handles($this->element) ? 'Product' : null;
+            return ProductItem::handles($element) ? 'Product' : null;
         }
 
         return Catalogue::type($type) !== null ? $type : null;

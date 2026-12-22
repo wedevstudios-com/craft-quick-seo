@@ -15,6 +15,6 @@ parameters:
     ignoreErrors:
         # Supplied at runtime and invisible to static analysis: Craft::$app's service getters (the adapter's
         # legacy application) and the query builder's Craft macros.
-        - '#^Call to an undefined method yii\\console\\Application\|yii\\web\\Application<[^>]+>::get[A-Za-z]+\(\)\.$#'
+        - '#^Call to an undefined method yii\\console\\Application\|yii\\web\\Application<[^>]+>::(get[A-Za-z]+|onAfterRequest)\(\)\.$#'
         # Craft::$app->getView() is the adapter's craft\web\View at runtime.
         - '#^Call to an undefined method yii\\base\\View::renderTemplate\(\)\.$#'

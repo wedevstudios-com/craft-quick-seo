@@ -8,6 +8,7 @@ use craft\base\Element;
 use craft\base\ElementInterface;
 use craft\db\mysql\QueryBuilder as MysqlQueryBuilder;
 use craft\db\pgsql\QueryBuilder as PgsqlQueryBuilder;
+use craft\elements\db\ElementQueryInterface;
 use craft\elements\User;
 use craft\helpers\ArrayHelper;
 use craft\helpers\MoneyHelper;
@@ -227,6 +228,23 @@ final class Compat
         }
 
         return $view;
+    }
+
+    /**
+     * Sorts an element query by the date of the last change. Craft 5 takes an array, which Craft 6 deprecates.
+     */
+    public static function lastChangedFirst(ElementQueryInterface $query): ElementQueryInterface
+    {
+        if (method_exists($query, 'latest')) {
+            return $query->latest('elements.dateUpdated');
+        }
+
+        return $query->orderBy(['elements.dateUpdated' => SORT_DESC]);
+    }
+
+    public static function isPgsql(): bool
+    {
+        return Craft::$app->getDb()->getDriverName() === 'pgsql';
     }
 
     /**

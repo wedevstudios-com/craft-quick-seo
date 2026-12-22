@@ -5,21 +5,27 @@
  * Puts the seed project (see Support\SeedProject) on a development site, with two users to sign in as:
  * `qs-admin`, and `qs-editor` with some of the plugin's permissions. `remove` takes all of it away again.
  *
- * Usage: php tests/dev-site seed|remove craft5|craft6
+ * `update` makes the plugin's tables again after `Install` changed, which migrations do once there's a release,
+ * and gives the editor the permissions below.
+ *
+ * Usage: php tests/dev-site seed|update|remove craft5|craft6
  * The sites are found at ../.. and ../../craft6, or at QS_CRAFT5_ROOT (with its port in QS_DEV_PORT) and
  * QS_CRAFT6_ROOT. The users' passwords come from QS_DEV_PASSWORD in tests/.env.
  */
 
 declare(strict_types=1);
 
+use craft\db\Query;
 use craft\elements\User;
+use wedevstudios\quickseo\db\Table;
 use wedevstudios\quickseo\helpers\Permissions;
+use wedevstudios\quickseo\migrations\Install;
 use wedevstudios\quickseo\tests\Support\SeedProject;
 
 $pluginRoot = dirname(__DIR__);
 [, $action, $version] = $_SERVER['argv'] + [null, '', ''];
-if (!in_array($action, ['seed', 'remove'], true) || !in_array($version, ['craft5', 'craft6'], true)) {
-    fwrite(STDERR, "Usage: php tests/dev-site seed|remove craft5|craft6\n");
+if (!in_array($action, ['seed', 'update', 'remove'], true) || !in_array($version, ['craft5', 'craft6'], true)) {
+    fwrite(STDERR, "Usage: php tests/dev-site seed|update|remove craft5|craft6\n");
     exit(1);
 }
 
@@ -63,6 +69,45 @@ if ($action === 'remove') {
     exit;
 }
 
+if ($action === 'update') {
+    $kept = [];
+    foreach (Table::data() as $table) {
+        if ($table !== Table::PAGES && Craft::$app->getDb()->tableExists($table, true)) {
+            $kept[$table] = (new Query())->from($table)->all();
+        }
+        Craft::$app->getDb()->createCommand()->dropTableIfExists($table)->execute();
+    }
+    ob_start();
+    (new Install())->safeUp();
+    ob_end_clean();
+    foreach (array_reverse($kept) as $table => $rows) {
+        $columns = Craft::$app->getDb()->getTableSchema($table, true)->columns;
+        foreach ($rows as $row) {
+            Craft::$app->getDb()->createCommand()->insert($table, array_intersect_key($row, $columns))->execute();
+        }
+    }
+    (new wedevstudios\quickseo\services\PageIndex())->rebuild();
+    setPermissions(User::find()->username('qs-editor')->status(null)->one());
+    echo "Updated $version.\n";
+    exit;
+}
+
+/**
+ * What an editor with some of the plugin's permissions has.
+ */
+function setPermissions(User $editor): void
+{
+    $permissions = ['accessCp', 'accessPlugin-quick-seo', Permissions::VIEW_OVERVIEW, Permissions::EDIT_ADVANCED, Permissions::BULK_EDIT, Permissions::VIEW_REDIRECTS];
+    foreach (Craft::$app->getSites()->getAllSites() as $craftSite) {
+        $permissions[] = "editSite:$craftSite->uid";
+    }
+    foreach (['qsHome', 'qsNewsIndex', 'qsPages', 'qsNews', 'qsSamples'] as $handle) {
+        $uid = Craft::$app->getEntries()->getSectionByHandle($handle)->uid;
+        array_push($permissions, "viewEntries:$uid", "saveEntries:$uid", "viewPeerEntries:$uid", "savePeerEntries:$uid", "createEntries:$uid");
+    }
+    Craft::$app->getUserPermissions()->saveUserPermissions($editor->id, array_map('strtolower', $permissions));
+}
+
 $password = getenv('QS_DEV_PASSWORD');
 if (!$password) {
     fwrite(STDERR, "Set QS_DEV_PASSWORD in tests/.env.\n");
@@ -84,15 +129,7 @@ foreach (['qs-admin', 'qs-editor'] as $username) {
         SeedProject::save($user);
     }
 }
-$permissions = ['accessCp', 'accessPlugin-quick-seo', Permissions::VIEW_OVERVIEW, Permissions::EDIT_ADVANCED, Permissions::VIEW_REDIRECTS];
-foreach (Craft::$app->getSites()->getAllSites() as $craftSite) {
-    $permissions[] = "editSite:$craftSite->uid";
-}
-foreach (['qsHome', 'qsNewsIndex', 'qsPages', 'qsNews', 'qsSamples'] as $handle) {
-    $uid = Craft::$app->getEntries()->getSectionByHandle($handle)->uid;
-    array_push($permissions, "viewEntries:$uid", "saveEntries:$uid", "viewPeerEntries:$uid", "savePeerEntries:$uid", "createEntries:$uid");
-}
-Craft::$app->getUserPermissions()->saveUserPermissions($user->id, array_map('strtolower', $permissions));
+setPermissions($user);
 // Craft writes these files at the end of a request, which this script doesn't have.
 Craft::$app->getProjectConfig()->writeYamlFiles(true);
 echo "Added the seed project to $version.\n";

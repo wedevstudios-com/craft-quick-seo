@@ -23,27 +23,29 @@ class Placeholders extends Component
     private const PATTERN = '/\{([a-z][a-zA-Z0-9.:_]*(?:\|[a-z][a-zA-Z0-9.:_]*)*)\}/';
 
     /**
-     * The placeholders with what they stand for, for the settings screens.
+     * The placeholders with their names and what they stand for, for the settings screens.
      *
-     * @return array<string, string>
+     * @return array<string, array{label: string, help: string}>
      */
     public static function definitions(): array
     {
+        $define = static fn(string $label, string $help): array => ['label' => $label, 'help' => $help];
+
         return [
-            'title' => Craft::t('quick-seo', 'The page’s title'),
-            'site.name' => Craft::t('quick-seo', 'The site’s name'),
-            'site.description' => Craft::t('quick-seo', 'The site’s description'),
-            'separator' => Craft::t('quick-seo', 'The separator'),
-            'page' => Craft::t('quick-seo', '“Page 2” on the second page of a list, and so on'),
-            'parent.title' => Craft::t('quick-seo', 'The title of the page above it'),
-            'section.name' => Craft::t('quick-seo', 'The section, product type or category group'),
-            'type.name' => Craft::t('quick-seo', 'The entry type'),
-            'author.name' => Craft::t('quick-seo', 'The author’s name'),
-            'date' => Craft::t('quick-seo', 'The post date'),
-            'date.updated' => Craft::t('quick-seo', 'The date of the last change'),
-            'year' => Craft::t('quick-seo', 'This year'),
-            'text' => Craft::t('quick-seo', 'The start of the page’s text'),
-            'field:handle' => Craft::t('quick-seo', 'The text of one of the page’s fields'),
+            'title' => $define(Craft::t('quick-seo', 'Title'), Craft::t('quick-seo', 'The page’s title')),
+            'section.name' => $define(Craft::t('quick-seo', 'Section'), Craft::t('quick-seo', 'The section, product type or category group')),
+            'site.name' => $define(Craft::t('quick-seo', 'Site name'), Craft::t('quick-seo', 'The site’s name')),
+            'text' => $define(Craft::t('quick-seo', 'Text'), Craft::t('quick-seo', 'The start of the page’s text')),
+            'separator' => $define(Craft::t('quick-seo', 'Separator'), Craft::t('quick-seo', 'The character between the parts of a title')),
+            'site.description' => $define(Craft::t('quick-seo', 'Site description'), Craft::t('quick-seo', 'The site’s description')),
+            'parent.title' => $define(Craft::t('quick-seo', 'Parent’s title'), Craft::t('quick-seo', 'The title of the page above it')),
+            'type.name' => $define(Craft::t('quick-seo', 'Entry type'), Craft::t('quick-seo', 'The entry type')),
+            'author.name' => $define(Craft::t('quick-seo', 'Author'), Craft::t('quick-seo', 'The author’s name')),
+            'date' => $define(Craft::t('quick-seo', 'Post date'), Craft::t('quick-seo', 'The post date')),
+            'date.updated' => $define(Craft::t('quick-seo', 'Last change'), Craft::t('quick-seo', 'The date of the last change')),
+            'year' => $define(Craft::t('quick-seo', 'Year'), Craft::t('quick-seo', 'This year')),
+            'page' => $define(Craft::t('quick-seo', 'Page number'), Craft::t('quick-seo', '“Page 2” on the second page of a list, and so on')),
+            'field:handle' => $define(Craft::t('quick-seo', 'Field'), Craft::t('quick-seo', 'The text of one of the page’s fields')),
         ];
     }
 
@@ -73,7 +75,16 @@ class Placeholders extends Component
      */
     public function render(string $template, array $context): string
     {
-        $separator = $context['separator'] ?? '–';
+        return self::fill($template, $context['separator'] ?? '–', fn(string $name): string => $this->value($name, $context));
+    }
+
+    /**
+     * Puts values into a template. The control panel's live previews do the same in the browser, in `text.js`.
+     *
+     * @param callable(string): string $valueOf
+     */
+    public static function fill(string $template, string $separator, callable $valueOf): string
+    {
         $parts = [];
         $offset = 0;
         preg_match_all(self::PATTERN, $template, $matches, PREG_OFFSET_CAPTURE);
@@ -82,7 +93,7 @@ class Placeholders extends Component
             $offset = $position + strlen($placeholder);
             foreach (explode('|', $matches[1][$i][0]) as $name) {
                 // A marker, so separators next to an empty value can be found and left out.
-                $value = $name === 'separator' ? "\x00" : $this->value($name, $context);
+                $value = $name === 'separator' ? "\x00" : $valueOf($name);
                 if ($value !== '') {
                     $parts[] = $value;
                     break;
@@ -96,6 +107,26 @@ class Placeholders extends Component
         $text = trim((string)preg_replace('/^\s*\x00|\x00\s*$/', '', trim($text)));
 
         return str_replace("\x00", $separator, $text);
+    }
+
+    /**
+     * The value of every placeholder, and of the fields that hold text, for previews that are made in the browser.
+     *
+     * @param array{element?: ?ElementInterface, siteId: int, separator?: string, page?: int, title?: string} $context
+     * @return array<string, string>
+     */
+    public function values(array $context): array
+    {
+        $names = array_diff(array_keys(self::definitions()), ['field:handle', 'separator']);
+        if (($context['element'] ?? null) !== null) {
+            $names = [...$names, ...array_map(static fn(string $handle): string => "field:$handle", Plugin::getInstance()->getContent()->textHandles($context['element']))];
+        }
+        $values = ['separator' => $context['separator'] ?? '–'];
+        foreach ($names as $name) {
+            $values[$name] = Text::truncate($this->value($name, $context), 500);
+        }
+
+        return $values;
     }
 
     /**

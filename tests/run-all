@@ -28,7 +28,7 @@ if ($withChecks) {
     $jobs['PHPStan, Craft 5'] = [[PHP_BINARY, 'vendor/bin/phpstan', '--memory-limit=1G', '--no-progress', '--no-ansi'], []];
     $jobs['PHPStan, Craft 6'] = [[PHP_BINARY, "$craft6/vendor/bin/phpstan", 'analyse', '-c', 'phpstan.craft6.neon', '--memory-limit=2G', '--no-progress', '--no-ansi', "--autoload-file=$craft6/vendor/autoload.php"], []];
     if (glob("$root/tests/js/*.test.mjs")) {
-        $jobs['JavaScript'] = [['node', '--test', '--test-reporter=tap', 'tests/js/**/*.test.mjs'], []];
+        $jobs['JavaScript'] = [['node', '--test', '--test-reporter=tap', ...(glob('tests/js/*.test.mjs') ?: [])], []];
     }
 }
 

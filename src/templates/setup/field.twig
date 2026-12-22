@@ -1,0 +1,21 @@
+{% extends 'quick-seo/setup/_layout.twig' %}
+{% import '_includes/forms.twig' as forms %}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% block body %}
+  {% set missing = places|filter(place => not place.hasField) %}
+  <p>{{ 'With the SEO field, editors can write a title and description for a page, and see how it looks in search results. Pages without the field use your defaults.'|t('quick-seo') }}</p>
+  {% if not missing %}
+    {{ ui.note('good', 'All your pages have the field.'|t('quick-seo')) }}
+  {% elseif not canSave %}
+    {{ ui.note('info', 'Administrative changes are off in this environment. Add the field where you develop.'|t('quick-seo')) }}
+  {% else %}
+    {{ forms.checkboxGroupField({
+      label: 'Add the field to'|t('quick-seo'),
+      instructions: 'It gets a tab of its own, which you can move later.'|t('quick-seo'),
+      name: 'places',
+      id: 'places',
+      options: missing|map((place, key) => {label: place.label, value: key})|values,
+      values: missing|keys,
+    }) }}
+  {% endif %}
+{% endblock %}

@@ -35,7 +35,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test "tests/js/**/*.test.mjs"
+      - run: node --test tests/js/*.test.mjs
 
   craft5:
     name: Craft 5 · PHP ${{ matrix.php }} · ${{ matrix.db }}

@@ -39,6 +39,34 @@ final class Web
         ]);
     }
 
+    /**
+     * Opens a control panel screen or sends a form or JSON to an action, as a user.
+     *
+     * @param array<string, mixed>|null $form
+     * @param array<string, mixed>|null $json
+     */
+    public static function cp(string $username, string $path, ?array $form = null, ?array $json = null, string $environment = 'production'): ResponseInterface
+    {
+        Craft::$app->getProjectConfig()->saveModifiedConfigData();
+
+        return (new Client())->request($form === null && $json === null ? 'GET' : 'POST', 'http://127.0.0.1:' . self::port($environment) . "/admin/$path", array_filter([
+            'form_params' => $form,
+            'json' => $json,
+        ], is_array(...)) + [
+            'headers' => [
+                'Host' => 'test.example.test',
+                'X-Forwarded-Proto' => 'https',
+                'X-Test-User' => $username,
+                // What a browser says about a form of the site itself; Craft 6 asks for nothing more.
+                'Sec-Fetch-Site' => 'same-origin',
+                'Origin' => 'https://test.example.test',
+            ] + ($json !== null ? ['Accept' => 'application/json'] : []),
+            'allow_redirects' => false,
+            'http_errors' => false,
+            'timeout' => 30,
+        ]);
+    }
+
     private static function port(string $environment): int
     {
         if (isset(self::$servers[$environment])) {
@@ -58,7 +86,9 @@ final class Web
                 'QS_TEST_ENVIRONMENT' => $environment,
                 'APP_ENV' => $environment,
                 'QS_TEST_AUTOLOAD' => CraftApp::isCraft6() ? getenv('QS_CRAFT6_ROOT') . '/vendor/autoload.php' : dirname(__DIR__, 2) . '/vendor/autoload.php',
-                'PHP_CLI_SERVER_WORKERS' => '3',
+                // The tests have no session to keep a token in.
+                'CRAFT_ENABLE_CSRF_PROTECTION' => 'false',
+                'CRAFT_ALLOW_ADMIN_CHANGES' => $environment === 'locked' ? 'false' : 'true',
             ] + getenv(),
         );
         if (!is_resource($process)) {

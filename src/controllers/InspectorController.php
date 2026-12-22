@@ -19,7 +19,8 @@ class InspectorController extends BaseCpController
 
         return $this->asCpScreen()
             ->title(Craft::t('quick-seo', 'Page inspector'))
-            ->selectedSubnavItem('inspector')
+            ->selectedSubnavItem('audit')
+            ->crumbs([['label' => Craft::t('quick-seo', 'SEO'), 'url' => 'quick-seo']])
             ->contentTemplate('quick-seo/inspector/index', [
                 'url' => $url,
                 'result' => $url !== '' ? Plugin::getInstance()->getInspector()->inspect($url) : null,

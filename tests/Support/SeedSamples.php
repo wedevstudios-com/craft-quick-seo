@@ -107,7 +107,7 @@ final class SeedSamples
             [Dropdown::class, 'qsChoice', 'Choice', ['options' => [['label' => 'Full-time', 'value' => 'fullTime', 'default' => true], ['label' => 'Part-time', 'value' => 'partTime', 'default' => false]]]],
             [Lightswitch::class, 'qsYes', 'Yes or no', []],
             [Link::class, 'qsLink', 'Link', ['types' => ['url']]],
-            [Assets::class, 'qsFiles', 'Files', ['sources' => ["volume:$volumeUid"]]],
+            [Assets::class, 'qsFiles', 'Files', ['sources' => ["volume:$volumeUid"], 'defaultUploadLocationSource' => "volume:$volumeUid"]],
             [Entries::class, 'qsRelated', 'Related entries', ['sources' => '*']],
         ] as [$class, $handle, $name, $config]) {
             $field = SeedProject::craft($class, ['name' => $name, 'handle' => $handle] + $config);

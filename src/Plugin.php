@@ -22,6 +22,7 @@ use craft\events\TemplateEvent;
 use craft\helpers\UrlHelper;
 use craft\queue\Queue;
 use craft\services\Categories;
+use craft\services\Dashboard;
 use craft\services\Elements;
 use craft\services\Entries;
 use craft\services\Fields;
@@ -38,6 +39,7 @@ use wedevstudios\quickseo\fields\SeoField;
 use wedevstudios\quickseo\gql\Schema as GqlSchema;
 use wedevstudios\quickseo\helpers\ClassEvents;
 use wedevstudios\quickseo\helpers\Compat;
+use wedevstudios\quickseo\helpers\IndexColumns;
 use wedevstudios\quickseo\helpers\Permissions;
 use wedevstudios\quickseo\helpers\Requests;
 use wedevstudios\quickseo\integrations\Blitz;
@@ -49,13 +51,20 @@ use wedevstudios\quickseo\services\Caches;
 use wedevstudios\quickseo\services\Content;
 use wedevstudios\quickseo\services\CurrentPage;
 use wedevstudios\quickseo\services\Defaults;
+use wedevstudios\quickseo\services\FieldSetup;
 use wedevstudios\quickseo\services\Head;
 use wedevstudios\quickseo\services\Identities;
 use wedevstudios\quickseo\services\Inspector;
+use wedevstudios\quickseo\services\Overview;
+use wedevstudios\quickseo\services\PageEditor;
+use wedevstudios\quickseo\services\PageIndex;
 use wedevstudios\quickseo\services\Pages;
 use wedevstudios\quickseo\services\Placeholders;
+use wedevstudios\quickseo\services\Previews;
 use wedevstudios\quickseo\services\Schemas;
 use wedevstudios\quickseo\variables\QuickSeoVariable;
+use wedevstudios\quickseo\widgets\Overview as OverviewWidget;
+use wedevstudios\quickseo\widgets\Pages as PagesWidget;
 use yii\base\Event;
 use yii\queue\ExecEvent;
 
@@ -92,11 +101,16 @@ class Plugin extends BasePlugin
                 'content' => Content::class,
                 'currentPage' => CurrentPage::class,
                 'defaults' => Defaults::class,
+                'fieldSetup' => FieldSetup::class,
                 'head' => Head::class,
                 'identities' => Identities::class,
                 'inspector' => Inspector::class,
+                'overview' => Overview::class,
+                'pageEditor' => PageEditor::class,
+                'pageIndex' => PageIndex::class,
                 'pages' => Pages::class,
                 'placeholders' => Placeholders::class,
+                'previews' => Previews::class,
                 'schemas' => Schemas::class,
             ],
         ];
@@ -124,6 +138,7 @@ class Plugin extends BasePlugin
         Blitz::register();
         $this->registerPermissions();
         $this->registerCpRoutes();
+        $this->registerCpAdditions();
     }
 
     public function getAlternates(): Alternates
@@ -156,6 +171,11 @@ class Plugin extends BasePlugin
         return $this->get('currentPage');
     }
 
+    public function getFieldSetup(): FieldSetup
+    {
+        return $this->get('fieldSetup');
+    }
+
     public function getHead(): Head
     {
         return $this->get('head');
@@ -171,6 +191,21 @@ class Plugin extends BasePlugin
         return $this->get('inspector');
     }
 
+    public function getOverview(): Overview
+    {
+        return $this->get('overview');
+    }
+
+    public function getPageEditor(): PageEditor
+    {
+        return $this->get('pageEditor');
+    }
+
+    public function getPageIndex(): PageIndex
+    {
+        return $this->get('pageIndex');
+    }
+
     public function getPages(): Pages
     {
         return $this->get('pages');
@@ -179,6 +214,11 @@ class Plugin extends BasePlugin
     public function getPlaceholders(): Placeholders
     {
         return $this->get('placeholders');
+    }
+
+    public function getPreviews(): Previews
+    {
+        return $this->get('previews');
     }
 
     public function getSchemas(): Schemas
@@ -224,7 +264,18 @@ class Plugin extends BasePlugin
         $items = [];
         if (Permissions::can(Permissions::VIEW_OVERVIEW)) {
             $items['overview'] = ['label' => Craft::t(self::HANDLE, 'Overview'), 'url' => 'quick-seo'];
-            $items['inspector'] = ['label' => Craft::t(self::HANDLE, 'Page inspector'), 'url' => 'quick-seo/inspector'];
+        }
+        if (Permissions::can(Permissions::VIEW_OVERVIEW) || Permissions::can(Permissions::BULK_EDIT)) {
+            $items['content'] = ['label' => Craft::t(self::HANDLE, 'Content'), 'url' => 'quick-seo/content'];
+        }
+        if (Permissions::can(Permissions::VIEW_OVERVIEW)) {
+            $items['audit'] = ['label' => Craft::t(self::HANDLE, 'Audit'), 'url' => 'quick-seo/audit/inspector'];
+        }
+        if (Permissions::can(Permissions::MANAGE_SETTINGS)) {
+            $items['defaults'] = ['label' => Craft::t(self::HANDLE, 'Defaults'), 'url' => 'quick-seo/defaults'];
+        }
+        if (Permissions::can(Permissions::EDIT_SITE_IDENTITY)) {
+            $items['identity'] = ['label' => Craft::t(self::HANDLE, 'Site identity'), 'url' => 'quick-seo/identity'];
         }
         if (Permissions::can(Permissions::MANAGE_SETTINGS)) {
             $items['settings'] = ['label' => Craft::t(self::HANDLE, 'Settings'), 'url' => 'quick-seo/settings'];
@@ -266,7 +317,10 @@ class Plugin extends BasePlugin
      */
     private function registerContentHandlers(): void
     {
-        $changed = static fn(ElementEvent $event) => self::getInstance()->getBreadcrumbs()->handleChange($event->element);
+        $changed = static function(ElementEvent $event): void {
+            self::getInstance()->getBreadcrumbs()->handleChange($event->element);
+            self::getInstance()->getPageIndex()->noteChange($event->element);
+        };
         foreach ([Elements::EVENT_AFTER_SAVE_ELEMENT, Elements::EVENT_AFTER_UPDATE_SLUG_AND_URI, Elements::EVENT_AFTER_DELETE_ELEMENT, Elements::EVENT_AFTER_RESTORE_ELEMENT] as $name) {
             ClassEvents::on(Elements::class, $name, $changed);
         }
@@ -303,7 +357,16 @@ class Plugin extends BasePlugin
         ClassEvents::on(Entries::class, Entries::EVENT_AFTER_DELETE_ENTRY_TYPE, static fn(EntryTypeEvent $event) => self::getInstance()->getDefaults()->forget('entryType', $event->entryType->uid));
         ClassEvents::on(Categories::class, Categories::EVENT_AFTER_DELETE_GROUP, static fn(CategoryGroupEvent $event) => self::getInstance()->getDefaults()->forget('categoryGroup', $event->categoryGroup->uid));
         // Project config changes to a site don't always clear Craft's caches; the plugin's hold its name and language.
-        ClassEvents::on(Sites::class, Sites::EVENT_AFTER_SAVE_SITE, static fn() => self::getInstance()->getCaches()->invalidateAll());
+        ClassEvents::on(Sites::class, Sites::EVENT_AFTER_SAVE_SITE, static function(): void {
+            self::getInstance()->getCaches()->invalidateAll();
+            self::getInstance()->getPageIndex()->rebuild();
+        });
+    }
+
+    protected function afterInstall(): void
+    {
+        parent::afterInstall();
+        $this->getPageIndex()->rebuild();
     }
 
     protected function afterUninstall(): void
@@ -335,6 +398,17 @@ class Plugin extends BasePlugin
         );
     }
 
+    /**
+     * What the plugin adds to Craft's own screens.
+     */
+    private function registerCpAdditions(): void
+    {
+        IndexColumns::register();
+        ClassEvents::on(Dashboard::class, Dashboard::EVENT_REGISTER_WIDGET_TYPES, static function(RegisterComponentTypesEvent $event): void {
+            array_push($event->types, OverviewWidget::class, PagesWidget::class);
+        });
+    }
+
     private function registerCpRoutes(): void
     {
         ClassEvents::on(
@@ -342,7 +416,13 @@ class Plugin extends BasePlugin
             UrlManager::EVENT_REGISTER_CP_URL_RULES,
             static function(RegisterUrlRulesEvent $event): void {
                 $event->rules['quick-seo'] = 'quick-seo/overview/index';
-                $event->rules['quick-seo/inspector'] = 'quick-seo/inspector/index';
+                $event->rules['quick-seo/content'] = 'quick-seo/content/index';
+                $event->rules['quick-seo/audit/inspector'] = 'quick-seo/inspector/index';
+                $event->rules['quick-seo/defaults'] = 'quick-seo/defaults/index';
+                $event->rules['quick-seo/defaults/<scope:(section|entryType|categoryGroup|productType)>/<uid:[a-f0-9\-]{36}>'] = 'quick-seo/defaults/index';
+                $event->rules['quick-seo/identity'] = 'quick-seo/identity/index';
+                $event->rules['quick-seo/setup'] = 'quick-seo/setup/index';
+                $event->rules['quick-seo/setup/<step:(plugins|field|identity|titles|check)>'] = 'quick-seo/setup/index';
                 $event->rules['quick-seo/settings'] = 'quick-seo/settings/index';
             }
         );

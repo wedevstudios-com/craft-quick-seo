@@ -10,6 +10,9 @@ final class Table
     /** Each site's identity and default social image: content, editable where admin changes are off. */
     public const SITES = '{{%quickseo_sites}}';
 
+    /** What search engines are told about every page, for overviews and lists. */
+    public const PAGES = '{{%quickseo_pages}}';
+
     /** A note of the applied migrations, written when the plugin is uninstalled and its data stays. */
     public const KEPT = '{{%quickseo_kept}}';
 
@@ -21,6 +24,7 @@ final class Table
     public static function data(): array
     {
         return [
+            self::PAGES,
             self::SITES,
         ];
     }
