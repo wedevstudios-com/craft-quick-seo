@@ -91,9 +91,38 @@ class Overview extends Component
                 UrlHelper::cpUrl('quick-seo/redirects/not-found', ['for' => $site->handle]),
             );
         }
+        if (Permissions::can(Permissions::VIEW_SEARCH_CONSOLE)) {
+            $this->addSearchConsole($site, $add);
+        }
         usort($steps, static fn(array $a, array $b): int => ['bad' => 0, 'warn' => 1, 'info' => 2][$a['state']] <=> ['bad' => 0, 'warn' => 1, 'info' => 2][$b['state']]);
 
         return $steps;
+    }
+
+    /**
+     * What Search Console shows that needs somebody.
+     *
+     * @param callable(string, string, string, ?string, ?string): void $add
+     */
+    private function addSearchConsole(Site $site, callable $add): void
+    {
+        $plugin = Plugin::getInstance();
+        if ($plugin->getSearchConsole()->stateOf((int)$site->id) === null) {
+            return;
+        }
+        $url = UrlHelper::cpUrl('quick-seo/search-console', ['site' => $site->handle]);
+        if (($plugin->getGoogle()->connection()['ended'] ?? null) !== null) {
+            $canConnect = Permissions::can(Permissions::MANAGE_CONNECTIONS);
+            $add('warn', Craft::t('quick-seo', 'Search Console is no longer connected'), Craft::t('quick-seo', 'There are no new figures until somebody connects it again.'), Craft::t('quick-seo', 'Connect again'), $canConnect ? UrlHelper::cpUrl('quick-seo/settings/google') : null);
+        }
+        $missing = array_sum($plugin->getIndexMonitor()->counts((int)$site->id)['states']);
+        if ($missing > 0) {
+            $add('info', Craft::t('quick-seo', '{number, plural, one{# page isn’t in Google’s index} other{# pages aren’t in Google’s index}}', ['number' => $missing]), Craft::t('quick-seo', 'New pages often take a while. For the others, see why.'), Craft::t('quick-seo', 'See the reasons'), "$url#index");
+        }
+        $losing = count($plugin->getSearchReports()->losing((int)$site->id));
+        if ($losing > 0) {
+            $add('info', Craft::t('quick-seo', '{number, plural, one{# page loses clicks} other{# pages lose clicks}}', ['number' => $losing]), Craft::t('quick-seo', 'Fewer people find them in Google than three months ago.'), Craft::t('quick-seo', 'See them'), "$url#losing-heading");
+        }
     }
 
     /**
@@ -164,6 +193,7 @@ class Overview extends Component
             $step(Craft::t('quick-seo', 'Titles and defaults'), $plugin->getDefaults()->areChanged(), $canSetUp, 'quick-seo/setup/titles'),
             $step(Craft::t('quick-seo', 'Tags appear in the page head'), $check !== null && $check['error'] === null, true, 'quick-seo/setup/check'),
             $step(Craft::t('quick-seo', 'Sitemap and robots.txt can be read'), $check !== null && !isset($check['robots']) && !isset($check['sitemap']) && $plugin->getSettings()->sitemap, $canSetUp, 'quick-seo/settings/sitemaps'),
+            $step(Craft::t('quick-seo', 'Search Console'), $plugin->getGoogle()->isConnected() && $plugin->getSearchConsole()->stateOf((int)$site->id) !== null, Permissions::can(Permissions::MANAGE_CONNECTIONS), 'quick-seo/settings/google'),
         ];
     }
 

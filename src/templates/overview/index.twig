@@ -1,5 +1,7 @@
 {# How the site is doing in one sentence, then what to do next. #}
 {% import 'quick-seo/_ui.twig' as ui %}
+{% import 'quick-seo/_chart.twig' as chart %}
+{% import 'quick-seo/_figures.twig' as figures %}
 {% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
 
 <div class="qs qs-screen qs-overview">
@@ -64,4 +66,33 @@
       </section>
     {% endif %}
   </div>
+
+  {% if search %}
+    <div class="qs-cards">
+      <section class="qs-card" aria-labelledby="search-heading">
+        <header class="qs-card-head">
+          <h2 id="search-heading">{{ 'Google Search, last {days} days'|t('quick-seo', {days: search.days}) }}</h2>
+          <a href="{{ cpUrl('quick-seo/search-console', {site: site.handle}) }}">{{ 'See more'|t('quick-seo') }}<span class="qs-hidden"> {{ 'from Search Console'|t('quick-seo') }}</span></a>
+        </header>
+        {{ figures.tiles(search.tiles) }}
+        {{ chart.days('clicks-table', 'Clicks from Google Search'|t('quick-seo'), search.isCompared ? ['Now'|t('quick-seo'), 'Before'|t('quick-seo')] : ['Clicks'|t('quick-seo')], search.rows) }}
+        <p class="light">{{ search.delay }}</p>
+      </section>
+      {% if search.pages %}
+        <section class="qs-card" aria-labelledby="found-heading">
+          <h2 id="found-heading">{{ 'Pages people find'|t('quick-seo') }}</h2>
+          <table class="data fullwidth">
+            <thead>
+              <tr><th scope="col">{{ 'Page'|t('quick-seo') }}</th><th scope="col" class="qs-number">{{ 'Clicks'|t('quick-seo') }}</th></tr>
+            </thead>
+            <tbody>
+              {% for page in search.pages %}
+                <tr><th scope="row" class="qs-break"><a href="{{ page.editUrl ?? page.value }}">{{ page.title ?? page.value }}</a></th><td class="qs-number">{{ page.clicks|number }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </section>
+      {% endif %}
+    </div>
+  {% endif %}
 </div>

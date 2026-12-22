@@ -1,0 +1,37 @@
+{# What Google says about one page. Loaded by the field's script. #}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% if figures %}
+  <dl class="qs-page-figures">
+    {% for tile in tiles %}
+      <div><dt>{{ tile.label }}</dt><dd>{{ tile.value }}</dd></div>
+    {% endfor %}
+  </dl>
+  {% if queries %}
+    <div>
+      <h3>{{ 'Top searches'|t('quick-seo') }}</h3>
+      <ol class="qs-queries">
+        {% for row in queries %}
+          <li><span>{{ row.query }}</span> <span class="light">{{ '{number, plural, =1{# click} other{# clicks}}'|t('quick-seo', {number: row.clicks}) }}</span></li>
+        {% endfor %}
+      </ol>
+    </div>
+  {% endif %}
+  <p class="light">{{ 'From Search Console, {period}.'|t('quick-seo', {period: period}) }}</p>
+{% else %}
+  <p>{{ 'Search Console has no figures yet.'|t('quick-seo') }}</p>
+{% endif %}
+<div class="qs-page-index">
+  {% if status %}
+    <p>{{ ui.status(status.isFine ? 'good' : 'warn', status.label) }} {{ status.text }}</p>
+    {% if status.state == 'duplicate' and status.canonical %}<p class="qs-break">{{ 'Google shows this one instead: {url}'|t('quick-seo', {url: status.canonical}) }}</p>{% endif %}
+    <p class="light">
+      {{ status.lastCrawl
+        ? 'Google last visited it on {visit}. Asked on {date}.'|t('quick-seo', {visit: status.lastCrawl|date('medium'), date: status.date|date('medium')})
+        : 'Asked on {date}.'|t('quick-seo', {date: status.date|date('medium')}) }}
+    </p>
+    {% if status.link %}<p><a href="{{ status.link }}" target="_blank" rel="noopener">{{ 'Open in Search Console'|t('quick-seo') }}</a></p>{% endif %}
+  {% else %}
+    <p>{{ 'Google hasn’t been asked whether this page is in its index.'|t('quick-seo') }}</p>
+  {% endif %}
+  {% if problem %}{{ ui.note('warn', problem) }}{% endif %}
+</div>

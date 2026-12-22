@@ -248,6 +248,7 @@ class SeoField extends SeoFieldBase
             'preview' => $plugin->getPreviews()->forElement($element),
             'rules' => $plugin->getAnalysis()->rules(),
             'analysis' => $plugin->getAnalysis()->forEditor($element),
+            'googlePage' => self::isInGoogle($element) ? $element->getCanonicalId() : null,
             'canEditAdvanced' => Permissions::can(Permissions::EDIT_ADVANCED),
             'canEditSchema' => Permissions::can(Permissions::EDIT_CUSTOM_SCHEMA),
             'maxKeywords' => SeoValue::MAX_KEYWORDS,
@@ -256,5 +257,17 @@ class SeoField extends SeoFieldBase
             'schemaProblems' => $element->id !== null ? $plugin->getSchemas()->problems($element) : [],
             'selectedTab' => isset(Compat::errors($element)[$this->handle]) ? self::tabOf((string)array_key_first($this->problemsWith($element))) : 'search',
         ]);
+    }
+
+    /**
+     * Whether Search Console can know anything about a page that the user may see.
+     */
+    private static function isInGoogle(ElementInterface $element): bool
+    {
+        return $element->getCanonicalId() !== null
+            && !$element->getIsUnpublishedDraft()
+            && $element->uri !== null
+            && Permissions::can(Permissions::VIEW_SEARCH_CONSOLE)
+            && Plugin::getInstance()->getSearchConsole()->hasFigures((int)$element->siteId);
     }
 }

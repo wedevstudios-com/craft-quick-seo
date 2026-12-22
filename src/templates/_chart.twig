@@ -1,6 +1,7 @@
 {# A line for each day. The numbers are in a table, which the script draws from and folds away.
 
-   `series` has the names of the columns, the first one the main one, and `rows` a day and its numbers in that order. #}
+   `series` has the names of the columns, the first one the main one, and `rows` a day and its numbers in that order.
+   A second one is what the first is compared with. #}
 {% macro days(id, label, series, rows) %}
   <quick-seo-chart class="qs-chart" data-label="{{ label }}" data-show="{{ 'Show as a table'|t('quick-seo') }}" data-hide="{{ 'Hide the table'|t('quick-seo') }}">
     <div class="qs-chart-plot" data-plot></div>

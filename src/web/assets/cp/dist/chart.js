@@ -1,4 +1,4 @@
-import { points, steps } from './scale.js';
+import { apart, points, steps, ticks } from './scale.js';
 
 const HEIGHT = 150;
 const TOP = 8;
@@ -7,7 +7,8 @@ const SVG = 'http://www.w3.org/2000/svg';
 
 /**
  * Draws the numbers of a table as lines, one for each column, and folds the table away behind a button. The days
- * can be walked through with the pointer or the arrow keys.
+ * can be walked through with the pointer or the arrow keys. A second column is what the first one is compared with:
+ * it's a dashed line, and both have their names at the end.
  */
 class QuickSeoChart extends HTMLElement {
   #stop = null;
@@ -72,7 +73,8 @@ class QuickSeoChart extends HTMLElement {
     const axis = steps(Math.max(...this.rows.flatMap(row => row.values)));
     const most = axis.at(-1);
     const left = Math.max(...axis.map(step => numbers.format(step).length)) * 7 + 10;
-    const inner = width - left - 8;
+    const right = this.names.length > 1 ? Math.max(...this.names.map(name => name.length)) * 7 + 16 : 8;
+    const inner = width - left - right;
     const svg = make('svg', { width, height: HEIGHT + TOP + BOTTOM, 'aria-hidden': 'true' });
     const area = make('g', { transform: `translate(${left} ${TOP})` });
     svg.append(area);
@@ -83,14 +85,21 @@ class QuickSeoChart extends HTMLElement {
         make('text', { x: -8, y: y + 4, 'text-anchor': 'end' }, numbers.format(step)),
       );
     }
-    area.append(
-      make('text', { x: 0, y: HEIGHT + 19 }, this.rows[0].label),
-      make('text', { x: inner, y: HEIGHT + 19, 'text-anchor': 'end' }, this.rows.at(-1).label),
-    );
+    const last = this.rows.length - 1;
+    const widest = Math.max(...this.rows.map(row => row.label.length)) * 7 + 24;
+    for (const index of ticks(this.rows.length, Math.floor(inner / widest))) {
+      const anchor = { 0: 'start', [last]: 'end' }[index] ?? 'middle';
+      area.append(make('text', { x: (index / last) * inner, y: HEIGHT + 19, 'text-anchor': anchor }, this.rows[index].label));
+    }
     this.lines = this.names.map((_, column) => points(this.rows.map(row => row.values[column]), most, inner, HEIGHT));
     // The first line is the main one, so it's drawn last and lies on top.
     for (const [column, line] of [...this.lines.entries()].reverse()) {
       area.append(make('polyline', { class: 'qs-chart-line', 'data-series': column, points: line.map(({ x, y }) => `${x},${y}`).join(' ') }));
+    }
+    if (this.lines.length > 1) {
+      const heights = apart(this.lines.map(line => line[last].y), 15, HEIGHT);
+      this.names.forEach((name, column) => area.append(make('text', { class: 'qs-chart-name', 'data-series': column, x: inner + 9, y: heights[column] + 4 }, name)));
+      area.append(make('circle', { class: 'qs-chart-dot', 'data-series': 0, r: 4, cx: inner, cy: this.lines[0][last].y }));
     }
     this.cross = make('line', { class: 'qs-chart-cross', y1: 0, y2: HEIGHT });
     this.dots = this.lines.map((_, column) => make('circle', { class: 'qs-chart-dot', 'data-series': column, r: 4 }));
@@ -99,6 +108,7 @@ class QuickSeoChart extends HTMLElement {
     this.tip.className = 'qs-chart-tip';
     this.left = left;
     this.inner = inner;
+    this.right = right;
     this.plot.replaceChildren(svg, this.tip);
     this.#show(document.activeElement === this.plot ? this.#at : null);
   }
@@ -162,7 +172,7 @@ class QuickSeoChart extends HTMLElement {
     }));
     const isRight = x > this.inner / 2;
     this.tip.style.insetInlineStart = isRight ? 'auto' : `${this.left + x + 10}px`;
-    this.tip.style.insetInlineEnd = isRight ? `${this.inner - x + 18}px` : 'auto';
+    this.tip.style.insetInlineEnd = isRight ? `${this.inner - x + this.right + 10}px` : 'auto';
   }
 }
 

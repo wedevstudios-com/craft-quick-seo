@@ -2,6 +2,7 @@
 
 namespace wedevstudios\quickseo\models;
 
+use Craft;
 use craft\base\Model;
 use wedevstudios\quickseo\helpers\Text;
 
@@ -70,6 +71,15 @@ class Settings extends Model
     /** Whether visits from AI assistants and by AI crawlers are counted. */
     public bool $aiTraffic = true;
 
+    /** The client ID of the site's own app in Google Cloud, or the environment variable that has it. */
+    public string $googleClientId = '$QUICK_SEO_GOOGLE_CLIENT_ID';
+
+    /** The environment variable that has the client secret. The secret itself doesn't belong in project config. */
+    public string $googleClientSecret = '$QUICK_SEO_GOOGLE_CLIENT_SECRET';
+
+    /** Whether Google's index is asked about each page, a part of them every day. */
+    public bool $indexMonitor = true;
+
     /** Whether uninstalling the plugin deletes its data. */
     public bool $deleteDataOnUninstall = false;
 
@@ -116,7 +126,10 @@ class Settings extends Model
     protected function defineRules(): array
     {
         return [
-            [['automaticHead', 'alternatesAcrossGroups', 'jsonEndpoint', 'sitemap', 'sitemapImages', 'robotsTxt', 'indexNow', 'logNotFound', 'llmsTxt', 'markdownViews', 'apiCatalog', 'aiTraffic', 'deleteDataOnUninstall'], 'boolean'],
+            [['automaticHead', 'alternatesAcrossGroups', 'jsonEndpoint', 'sitemap', 'sitemapImages', 'robotsTxt', 'indexNow', 'logNotFound', 'llmsTxt', 'markdownViews', 'apiCatalog', 'aiTraffic', 'indexMonitor', 'deleteDataOnUninstall'], 'boolean'],
+            [['googleClientId', 'googleClientSecret'], 'trim'],
+            [['googleClientId'], 'string', 'max' => 200],
+            [['googleClientSecret'], 'match', 'pattern' => '/^\$\w+$/', 'message' => Craft::t('quick-seo', 'Enter the name of an environment variable, such as {example}. The secret itself would end up in your project config files.', ['example' => '$QUICK_SEO_GOOGLE_CLIENT_SECRET'])],
             [['deletedPages'], 'in', 'range' => [self::DELETED_GONE, self::DELETED_PARENT, self::DELETED_NOTHING]],
             [['notFoundDays'], 'integer', 'min' => 1, 'max' => 730],
             [['productionEnvironments', 'sitemapPages'], 'safe'],

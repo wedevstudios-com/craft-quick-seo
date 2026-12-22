@@ -10,6 +10,7 @@ use craft\models\Site;
 use wedevstudios\quickseo\fields\SeoField;
 use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\Csv;
+use wedevstudios\quickseo\helpers\ElementRows;
 use wedevstudios\quickseo\helpers\Permissions;
 use wedevstudios\quickseo\helpers\Urls;
 use wedevstudios\quickseo\Plugin;
@@ -220,18 +221,7 @@ class ContentController extends BaseCpController
      */
     private function rows(array $rows, Site $site, ?User $editor): array
     {
-        $ids = [];
-        foreach ($rows as $row) {
-            $ids[$row['elementType']][] = $row['elementId'];
-        }
-        $elements = [];
-        foreach ($ids as $type => $typeIds) {
-            if (is_subclass_of($type, ElementInterface::class)) {
-                foreach ($type::find()->id($typeIds)->siteId($site->id)->status(null)->all() as $element) {
-                    $elements[$element->id] = $element;
-                }
-            }
-        }
+        $elements = ElementRows::load($rows, (int)$site->id);
         $labels = $this->places(null);
         $list = [];
         foreach ($rows as $row) {

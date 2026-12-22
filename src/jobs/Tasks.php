@@ -22,6 +22,8 @@ final class Tasks
             'rebuildIndex' => $plugin->getPageIndex()->rebuildStep($args['source'] !== null ? (string)$args['source'] : null, (int)$args['after'], (string)$args['run']),
             'buildSitemaps' => $plugin->getSitemaps()->buildStep((int)$args['siteId'], (int)$args['from']),
             'indexNow' => $plugin->getIndexNow()->send((int)$args['id']),
+            'searchConsole' => $plugin->getSearchConsole()->syncStep((int)$args['siteId'], (bool)$args['isStart'], (int)$args['try']),
+            'inspectPages' => $plugin->getIndexMonitor()->step((string)$args['property'], (int)$args['try']),
             'scheduler' => $plugin->getScheduler()->run(),
             default => throw new InvalidArgumentException("Unknown task: $task"),
         };

@@ -30,6 +30,16 @@ final class Dates
         if ($day === (new DateTime('yesterday', $zone))->format('Y-m-d')) {
             return Craft::t('quick-seo', 'Yesterday');
         }
+
+        return self::short($date);
+    }
+
+    /**
+     * A day and a month in the user's language, with the year when it isn't this one.
+     */
+    public static function short(DateTime $date): string
+    {
+        $zone = $date->getTimezone();
         $locale = Craft::$app->getFormattingLocale()->id;
         $pattern = (new IntlDatePatternGenerator($locale))->getBestPattern($date->format('Y') === (new DateTime('now', $zone))->format('Y') ? 'dMMM' : 'dMMMy');
 

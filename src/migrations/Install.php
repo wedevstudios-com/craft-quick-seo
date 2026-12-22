@@ -36,6 +36,11 @@ class Install extends Migration
 
     public function safeDown(): bool
     {
+        // Nothing uses the access to Google any more.
+        if (Plugin::getInstance()->getGoogle()->isConnected()) {
+            Plugin::getInstance()->getGoogle()->disconnect();
+        }
+
         // Redirects and site identity are content, so they stay unless the settings say otherwise.
         if (!Plugin::getInstance()->getSettings()->deleteDataOnUninstall) {
             $this->keep();
@@ -200,6 +205,52 @@ class Install extends Migration
             'dateUpdated' => $this->dateTime()->notNull(),
             'uid' => $this->uid(),
         ]);
+        $this->createTable(Table::GSC_SITES, [
+            'id' => $this->primaryKey(),
+            'siteId' => $this->integer()->notNull(),
+            'property' => $this->string(500)->notNull(),
+            // The last day with final figures, and the days whose pages and queries are there too.
+            'lastDay' => $this->date(),
+            'newestDay' => $this->date(),
+            'oldestDay' => $this->date(),
+            'problem' => $this->string(20),
+            'dateSynced' => $this->dateTime(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createTable(Table::GSC_KEYS, [
+            'id' => $this->primaryKey(),
+            'siteId' => $this->integer()->notNull(),
+            'kind' => $this->string(10)->notNull(),
+            'hash' => $this->char(40)->notNull(),
+            'value' => $this->text()->notNull(),
+        ]);
+        $this->createTable(Table::GSC_DAYS, [
+            'id' => $this->bigPrimaryKey(),
+            'siteId' => $this->integer()->notNull(),
+            'day' => $this->date()->notNull(),
+            'kind' => $this->string(10)->notNull(),
+            // Without one, the row is for the whole site.
+            'keyId' => $this->integer()->notNull()->defaultValue(0),
+            'clicks' => $this->integer()->notNull(),
+            'impressions' => $this->integer()->notNull(),
+            'position' => $this->float()->notNull()->defaultValue(0),
+        ]);
+        $this->createTable(Table::GSC_PAGES, [
+            'id' => $this->primaryKey(),
+            'siteId' => $this->integer()->notNull(),
+            'elementId' => $this->integer()->notNull(),
+            'state' => $this->string(20)->notNull(),
+            'coverage' => $this->string(),
+            'googleCanonical' => $this->text(),
+            'link' => $this->text(),
+            'lastCrawl' => $this->dateTime(),
+            'dateInspected' => $this->dateTime()->notNull(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
     }
 
     private function createIndexes(): void
@@ -212,6 +263,12 @@ class Install extends Migration
         $this->createIndex(null, Table::NOT_FOUND, ['lastHit']);
         $this->createIndex(null, Table::AI_TRAFFIC, ['day', 'siteId', 'source', 'pathHash'], true);
         $this->createIndex(null, Table::AI_TRAFFIC, ['siteId', 'day']);
+        $this->createIndex(null, Table::GSC_SITES, ['siteId'], true);
+        $this->createIndex(null, Table::GSC_KEYS, ['siteId', 'kind', 'hash'], true);
+        $this->createIndex(null, Table::GSC_DAYS, ['siteId', 'kind', 'day', 'keyId'], true);
+        $this->createIndex(null, Table::GSC_DAYS, ['keyId', 'day']);
+        $this->createIndex(null, Table::GSC_PAGES, ['siteId', 'elementId'], true);
+        $this->createIndex(null, Table::GSC_PAGES, ['siteId', 'state']);
         $this->createIndex(null, Table::PAGES, ['elementId', 'siteId'], true);
         $this->createIndex(null, Table::PAGES, ['siteId', 'source', 'elementId']);
         $this->createIndex(null, Table::PAGES, ['siteId', 'liveFrom']);
@@ -226,6 +283,11 @@ class Install extends Migration
         $this->addForeignKey(null, Table::REDIRECTS, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
         $this->addForeignKey(null, Table::NOT_FOUND, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
         $this->addForeignKey(null, Table::AI_TRAFFIC, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
+        $this->addForeignKey(null, Table::GSC_SITES, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
+        $this->addForeignKey(null, Table::GSC_KEYS, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
+        $this->addForeignKey(null, Table::GSC_DAYS, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
+        $this->addForeignKey(null, Table::GSC_PAGES, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
+        $this->addForeignKey(null, Table::GSC_PAGES, ['elementId'], CraftTable::ELEMENTS, ['id'], 'CASCADE', null);
         $this->addForeignKey(null, Table::PAGES, ['elementId'], CraftTable::ELEMENTS, ['id'], 'CASCADE', null);
         $this->addForeignKey(null, Table::PAGES, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
         $this->addForeignKey(null, Table::SITES, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');

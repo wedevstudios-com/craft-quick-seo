@@ -1,0 +1,215 @@
+{# How a site does in Google Search. #}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% import 'quick-seo/_chart.twig' as chart %}
+{% import 'quick-seo/_figures.twig' as figures %}
+{% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
+
+{# Tables of pages and of searches differ only in their first column. #}
+{% macro rows(rows, name, days) %}
+  <div class="qs-table-wrap" tabindex="0" role="region" aria-label="{{ name }}">
+    <table class="data fullwidth">
+      <thead>
+        <tr>
+          <th scope="col">{{ name }}</th>
+          <th scope="col" class="qs-number">{{ 'Clicks'|t('quick-seo') }}</th>
+          <th scope="col" class="qs-number">{{ 'Before'|t('quick-seo') }}</th>
+          <th scope="col" class="qs-number">{{ 'Times shown'|t('quick-seo') }}</th>
+          <th scope="col" class="qs-number">{{ 'Click rate'|t('quick-seo') }}</th>
+          <th scope="col" class="qs-number">{{ 'Average position'|t('quick-seo') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <th scope="row" class="qs-break">{{ _self.name(row) }}</th>
+            <td class="qs-number">{{ row.clicks|number }}</td>
+            <td class="qs-number">{{ row.before|number }}</td>
+            <td class="qs-number">{{ row.impressions|number }}</td>
+            <td class="qs-number">{{ row.percent }}</td>
+            <td class="qs-number">{{ row.place }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endmacro %}
+
+{# A page by its name, or what somebody searched for. #}
+{% macro name(row) %}
+  {%- if row.title is not defined -%}
+    {{ row.value }}
+  {%- else -%}
+    <a href="{{ row.editUrl ?? row.value }}"{% if not row.editUrl %} target="_blank" rel="noopener"{% endif %}>{{ row.title ?? row.value }}</a>
+    {%- if row.title %}<span class="qs-place">{{ row.value }}</span>{% endif -%}
+  {%- endif -%}
+{% endmacro %}
+
+<div class="qs qs-screen qs-overview"><div class="qs-report">
+  {{ ui.sites(sites, site, 'quick-seo/search-console') }}
+
+  {% if not state %}
+    <section class="qs-card" aria-labelledby="connect-heading">
+      <h2 id="connect-heading">{{ 'See how people find this site in Google'|t('quick-seo') }}</h2>
+      <p>{{ 'Google Search Console is free. Connected to it, Quick SEO shows which searches lead to which pages, which pages lose visitors, and which ones Google doesn’t have.'|t('quick-seo') }}</p>
+      {% if canConnect %}
+        <p><a class="btn submit" href="{{ cpUrl('quick-seo/settings/google') }}">{{ 'Connect Search Console'|t('quick-seo') }}</a></p>
+      {% else %}
+        <p>{{ 'Ask an administrator to connect it.'|t('quick-seo') }}</p>
+      {% endif %}
+    </section>
+  {% else %}
+    {% if problem %}
+      {% set link %}{% if canConnect %} <a href="{{ cpUrl('quick-seo/settings/google') }}">{{ 'Open the settings'|t('quick-seo') }}</a>{% endif %}{% endset %}
+      <div class="qs-note" data-state="warn">{{ ui.icon('warn') }}<span>{{ problem }}{{ link }}</span></div>
+    {% endif %}
+
+    {% if not trend %}
+      <section class="qs-card" aria-labelledby="waiting-heading">
+        <h2 id="waiting-heading">{{ 'No figures yet'|t('quick-seo') }}</h2>
+        <p>{{ 'They’re fetched in the background and appear here once the first ones are in. Come back in a few minutes.'|t('quick-seo') }}</p>
+      </section>
+    {% else %}
+      <nav class="qs-segments qs-periods" aria-label="{{ 'Period'|t('quick-seo') }}">
+        {% for period in periods %}
+          <a href="{{ cpUrl('quick-seo/search-console', {site: site.handle, days: period}) }}"{% if period == days %} aria-current="true"{% endif %}>{{ 'Last {days} days'|t('quick-seo', {days: period}) }}</a>
+        {% endfor %}
+      </nav>
+
+      <section class="qs-card" aria-labelledby="search-heading">
+        <h2 id="search-heading">{{ 'Google Search'|t('quick-seo') }}</h2>
+        {{ figures.tiles(tiles) }}
+        {{ chart.days('clicks-table', 'Clicks from Google Search'|t('quick-seo'), trend.before ? ['Now'|t('quick-seo'), 'Before'|t('quick-seo')] : ['Clicks'|t('quick-seo')], rows) }}
+        <p class="light">{{ delay }}</p>
+      </section>
+
+      {% for key, list in {pages: pages, queries: queries} %}
+        {% set heading = key == 'pages' ? 'Pages people find'|t('quick-seo') : 'What people search for'|t('quick-seo') %}
+        <section class="qs-card" aria-labelledby="{{ key }}-heading">
+          <h2 id="{{ key }}-heading">{{ heading }}</h2>
+          {% if list %}
+            {{ _self.rows(list, key == 'pages' ? 'Page'|t('quick-seo') : 'Search'|t('quick-seo'), days) }}
+            {% if key == 'queries' %}<p class="light">{{ 'Google leaves out searches that only a few people made, so these add up to less than all clicks.'|t('quick-seo') }}</p>{% endif %}
+          {% else %}
+            <p>{{ 'Nothing in this period.'|t('quick-seo') }}</p>
+          {% endif %}
+        </section>
+      {% endfor %}
+
+      <section class="qs-card" aria-labelledby="losing-heading">
+        <h2 id="losing-heading">{{ 'Pages that lose clicks'|t('quick-seo') }}</h2>
+        {% if losing %}
+          <p>{{ 'These got at least 30% fewer clicks in the last 90 days than in the 90 days before. Out of date text is a common reason. If last year looks the same, it may just be the season.'|t('quick-seo') }}</p>
+          <div class="qs-table-wrap" tabindex="0" role="region" aria-label="{{ 'Clicks now and before'|t('quick-seo') }}">
+            <table class="data fullwidth">
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'Page'|t('quick-seo') }}</th>
+                  <th scope="col" class="qs-number">{{ 'Last 90 days'|t('quick-seo') }}</th>
+                  <th scope="col" class="qs-number">{{ '90 days before'|t('quick-seo') }}</th>
+                  <th scope="col" class="qs-number">{{ 'A year ago'|t('quick-seo') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in losing %}
+                  <tr>
+                    <th scope="row" class="qs-break">{{ _self.name(row) }}</th>
+                    <td class="qs-number">{{ row.clicks|number }}</td>
+                    <td class="qs-number">{{ row.before|number }}</td>
+                    <td class="qs-number">{{ row.yearAgo is null ? 'Not known'|t('quick-seo') : row.yearAgo|number }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p>{{ 'None. A page appears here when it gets at least 30% fewer clicks in 90 days than in the 90 days before.'|t('quick-seo') }}</p>
+        {% endif %}
+      </section>
+    {% endif %}
+
+    <section class="qs-card" aria-labelledby="index-heading" id="index">
+      <h2 id="index-heading">{{ 'In Google’s index'|t('quick-seo') }}</h2>
+      {% if index.asked %}
+        <p>{{ '{indexed, number} of the {asked, number} pages that Google was asked about are in its index.'|t('quick-seo', {indexed: index.indexed, asked: index.asked}) }}
+          {% if index.asked < index.pages %}{{ '{number, plural, =1{One page} other{# pages}} still to ask about.'|t('quick-seo', {number: index.pages - index.asked}) }}{% endif %}</p>
+        {% if index.states %}
+          <nav class="qs-pills" aria-label="{{ 'Reasons'|t('quick-seo') }}">
+            <a href="{{ cpUrl('quick-seo/search-console', {site: site.handle, days: days}) }}#index"{% if not only %} aria-current="true"{% endif %}>{{ 'All that are missing'|t('quick-seo') }} <span>{{ index.states|reduce((sum, number) => sum + number, 0)|number }}</span></a>
+            {% for key, reason in reasons %}
+              <a href="{{ cpUrl('quick-seo/search-console', {site: site.handle, days: days, state: key}) }}#index"{% if only == key %} aria-current="true"{% endif %}>{{ reason.label }} <span>{{ index.states[key]|number }}</span></a>
+            {% endfor %}
+          </nav>
+        {% endif %}
+        {% if only and reasons[only] is defined %}<p>{{ reasons[only].text }}</p>{% endif %}
+        {% if missing %}
+          <div class="qs-table-wrap" tabindex="0" role="region" aria-label="{{ 'Pages and reasons'|t('quick-seo') }}">
+            <table class="data fullwidth">
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'Page'|t('quick-seo') }}</th>
+                  <th scope="col">{{ 'Reason'|t('quick-seo') }}</th>
+                  <th scope="col">{{ 'Google’s last visit'|t('quick-seo') }}</th>
+                  <th scope="col">{{ 'Asked'|t('quick-seo') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in missing %}
+                  <tr>
+                    <th scope="row" class="qs-break"><a href="{{ row.editUrl ?? row.url }}">{{ row.title ?: row.url }}</a><span class="qs-place">{{ row.url }}</span></th>
+                    <td class="qs-reason">
+                      {% if only %}{{ row.label }}{% else %}<strong>{{ row.label }}</strong><span class="qs-place">{{ row.text }}</span>{% endif %}
+                      {% if row.link %}<a href="{{ row.link }}" target="_blank" rel="noopener">{{ 'Open in Search Console'|t('quick-seo') }}<span class="qs-hidden">: {{ row.title ?: row.url }}</span></a>{% endif %}
+                    </td>
+                    <td>{{ row.lastCrawl ? row.lastCrawl|date('medium') : 'None'|t('quick-seo') }}</td>
+                    <td>{{ row.date|date('medium') }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% if missing|length == most %}<p class="light">{{ 'These are the {number} that changed last.'|t('quick-seo', {number: most}) }}</p>{% endif %}
+        {% elseif not index.states %}
+          <p>{{ 'No page is missing.'|t('quick-seo') }}</p>
+        {% endif %}
+        <p class="light">{{ 'This is what Google has stored, not a new visit to your pages. Quick SEO asks about each page every one to three weeks.'|t('quick-seo') }}</p>
+      {% elseif isMonitoring %}
+        <p>{{ 'Google hasn’t been asked about your pages yet. That happens in the background, for up to {number, number} pages a day.'|t('quick-seo', {number: 1800}) }}</p>
+      {% else %}
+        <p>{{ 'Asking Google about your pages is off here. It works on the live site, when it’s on in the settings.'|t('quick-seo') }}</p>
+      {% endif %}
+    </section>
+
+    <div class="qs-halves">
+      {% if aiTiles %}
+        <section class="qs-card" aria-labelledby="ai-heading">
+          <h2 id="ai-heading">{{ 'In Google’s AI features'|t('quick-seo') }}</h2>
+          {{ figures.tiles(aiTiles) }}
+          <p class="light">{{ 'Links to your pages in AI Overviews and AI Mode. They’re part of the figures above. Google has counted them since 18 May 2026.'|t('quick-seo') }}</p>
+        </section>
+      {% endif %}
+      {% if sitemap is not same as(false) or canSubmit %}
+        <section class="qs-card" aria-labelledby="sitemap-heading">
+          <h2 id="sitemap-heading">{{ 'Sitemap'|t('quick-seo') }}</h2>
+          {% if sitemap %}
+            <p>{{ sitemap.lastRead
+              ? 'Google last read it on {date}.'|t('quick-seo', {date: sitemap.lastRead|date('medium')})
+              : 'Google knows the address and hasn’t read it yet.'|t('quick-seo') }}</p>
+            {% if sitemap.errors or sitemap.warnings %}
+              {{ ui.note(sitemap.errors ? 'bad' : 'warn', '{errors, plural, =0{No errors} =1{One error} other{# errors}}, {warnings, plural, =0{no warnings} =1{one warning} other{# warnings}}. Search Console has the details.'|t('quick-seo', {errors: sitemap.errors, warnings: sitemap.warnings})) }}
+            {% endif %}
+          {% elseif sitemap is null %}
+            <p>{{ 'Nobody has given its address to Google. Google also finds it through robots.txt.'|t('quick-seo') }}</p>
+          {% endif %}
+          {% if canSubmit %}
+            <form method="post" accept-charset="UTF-8">
+              {{ csrfInput() }}
+              {{ actionInput('quick-seo/search-console/submit-sitemap') }}
+              {{ hiddenInput('site', site.handle) }}
+              <button type="submit" class="btn">{{ sitemap ? 'Submit it again'|t('quick-seo') : 'Submit the sitemap'|t('quick-seo') }}</button>
+            </form>
+          {% endif %}
+        </section>
+      {% endif %}
+    </div>
+  {% endif %}
+</div></div>

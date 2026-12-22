@@ -1,0 +1,12 @@
+{# Search Console's four figures, with how they changed. #}
+{% macro tiles(tiles) %}
+  {%- import 'quick-seo/_ui.twig' as ui -%}
+  <dl class="qs-tiles">
+    {% for tile in tiles %}
+      <div>
+        <dt>{{ tile.label }}</dt>
+        <dd><strong>{{ tile.value }}</strong>{% if tile.change %}<span class="qs-change" data-state="{{ tile.state }}">{% if tile.state != 'none' %}{{ ui.icon(tile.state == 'good' ? 'up' : 'down', 12) }}{% endif %}{{ tile.change }}</span>{% endif %}</dd>
+      </div>
+    {% endfor %}
+  </dl>
+{% endmacro %}

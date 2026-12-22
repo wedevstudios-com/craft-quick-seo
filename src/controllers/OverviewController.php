@@ -4,8 +4,12 @@ namespace wedevstudios\quickseo\controllers;
 
 use Craft;
 use craft\helpers\UrlHelper;
+use craft\models\Site;
+use wedevstudios\quickseo\helpers\Charts;
+use wedevstudios\quickseo\helpers\Figures;
 use wedevstudios\quickseo\helpers\Permissions;
 use wedevstudios\quickseo\Plugin;
+use wedevstudios\quickseo\services\SearchConsole;
 use yii\base\Action;
 use yii\web\Response;
 
@@ -16,6 +20,9 @@ class OverviewController extends BaseCpController
 {
     /** The user preference that hides the setup list once somebody is done with it. */
     private const HIDE_SETUP = 'quickSeoHideSetup';
+
+    /** What the figures from Google are about. */
+    private const DAYS = 28;
 
     /**
      * @param Action<static> $action
@@ -48,8 +55,29 @@ class OverviewController extends BaseCpController
                 'setup' => Craft::$app->getUsers()->getUserPreference((int)Craft::$app->getUser()->getId(), self::HIDE_SETUP) ? null : $setup,
                 'done' => count(array_filter(array_column($setup, 'isDone'))),
                 'check' => $overview->headCheck($site->id),
+                'search' => Permissions::can(Permissions::VIEW_SEARCH_CONSOLE) ? $this->search($site) : null,
                 'canSetUp' => Permissions::can(Permissions::MANAGE_SETTINGS),
             ]);
+    }
+
+    /**
+     * How the site does in Google Search, when that's known.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function search(Site $site): ?array
+    {
+        $reports = Plugin::getInstance()->getSearchReports();
+        $trend = $reports->trend((int)$site->id, self::DAYS);
+
+        return $trend === null ? null : [
+            'days' => self::DAYS,
+            'tiles' => Figures::tiles($trend['now'], $trend['before']),
+            'rows' => Charts::compared($trend['days']),
+            'isCompared' => $trend['before'] !== null,
+            'delay' => Figures::about($trend),
+            'pages' => $reports->withPages($site, $reports->top((int)$site->id, SearchConsole::PAGE, self::DAYS, 5)),
+        ];
     }
 
     /**

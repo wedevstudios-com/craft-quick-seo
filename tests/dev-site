@@ -85,6 +85,9 @@ if ($action === 'update') {
         foreach ($rows as $row) {
             Craft::$app->getDb()->createCommand()->insert($table, array_intersect_key($row, $columns))->execute();
         }
+        if ($rows !== [] && isset($columns['id'])) {
+            Craft::$app->getDb()->createCommand()->resetSequence($table)->execute();
+        }
     }
     (new wedevstudios\quickseo\services\PageIndex())->rebuild();
     $editor = User::find()->username('qs-editor')->status(null)->one();
@@ -100,7 +103,7 @@ if ($action === 'update') {
  */
 function setPermissions(User $editor): void
 {
-    $permissions = ['accessCp', 'accessPlugin-quick-seo', Permissions::VIEW_OVERVIEW, Permissions::EDIT_ADVANCED, Permissions::BULK_EDIT, Permissions::VIEW_REDIRECTS];
+    $permissions = ['accessCp', 'accessPlugin-quick-seo', Permissions::VIEW_OVERVIEW, Permissions::EDIT_ADVANCED, Permissions::BULK_EDIT, Permissions::VIEW_REDIRECTS, Permissions::VIEW_SEARCH_CONSOLE];
     foreach (Craft::$app->getSites()->getAllSites() as $craftSite) {
         $permissions[] = "editSite:$craftSite->uid";
     }

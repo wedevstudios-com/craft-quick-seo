@@ -79,6 +79,17 @@
           <template>{{ ui.icon('remove', 12) }}</template>
         </div>
       </div>
+
+      {% if googlePage %}
+        <quick-seo-google class="qs-google" data-element="{{ googlePage }}" data-site="{{ element.siteId }}" data-asking="{{ 'Asking Google…'|t('quick-seo') }}" data-done="{{ 'Google has answered.'|t('quick-seo') }}" data-failed="{{ 'The figures couldn’t be loaded.'|t('quick-seo') }}">
+          <h2>{{ 'How this page does in Google'|t('quick-seo') }}</h2>
+          <div class="qs-google-answer" data-answer><p class="light">{{ 'Loading…'|t('quick-seo') }}</p></div>
+          <div class="qs-google-ask">
+            <button type="button" class="qs-button" hidden>{{ 'Ask Google about this page'|t('quick-seo') }}</button>
+            <span role="status"></span>
+          </div>
+        </quick-seo-google>
+      {% endif %}
     </div>
   </div>
 

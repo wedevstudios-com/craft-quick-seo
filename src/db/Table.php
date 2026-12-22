@@ -22,6 +22,18 @@ final class Table
     /** How often AI assistants sent visitors and AI crawlers fetched pages, by day. Nothing about the visitors. */
     public const AI_TRAFFIC = '{{%quickseo_aitraffic}}';
 
+    /** Which Search Console property a site has, and how far its figures have been fetched. */
+    public const GSC_SITES = '{{%quickseo_gsc_sites}}';
+
+    /** The pages and queries that figures are about, so each address and query is stored once. */
+    public const GSC_KEYS = '{{%quickseo_gsc_keys}}';
+
+    /** Clicks, times shown and position for each day: of a site, its pages and its queries. */
+    public const GSC_DAYS = '{{%quickseo_gsc_days}}';
+
+    /** What Google's index says about pages. */
+    public const GSC_PAGES = '{{%quickseo_gsc_pages}}';
+
     /** What background work has to remember, such as when it last ran. */
     public const STATE = '{{%quickseo_state}}';
 
@@ -39,6 +51,10 @@ final class Table
     public static function data(): array
     {
         return [
+            self::GSC_PAGES,
+            self::GSC_DAYS,
+            self::GSC_KEYS,
+            self::GSC_SITES,
             self::AI_TRAFFIC,
             self::NOT_FOUND,
             self::REDIRECTS,

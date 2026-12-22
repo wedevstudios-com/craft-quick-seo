@@ -48,6 +48,13 @@ three sites in two languages, sections, nested entries with and without URLs, im
 - `services/MarkdownViews` makes the Markdown of a page from the HTML that was just rendered for the same request, so it
   can't show anything the page doesn't. It's never cached, and Blitz is told to stay out of such requests.
 - `services/AiTraffic` counts by day, page and name, with a limit on rows a day. It sees only what reaches Craft.
+- `services/Google` holds the connection: tokens are encrypted, and every error from Google becomes a `GoogleException`
+  with a reason that code can act on. `services/SearchConsole` fetches figures day by day in steps that can stop
+  anywhere, `services/SearchReports` reads them, and `services/IndexMonitor` asks Google's index about pages within
+  the daily limit. Tests use `tests/Support/FakeGoogle`; nothing in them reaches Google.
+- Reports end on the last day Google has final figures for, never today, so its delay can't look like a drop.
+- Google's reasons for leaving a page out are words, not codes. `src/data/index-states.php` has those known now;
+  any other is shown as Google writes it.
 - Everything with a schedule is a step in `services/Scheduler`: safe to repeat, and one failing step doesn't
   stop the others.
 - The control panel's scripts are ES modules without a build step. `text.js` fills in placeholders like
@@ -81,3 +88,6 @@ three sites in two languages, sections, nested entries with and without URLs, im
   aren't HTML go through `Compat::answerAs()`.
 - A new Laravel site has a `public/robots.txt`, which the web server serves instead of the plugin's.
 - Craft 5 tells scripts about saved drafts with `Craft.ElementEditor`'s `afterSaveDraft`; Craft 6's entry page doesn't.
+- On Craft 6 the control panel's content is always inside a form of Craft's. A form of the plugin's own in there works,
+  because the page is put together by a script, but selectors like `form:has(…)` find Craft's too.
+- Craft's `Query::scalar()` turns decimal numbers into whole ones.

@@ -54,8 +54,10 @@ use wedevstudios\quickseo\services\Content;
 use wedevstudios\quickseo\services\CurrentPage;
 use wedevstudios\quickseo\services\Defaults;
 use wedevstudios\quickseo\services\FieldSetup;
+use wedevstudios\quickseo\services\Google;
 use wedevstudios\quickseo\services\Head;
 use wedevstudios\quickseo\services\Identities;
+use wedevstudios\quickseo\services\IndexMonitor;
 use wedevstudios\quickseo\services\IndexNow;
 use wedevstudios\quickseo\services\Inspector;
 use wedevstudios\quickseo\services\LlmsTxt;
@@ -73,6 +75,8 @@ use wedevstudios\quickseo\services\Redirects;
 use wedevstudios\quickseo\services\RootFiles;
 use wedevstudios\quickseo\services\Scheduler;
 use wedevstudios\quickseo\services\Schemas;
+use wedevstudios\quickseo\services\SearchConsole;
+use wedevstudios\quickseo\services\SearchReports;
 use wedevstudios\quickseo\services\Sitemaps;
 use wedevstudios\quickseo\variables\QuickSeoVariable;
 use wedevstudios\quickseo\widgets\Overview as OverviewWidget;
@@ -116,8 +120,10 @@ class Plugin extends BasePlugin
                 'currentPage' => CurrentPage::class,
                 'defaults' => Defaults::class,
                 'fieldSetup' => FieldSetup::class,
+                'google' => Google::class,
                 'head' => Head::class,
                 'identities' => Identities::class,
+                'indexMonitor' => IndexMonitor::class,
                 'indexNow' => IndexNow::class,
                 'inspector' => Inspector::class,
                 'llmsTxt' => LlmsTxt::class,
@@ -135,6 +141,8 @@ class Plugin extends BasePlugin
                 'rootFiles' => RootFiles::class,
                 'scheduler' => Scheduler::class,
                 'schemas' => Schemas::class,
+                'searchConsole' => SearchConsole::class,
+                'searchReports' => SearchReports::class,
                 'sitemaps' => Sitemaps::class,
             ],
         ];
@@ -214,6 +222,11 @@ class Plugin extends BasePlugin
         return $this->get('fieldSetup');
     }
 
+    public function getGoogle(): Google
+    {
+        return $this->get('google');
+    }
+
     public function getHead(): Head
     {
         return $this->get('head');
@@ -222,6 +235,11 @@ class Plugin extends BasePlugin
     public function getIdentities(): Identities
     {
         return $this->get('identities');
+    }
+
+    public function getIndexMonitor(): IndexMonitor
+    {
+        return $this->get('indexMonitor');
     }
 
     public function getIndexNow(): IndexNow
@@ -309,6 +327,16 @@ class Plugin extends BasePlugin
         return $this->get('schemas');
     }
 
+    public function getSearchConsole(): SearchConsole
+    {
+        return $this->get('searchConsole');
+    }
+
+    public function getSearchReports(): SearchReports
+    {
+        return $this->get('searchReports');
+    }
+
     public function getSitemaps(): Sitemaps
     {
         return $this->get('sitemaps');
@@ -364,6 +392,9 @@ class Plugin extends BasePlugin
         }
         if (Permissions::can(Permissions::VIEW_REDIRECTS)) {
             $items['redirects'] = ['label' => Craft::t(self::HANDLE, 'Redirects'), 'url' => 'quick-seo/redirects'];
+        }
+        if (Permissions::can(Permissions::VIEW_SEARCH_CONSOLE)) {
+            $items['search-console'] = ['label' => Craft::t(self::HANDLE, 'Search Console'), 'url' => 'quick-seo/search-console'];
         }
         if (Permissions::can(Permissions::VIEW_OVERVIEW)) {
             $items['ai-search'] = ['label' => Craft::t(self::HANDLE, 'AI search'), 'url' => 'quick-seo/ai-search'];
@@ -594,6 +625,7 @@ class Plugin extends BasePlugin
                 $event->rules['quick-seo'] = 'quick-seo/overview/index';
                 $event->rules['quick-seo/content'] = 'quick-seo/content/index';
                 $event->rules['quick-seo/ai-search'] = 'quick-seo/ai-search/index';
+                $event->rules['quick-seo/search-console'] = 'quick-seo/search-console/index';
                 $event->rules['quick-seo/audit/inspector'] = 'quick-seo/inspector/index';
                 $event->rules['quick-seo/defaults'] = 'quick-seo/defaults/index';
                 $event->rules['quick-seo/defaults/<scope:(section|entryType|categoryGroup|productType)>/<uid:[a-f0-9\-]{36}>'] = 'quick-seo/defaults/index';
@@ -608,6 +640,8 @@ class Plugin extends BasePlugin
                 $event->rules['quick-seo/settings'] = 'quick-seo/settings/index';
                 $event->rules['quick-seo/settings/files'] = 'quick-seo/settings/files';
                 $event->rules['quick-seo/settings/ai'] = 'quick-seo/settings/ai';
+                $event->rules['quick-seo/settings/google'] = 'quick-seo/google/index';
+                $event->rules['quick-seo/settings/google/callback'] = 'quick-seo/google/callback';
                 $event->rules['quick-seo/settings/<section:sitemaps|redirects|indexnow>'] = 'quick-seo/settings/index';
             }
         );

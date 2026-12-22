@@ -17,13 +17,23 @@ final class Charts
      */
     public static function days(array $days): array
     {
-        $formatter = Craft::$app->getFormatter();
         $zone = new DateTimeZone(Craft::$app->getTimeZone());
         $rows = [];
         foreach ($days as $day => $values) {
-            $rows[] = ['label' => (string)$formatter->asDate(new DateTime($day, $zone), 'medium'), 'values' => $values];
+            $rows[] = ['label' => Dates::short(new DateTime($day, $zone)), 'values' => $values];
         }
 
         return $rows;
+    }
+
+    /**
+     * Clicks of each day, next to those of the same day in the time before if there are any.
+     *
+     * @param array<string, array{clicks: int, before: ?int}> $days
+     * @return array<int, array{label: string, values: array<int, int|float>}>
+     */
+    public static function compared(array $days): array
+    {
+        return self::days(array_map(static fn(array $day): array => $day['before'] !== null ? [$day['clicks'], $day['before']] : [$day['clicks']], $days));
     }
 }
