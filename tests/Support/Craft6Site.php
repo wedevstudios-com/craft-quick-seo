@@ -16,6 +16,8 @@ final class Craft6Site
         $app = require $root6 . '/bootstrap/app.php';
         $app->useConfigPath($runPath . '/config');
         $app->useStoragePath($runPath . '/storage');
+        // Installing Craft writes to the environment file, which must never be the site's own.
+        $app->useEnvironmentPath($runPath);
 
         return $app;
     }
@@ -29,6 +31,9 @@ final class Craft6Site
             if (!is_dir("$runPath/$dir")) {
                 mkdir("$runPath/$dir", 0775, true);
             }
+        }
+        if (!is_file("$runPath/.env")) {
+            touch("$runPath/.env");
         }
         foreach (['', '/craft'] as $dir) {
             foreach (glob("$root6/config$dir/*.php") ?: [] as $file) {

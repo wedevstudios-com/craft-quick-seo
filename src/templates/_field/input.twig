@@ -1,0 +1,67 @@
+{% import '_includes/forms.twig' as forms %}
+{% set name = field.handle %}
+{% set elementSelect = value.socialImage ? craft.app.elements.getElementById(value.socialImage, null, element.siteId ?? null) : null %}
+{% set inherit = [
+  {label: 'Default'|t('quick-seo'), value: ''},
+  {label: 'Yes'|t('quick-seo'), value: '1'},
+  {label: 'No'|t('quick-seo'), value: '0'},
+] %}
+{% macro flag(value) %}{{ value is same as(null) ? '' : (value ? '1' : '0') }}{% endmacro %}
+
+{{ forms.textField({
+  label: 'Search title'|t('quick-seo'),
+  id: name ~ '-title',
+  name: name ~ '[title]',
+  value: value.title,
+}) }}
+{{ forms.textareaField({
+  label: 'Search description'|t('quick-seo'),
+  id: name ~ '-description',
+  name: name ~ '[description]',
+  value: value.description,
+  rows: 3,
+}) }}
+{{ forms.textField({
+  label: 'Focus keywords'|t('quick-seo'),
+  id: name ~ '-keywords',
+  name: name ~ '[keywords]',
+  value: value.keywords|join(', '),
+}) }}
+{{ forms.textField({
+  label: 'Social title'|t('quick-seo'),
+  id: name ~ '-social-title',
+  name: name ~ '[socialTitle]',
+  value: value.socialTitle,
+}) }}
+{{ forms.textareaField({
+  label: 'Social description'|t('quick-seo'),
+  id: name ~ '-social-description',
+  name: name ~ '[socialDescription]',
+  value: value.socialDescription,
+  rows: 3,
+}) }}
+{{ forms.elementSelectField({
+  label: 'Social image'|t('quick-seo'),
+  id: name ~ '-social-image',
+  name: name ~ '[socialImage]',
+  elementType: 'craft\\elements\\Asset',
+  elements: elementSelect ? [elementSelect] : [],
+  criteria: {kind: 'image'},
+  limit: 1,
+  single: true,
+}) }}
+{% if canEditAdvanced %}
+  {{ forms.selectField({
+    label: 'Keep out of search results'|t('quick-seo'),
+    id: name ~ '-noindex',
+    name: name ~ '[noindex]',
+    options: inherit,
+    value: _self.flag(value.noindex),
+  }) }}
+  {{ forms.textField({
+    label: 'Canonical URL'|t('quick-seo'),
+    id: name ~ '-canonical',
+    name: name ~ '[canonical]',
+    value: value.canonical,
+  }) }}
+{% endif %}

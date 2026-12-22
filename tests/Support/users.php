@@ -47,3 +47,38 @@ function searchSeesTestRows(): bool
 {
     return getenv('QS_TEST_DB') !== 'mysql';
 }
+
+/**
+ * How many database queries a callback runs.
+ */
+function queriesDuring(callable $callback): int
+{
+    if (Compat::isCraft6()) {
+        $db = Illuminate\Support\Facades\DB::connection();
+        $db->enableQueryLog();
+        $db->flushQueryLog();
+        $before = 0;
+        $callback();
+        $count = count($db->getQueryLog()) - $before;
+        $db->disableQueryLog();
+
+        return $count;
+    }
+
+    $logger = Craft::getLogger();
+    [$messages, $flush] = [$logger->messages, $logger->flushInterval];
+    $logger->messages = [];
+    $logger->flushInterval = PHP_INT_MAX;
+    $db = Craft::$app->getDb();
+    [$logging, $profiling] = [$db->enableLogging, $db->enableProfiling];
+    $db->enableLogging = $db->enableProfiling = true;
+    try {
+        $callback();
+        $queries = array_filter($logger->messages, static fn(array $message): bool => $message[1] === yii\log\Logger::LEVEL_PROFILE_BEGIN && str_starts_with($message[2], 'yii\db\Command::'));
+
+        return count($queries);
+    } finally {
+        [$logger->messages, $logger->flushInterval] = [$messages, $flush];
+        [$db->enableLogging, $db->enableProfiling] = [$logging, $profiling];
+    }
+}

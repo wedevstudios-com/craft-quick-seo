@@ -6,14 +6,36 @@ use Craft;
 use craft\base\Model;
 use craft\base\Plugin as BasePlugin;
 use craft\console\Application as ConsoleApplication;
+use craft\events\CategoryGroupEvent;
+use craft\events\ConfigEvent;
+use craft\events\DeleteSiteEvent;
+use craft\events\EntryTypeEvent;
+use craft\events\RebuildConfigEvent;
+use craft\events\RegisterComponentTypesEvent;
 use craft\events\RegisterUrlRulesEvent;
 use craft\events\RegisterUserPermissionsEvent;
+use craft\events\SectionEvent;
 use craft\helpers\UrlHelper;
+use craft\services\Categories;
+use craft\services\Entries;
+use craft\services\Fields;
+use craft\services\ProjectConfig;
+use craft\services\Sites;
 use craft\services\UserPermissions;
 use craft\web\UrlManager;
+use wedevstudios\quickseo\elements\Asset;
+use wedevstudios\quickseo\fields\FieldInterface;
+use wedevstudios\quickseo\fields\SeoField;
 use wedevstudios\quickseo\helpers\ClassEvents;
 use wedevstudios\quickseo\helpers\Permissions;
 use wedevstudios\quickseo\models\Settings;
+use wedevstudios\quickseo\services\Alternates;
+use wedevstudios\quickseo\services\Caches;
+use wedevstudios\quickseo\services\Content;
+use wedevstudios\quickseo\services\Defaults;
+use wedevstudios\quickseo\services\Identities;
+use wedevstudios\quickseo\services\Pages;
+use wedevstudios\quickseo\services\Placeholders;
 
 /**
  * Quick SEO plugin.
@@ -42,6 +64,13 @@ class Plugin extends BasePlugin
     {
         return [
             'components' => [
+                'alternates' => Alternates::class,
+                'caches' => Caches::class,
+                'content' => Content::class,
+                'defaults' => Defaults::class,
+                'identities' => Identities::class,
+                'pages' => Pages::class,
+                'placeholders' => Placeholders::class,
             ],
         ];
     }
@@ -56,8 +85,49 @@ class Plugin extends BasePlugin
             $this->controllerNamespace = 'wedevstudios\\quickseo\\console\\controllers';
         }
 
+        // An alias has to be loaded before `instanceof` and type declarations know it.
+        class_exists(Asset::class);
+        interface_exists(FieldInterface::class);
+
+        $this->registerFieldType();
+        $this->registerProjectConfigHandlers();
         $this->registerPermissions();
         $this->registerCpRoutes();
+    }
+
+    public function getAlternates(): Alternates
+    {
+        return $this->get('alternates');
+    }
+
+    public function getCaches(): Caches
+    {
+        return $this->get('caches');
+    }
+
+    public function getContent(): Content
+    {
+        return $this->get('content');
+    }
+
+    public function getDefaults(): Defaults
+    {
+        return $this->get('defaults');
+    }
+
+    public function getIdentities(): Identities
+    {
+        return $this->get('identities');
+    }
+
+    public function getPages(): Pages
+    {
+        return $this->get('pages');
+    }
+
+    public function getPlaceholders(): Placeholders
+    {
+        return $this->get('placeholders');
     }
 
     public function getCpNavItem(): ?array
@@ -104,6 +174,53 @@ class Plugin extends BasePlugin
         }
 
         return $items;
+    }
+
+    private function registerFieldType(): void
+    {
+        ClassEvents::on(Fields::class, Fields::EVENT_REGISTER_FIELD_TYPES, static function(RegisterComponentTypesEvent $event): void {
+            $event->types[] = SeoField::class;
+        });
+    }
+
+    private function registerProjectConfigHandlers(): void
+    {
+        // Resolve services when an event fires, not now, so handlers never hold a replaced instance.
+        $changed = static fn(ConfigEvent $event) => self::getInstance()->getDefaults()->handleChange($event);
+        Craft::$app->getProjectConfig()
+            ->onAdd(self::PROJECT_CONFIG_PATH, $changed)
+            ->onUpdate(self::PROJECT_CONFIG_PATH, $changed)
+            ->onRemove(self::PROJECT_CONFIG_PATH, $changed);
+
+        // The defaults are only in project config, so a rebuild carries them over as they are.
+        ClassEvents::on(ProjectConfig::class, ProjectConfig::EVENT_REBUILD, static function(RebuildConfigEvent $event): void {
+            $config = Craft::$app->getProjectConfig()->get(self::PROJECT_CONFIG_PATH);
+            if (is_array($config) && $config !== []) {
+                $event->config[self::PROJECT_CONFIG_PATH] = $config;
+            }
+        });
+
+        ClassEvents::on(Sites::class, Sites::EVENT_AFTER_DELETE_SITE, static fn(DeleteSiteEvent $event) => self::getInstance()->getDefaults()->forget('site', $event->site->uid));
+        ClassEvents::on(Entries::class, Entries::EVENT_AFTER_DELETE_SECTION, static fn(SectionEvent $event) => self::getInstance()->getDefaults()->forget('section', $event->section->uid));
+        ClassEvents::on(Entries::class, Entries::EVENT_AFTER_DELETE_ENTRY_TYPE, static fn(EntryTypeEvent $event) => self::getInstance()->getDefaults()->forget('entryType', $event->entryType->uid));
+        ClassEvents::on(Categories::class, Categories::EVENT_AFTER_DELETE_GROUP, static fn(CategoryGroupEvent $event) => self::getInstance()->getDefaults()->forget('categoryGroup', $event->categoryGroup->uid));
+        // Project config changes to a site don't always clear Craft's caches; the plugin's hold its name and language.
+        ClassEvents::on(Sites::class, Sites::EVENT_AFTER_SAVE_SITE, static fn() => self::getInstance()->getCaches()->invalidateAll());
+    }
+
+    protected function afterUninstall(): void
+    {
+        parent::afterUninstall();
+        $this->getCaches()->invalidateAll();
+    }
+
+    /**
+     * Changed settings change pages.
+     */
+    public function afterSaveSettings(): void
+    {
+        parent::afterSaveSettings();
+        $this->getCaches()->invalidateAll();
     }
 
     private function registerPermissions(): void

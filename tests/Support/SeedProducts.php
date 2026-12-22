@@ -29,7 +29,7 @@ final class SeedProducts
         $type->setSiteSettings($siteSettings);
         $layout = $type->getProductFieldLayout();
         $tab = $layout->getTabs()[0] ?? new FieldLayoutTab(['name' => 'Content', 'layout' => $layout]);
-        $tab->setElements([...$tab->getElements(), new CustomField(SeedProject::field('qsSummary')), new CustomField(SeedProject::field('qsImage'))]);
+        $tab->setElements([...$tab->getElements(), new CustomField(SeedProject::field('qsSummary')), new CustomField(SeedProject::field('qsImage')), new CustomField(SeedProject::field('qsSeo'))]);
         $layout->setTabs([$tab, ...array_slice($layout->getTabs(), 1)]);
         if (!Commerce::getInstance()->getProductTypes()->saveProductType($type)) {
             throw new RuntimeException('Product type could not be saved: ' . json_encode($type->getErrors()));

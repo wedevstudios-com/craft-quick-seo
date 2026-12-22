@@ -47,6 +47,12 @@ if ($action === 'remove') {
         Craft::$app->getElements()->deleteElement($user, true);
     }
     SeedProject::remove();
+    // A seeding that was interrupted leaves rows that project config doesn't know, so nothing above found them.
+    foreach (['SECTIONS', 'ENTRYTYPES', 'FIELDS', 'VOLUMES', 'SITES'] as $table) {
+        Craft::$app->getDb()->createCommand()->delete(constant("craft\\db\\Table::$table"), ['like', 'handle', 'qs%', false])->execute();
+    }
+    // Deleting a volume leaves its files; a second seeding would then save the images under other names.
+    craft\helpers\FileHelper::removeDirectory("$webPath/qs-images");
     if (is_file("$templatePath/qs/entry.twig")) {
         unlink("$templatePath/qs/entry.twig");
         rmdir("$templatePath/qs");

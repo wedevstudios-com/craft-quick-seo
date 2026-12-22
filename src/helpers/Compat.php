@@ -6,18 +6,22 @@ use Closure;
 use Craft;
 use craft\base\Element;
 use craft\base\ElementInterface;
+use craft\db\mysql\QueryBuilder as MysqlQueryBuilder;
+use craft\db\pgsql\QueryBuilder as PgsqlQueryBuilder;
 use craft\elements\User;
 use craft\helpers\ArrayHelper;
 use craft\web\View;
 use GuzzleHttp\Client;
 use GuzzleHttp\Utils as GuzzleUtils;
 use RuntimeException;
+use wedevstudios\quickseo\compat\craft5\Cache as Craft5Cache;
 use wedevstudios\quickseo\compat\craft5\EditorSidebar as Craft5EditorSidebar;
 use wedevstudios\quickseo\compat\craft5\Mcp as Craft5Mcp;
 use wedevstudios\quickseo\compat\craft5\Migrations as Craft5Migrations;
 use wedevstudios\quickseo\compat\craft5\QueueJob as Craft5QueueJob;
 use wedevstudios\quickseo\compat\craft5\TemplateRoots as Craft5TemplateRoots;
 use wedevstudios\quickseo\compat\craft6\Authorization;
+use wedevstudios\quickseo\compat\craft6\Cache;
 use wedevstudios\quickseo\compat\craft6\EditorSidebar;
 use wedevstudios\quickseo\compat\craft6\Encryption;
 use wedevstudios\quickseo\compat\craft6\Environment;
@@ -27,6 +31,10 @@ use wedevstudios\quickseo\compat\craft6\Migrations;
 use wedevstudios\quickseo\compat\craft6\QueueJob;
 use wedevstudios\quickseo\compat\craft6\Scheduling;
 use wedevstudios\quickseo\compat\craft6\TemplateRoots;
+use wedevstudios\quickseo\compat\craft6\Transforms;
+use wedevstudios\quickseo\elements\Asset;
+use wedevstudios\quickseo\fields\FieldInterface;
+use yii\db\Expression;
 
 /**
  * The few things that differ between Craft 5 and Craft 6 (through its Yii 2 adapter).
@@ -60,6 +68,64 @@ final class Compat
     public static function environment(): string
     {
         return self::isCraft6() ? Environment::name() : (string)(Craft::$app->env ?? '');
+    }
+
+    /**
+     * Returns cached data, or makes it and caches it until something it was made from changes. See
+     * {@see \wedevstudios\quickseo\services\Caches}.
+     *
+     * @param callable(): mixed $make
+     * @param string[] $tags
+     */
+    public static function remember(string $key, callable $make, array $tags): mixed
+    {
+        return self::isCraft6() ? Cache::remember($key, $make, $tags) : Craft5Cache::remember($key, $make, $tags);
+    }
+
+    /**
+     * @param string[] $tags
+     */
+    public static function invalidateTags(array $tags): void
+    {
+        if (self::isCraft6()) {
+            Cache::invalidate($tags);
+        } else {
+            Craft5Cache::invalidate($tags);
+        }
+    }
+
+    /**
+     * Whether a field is one of Craft's own, by its name on Craft 5, such as `Assets`. Craft 6 moved them, and
+     * its fields are only the old classes when a plugin made them.
+     */
+    public static function isField(FieldInterface $field, string $name): bool
+    {
+        return is_a($field, "craft\\fields\\$name") || is_a($field, "CraftCms\\Cms\\Field\\$name");
+    }
+
+    /**
+     * The URL of an image transform, which is generated right away: social networks ask for the image once.
+     *
+     * @param array<string, mixed> $transform
+     */
+    public static function transformUrl(Asset $asset, array $transform): ?string
+    {
+        return self::isCraft6() ? Transforms::url($asset, $transform) : $asset->getUrl($transform, true);
+    }
+
+    /**
+     * SQL for one value in a JSON column, as text.
+     *
+     * @param string[] $path
+     */
+    public static function jsonValue(string $column, array $path): Expression
+    {
+        $builder = Craft::$app->getDb()->getQueryBuilder();
+        if (!$builder instanceof MysqlQueryBuilder && !$builder instanceof PgsqlQueryBuilder) {
+            throw new RuntimeException('Unknown database.');
+        }
+
+        return new Expression($builder->jsonExtract($column, $path));
     }
 
     /**

@@ -1,0 +1,9 @@
+#!/bin/sh
+# Runs everything (php tests/run-all --with-checks) and prints only what matters. The full output is in
+# .test-runs/last.log.
+cd "$(dirname "$0")/.." || exit 1
+mkdir -p .test-runs
+php tests/run-all --with-checks "$@" > .test-runs/last.log 2>&1
+status=$?
+grep -vE '^Deprecated|^ *> |^$' .test-runs/last.log | grep -E '⨯|passed  |FAILED  |Failed asserting|Exception|Error|^  [-+]|^[-+]|tests/.*Test.php:[0-9]+$|"line"|^  [0-9]+  ' | cut -c1-700 | awk '!seen[$0]++' | head -80
+exit $status

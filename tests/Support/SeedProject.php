@@ -4,13 +4,13 @@ namespace wedevstudios\quickseo\tests\Support;
 
 use Craft;
 use craft\base\ElementInterface;
-use craft\base\FieldInterface;
 use craft\elements\Asset;
 use craft\elements\Category;
 use craft\elements\Entry;
 use craft\enums\PropagationMethod;
 use craft\fieldlayoutelements\CustomField;
 use craft\fieldlayoutelements\entries\EntryTitleField;
+use craft\fieldlayoutelements\TitleField;
 use craft\fields\Assets as AssetsField;
 use craft\fields\Matrix;
 use craft\fields\PlainText;
@@ -27,6 +27,7 @@ use craft\models\Volume;
 use CraftCms\Cms\Field\Enums\TranslationMethod;
 use DateTime;
 use RuntimeException;
+use wedevstudios\quickseo\fields\SeoField;
 use wedevstudios\quickseo\helpers\Compat;
 
 /**
@@ -166,7 +167,7 @@ final class SeedProject
         return $element;
     }
 
-    public static function field(string $handle): FieldInterface
+    public static function field(string $handle): mixed
     {
         return Craft::$app->getFields()->getFieldByHandle($handle) ?? throw new RuntimeException("No field $handle.");
     }
@@ -199,29 +200,49 @@ final class SeedProject
             'handle' => 'qsImages',
             'propagationMethod' => PropagationMethod::All,
             'altTranslationMethod' => Compat::isCraft6() ? TranslationMethod::Site : 'site',
+            // On Craft 6 it's the volume that says whether its files have URLs, not the filesystem.
+            ...(Compat::isCraft6() ? ['hasUrls' => true] : []),
         ]);
         $volume->setFsHandle('qsImages');
         self::check(Craft::$app->getVolumes()->saveVolume($volume), $volume);
     }
 
+    /**
+     * One of Craft's own fields or layout elements, of the class a site on this version has: Craft 6 moved them,
+     * and turns the old ones into the new when it upgrades a site.
+     *
+     * @param class-string $class The class on Craft 5
+     * @param array<string, mixed> $config
+     */
+    private static function craft(string $class, array $config = []): mixed
+    {
+        if (Compat::isCraft6()) {
+            $class = strtr($class, ['craft\\fieldlayoutelements\\entries\\' => 'CraftCms\\Cms\\FieldLayout\\LayoutElements\\Entries\\', 'craft\\fields\\' => 'CraftCms\\Cms\\Field\\']);
+        }
+
+        return new $class($config);
+    }
+
     private static function fields(): void
     {
         $volumeUid = Craft::$app->getVolumes()->getVolumeByHandle('qsImages')->uid;
-        $save = static function(FieldInterface $field): void {
+        $save = static function(mixed $field): void {
             self::check(Craft::$app->getFields()->saveField($field), $field);
         };
         $translatable = ['translationMethod' => 'site', 'searchable' => true];
-        $save(new PlainText(['name' => 'Summary', 'handle' => 'qsSummary'] + $translatable));
-        $save(new PlainText(['name' => 'Body', 'handle' => 'qsBody', 'multiline' => true, 'initialRows' => 6] + $translatable));
-        $save(new PlainText(['name' => 'Date and place', 'handle' => 'qsPlace'] + $translatable));
-        $save(new AssetsField(['name' => 'Image', 'handle' => 'qsImage', 'maxRelations' => 1, 'restrictFiles' => true, 'allowedKinds' => ['image'], 'sources' => ["volume:$volumeUid"]]));
+        $save(self::craft(PlainText::class, ['name' => 'Summary', 'handle' => 'qsSummary'] + $translatable));
+        $save(self::craft(PlainText::class, ['name' => 'Body', 'handle' => 'qsBody', 'multiline' => true, 'initialRows' => 6] + $translatable));
+        $save(self::craft(PlainText::class, ['name' => 'Date and place', 'handle' => 'qsPlace'] + $translatable));
+        $save(self::craft(AssetsField::class, ['name' => 'Image', 'handle' => 'qsImage', 'maxRelations' => 1, 'restrictFiles' => true, 'allowedKinds' => ['image'], 'sources' => ["volume:$volumeUid"]]));
+
+        $save(new SeoField(['name' => 'SEO', 'handle' => 'qsSeo']));
 
         self::entryType('qsText', 'Text', ['qsBody'], hasTitle: false);
         self::entryType('qsPicture', 'Picture', ['qsImage'], hasTitle: false);
-        self::entryType('qsChapter', 'Chapter', ['qsSummary', 'qsBody']);
+        self::entryType('qsChapter', 'Chapter', ['qsSummary', 'qsBody', 'qsSeo']);
 
-        $matrix = static function(array $config, array $types, array $siteSettings = []): Matrix {
-            $field = new Matrix($config + ['propagationMethod' => 'all', 'siteSettings' => $siteSettings]);
+        $matrix = static function(array $config, array $types, array $siteSettings = []): mixed {
+            $field = self::craft(Matrix::class, $config + ['propagationMethod' => 'all', 'siteSettings' => $siteSettings]);
             $field->setEntryTypes(array_map(static fn(string $handle) => Craft::$app->getEntries()->getEntryTypeByHandle($handle), $types));
 
             return $field;
@@ -238,13 +259,13 @@ final class SeedProject
 
     private static function sections(): void
     {
-        $page = ['qsSummary', 'qsBody', 'qsImage', 'qsBlocks', 'qsChapters'];
-        self::section('qsHome', 'Home', 'single', '__home__', ['qsHomePage' => ['Home page', ['qsSummary', 'qsBody']]]);
-        self::section('qsNewsIndex', 'News index', 'single', 'news', ['qsListing' => ['Listing page', ['qsSummary']]]);
+        $page = ['qsSummary', 'qsBody', 'qsImage', 'qsBlocks', 'qsChapters', 'qsSeo'];
+        self::section('qsHome', 'Home', 'single', '__home__', ['qsHomePage' => ['Home page', ['qsSummary', 'qsBody', 'qsSeo']]]);
+        self::section('qsNewsIndex', 'News index', 'single', 'news', ['qsListing' => ['Listing page', ['qsSummary', 'qsSeo']]]);
         self::section('qsPages', 'Pages', 'structure', '{parent.uri}/{slug}', ['qsPage' => ['Page', $page]]);
         self::section('qsNews', 'News', 'channel', 'news/{slug}', [
             'qsArticle' => ['Article', $page],
-            'qsEvent' => ['Event', ['qsSummary', 'qsBody', 'qsPlace', 'qsImage']],
+            'qsEvent' => ['Event', ['qsSummary', 'qsBody', 'qsPlace', 'qsImage', 'qsSeo']],
         ]);
     }
 
@@ -254,7 +275,7 @@ final class SeedProject
     private static function entryType(string $handle, string $name, array $fields, bool $hasTitle = true): EntryType
     {
         $layout = new FieldLayout(['type' => Entry::class]);
-        $elements = $hasTitle ? [new EntryTitleField()] : [];
+        $elements = $hasTitle ? [self::craft(EntryTitleField::class)] : [];
         foreach ($fields as $field) {
             $elements[] = new CustomField(self::field($field));
         }
@@ -302,6 +323,11 @@ final class SeedProject
         }
         $group = new CategoryGroup(['name' => 'Topics', 'handle' => 'qsTopics']);
         $group->setSiteSettings($siteSettings);
+        $layout = new FieldLayout(['type' => Category::class]);
+        $tab = new FieldLayoutTab(['name' => 'Content', 'layout' => $layout]);
+        $tab->setElements([new TitleField(), new CustomField(self::field('qsSummary')), new CustomField(self::field('qsSeo'))]);
+        $layout->setTabs([$tab]);
+        $group->setFieldLayout($layout);
         self::check(Craft::$app->getCategories()->saveGroup($group), $group);
         self::save(new Category(['groupId' => $group->id, 'title' => 'News']));
     }

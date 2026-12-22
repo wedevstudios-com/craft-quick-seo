@@ -18,6 +18,9 @@ abstract class IntegrationTestCase extends TestCase
 {
     private ?Transaction $transaction = null;
 
+    /** The plugin's project config before the test. Craft keeps changes in memory, where no rollback reaches. */
+    private mixed $config = null;
+
     public static function setUpBeforeClass(): void
     {
         parent::setUpBeforeClass();
@@ -29,14 +32,19 @@ abstract class IntegrationTestCase extends TestCase
         parent::setUp();
         CraftApp::boot();
         $this->transaction = Craft::$app->getDb()->beginTransaction();
+        $this->config = Craft::$app->getProjectConfig()->get(Plugin::PROJECT_CONFIG_PATH);
     }
 
     protected function tearDown(): void
     {
+        if (Craft::$app->getProjectConfig()->get(Plugin::PROJECT_CONFIG_PATH) !== $this->config) {
+            Craft::$app->getProjectConfig()->set(Plugin::PROJECT_CONFIG_PATH, $this->config);
+        }
         if ($this->transaction !== null && $this->transaction->getIsActive()) {
             $this->transaction->rollBack();
         }
         $this->transaction = null;
+        self::forgetCachedData();
         self::resetPluginServices();
         Craft::$app->getUser()->setIdentity(null);
         parent::tearDown();
@@ -54,11 +62,24 @@ abstract class IntegrationTestCase extends TestCase
         }
     }
 
+    /**
+     * Forgets data cached from rows that were rolled back. Craft 6 also still waits for that transaction's
+     * commit to clear what it changed, and caches nothing until then.
+     */
+    private static function forgetCachedData(): void
+    {
+        Craft::$app->getCache()->flush();
+        if (CraftApp::isCraft6()) {
+            app(\CraftCms\Cms\Cache\CacheInvalidator::class)->invalidatePendingTags();
+        }
+    }
+
     protected function withoutTransaction(): void
     {
         if ($this->transaction !== null && $this->transaction->getIsActive()) {
             $this->transaction->rollBack();
         }
         $this->transaction = null;
+        self::forgetCachedData();
     }
 }
