@@ -67,6 +67,21 @@ it('opens each screen only with its permission', function(array $permissions, ar
     'changing redirects without seeing them' => [[Permissions::MANAGE_REDIRECTS], []],
 ]);
 
+// Browsers don't run modules from another address, so everything of the plugin would stand still.
+it('loads its scripts from the address that the control panel is open at', function(string $host, string $start) {
+    $this->withoutTransaction();
+    asUser([Permissions::MANAGE_SETTINGS], function(string $name) use ($host, $start) {
+        $screen = (string)Web::cp($name, 'quick-seo/settings', environment: 'main', headers: ['Host' => $host])->getBody();
+        preg_match_all('~src="([^"]*/cpresources/[^"/]+/(?:field|chart|redirects)\.js[^"]*)"~', $screen, $found);
+        $files = array_values(array_unique($found[1]));
+        expect($files)->toHaveCount(3)->each->toStartWith($start)
+            ->and(Web::get("https://$host" . parse_url($files[0], PHP_URL_PATH), environment: 'main')->getStatusCode())->toBe(200);
+    });
+})->with([
+    'the one in @web' => ['main.example.test', 'https://main.example.test/cpresources/'],
+    'another one' => ['test.example.test', '/cpresources/'],
+]);
+
 // Craft shows a plugin's template to anyone who may open the plugin, unless its name starts with an underscore.
 it('shows no template without its controller', function() {
     $open = array_filter(scandir(Plugin::getInstance()->getBasePath() . '/templates'), static fn(string $name): bool => !str_starts_with($name, '_') && !str_starts_with($name, '.'));

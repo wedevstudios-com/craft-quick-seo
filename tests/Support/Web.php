@@ -22,7 +22,8 @@ final class Web
      * @param string $url With the host of one of the test sites
      * @param array<string, string> $headers
      * @param string $environment The name of the environment the site says it runs in. `locked` allows no admin changes;
-     *   `visitors` is like a live site, without developer mode and with a cache that lasts, which the tests can't clear
+     *   `visitors` is like a live site, without developer mode and with a cache that lasts, which the tests can't clear;
+     *   `main` has `@web` set to `https://main.example.test`
      */
     public static function get(string $url, array $headers = [], string $environment = 'production', string $method = 'GET'): ResponseInterface
     {
@@ -126,7 +127,7 @@ final class Web
                 'CRAFT_ENABLE_CSRF_PROTECTION' => 'false',
                 'SESSION_DRIVER' => 'file',
                 'CRAFT_ALLOW_ADMIN_CHANGES' => $environment === 'locked' ? 'false' : 'true',
-            ] + ($environment === 'visitors' ? ['CRAFT_DEV_MODE' => 'false', 'APP_DEBUG' => 'false', 'CACHE_STORE' => 'file'] : []) + getenv(),
+            ] + ($environment === 'visitors' ? ['CRAFT_DEV_MODE' => 'false', 'APP_DEBUG' => 'false', 'CACHE_STORE' => 'file'] : []) + ($environment === 'main' ? ['CRAFT_WEB_URL' => 'https://main.example.test'] : []) + getenv(),
         );
         if (!is_resource($process)) {
             throw new RuntimeException('Could not start the web server.');
