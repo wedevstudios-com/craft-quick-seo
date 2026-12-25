@@ -1,10 +1,16 @@
 {% extends 'quick-seo/setup/_layout.twig' %}
 {% import 'quick-seo/_ui.twig' as ui %}
 {% block body %}
-  <p>{{ 'This site already has plugins for some of what Quick SEO does:'|t('quick-seo') }}</p>
-  <ul class="bullets">
-    {% for name in found %}<li>{{ name }}</li>{% endfor %}
-  </ul>
+  {% if found %}
+    <p>{{ 'This site already has plugins for some of what Quick SEO does:'|t('quick-seo') }}</p>
+    <ul class="bullets">
+      {% for name in found %}<li>{{ name }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+  {% if importable %}
+    <p>{{ 'Quick SEO can take over the data of these plugins: {plugins}. You see what would happen before anything changes.'|t('quick-seo', {plugins: importable|join(', ')}) }}</p>
+    <p><a class="btn" href="{{ cpUrl('quick-seo/settings/import') }}">{{ 'Go to the import'|t('quick-seo') }}</a></p>
+  {% endif %}
   {% if withTags %}
     {{ ui.note('warn', '{plugins} adds tags to your pages by itself. Until you switch it off, search engines find everything twice.'|t('quick-seo', {plugins: withTags|join(', ')})) }}
   {% endif %}

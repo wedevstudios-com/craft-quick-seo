@@ -1,5 +1,9 @@
-{# The Content table and the suggestions written by AI, for those who may use both. #}
+{# The Content table, the suggestions written by AI, and files, for those who may change many pages at once. #}
+{% set params = sites|length > 1 ? {site: site.handle} : {} %}
 <nav class="qs-tabnav" aria-label="{{ 'Content'|t('quick-seo') }}">
-  <a href="{{ cpUrl('quick-seo/content', sites|length > 1 ? {site: site.handle} : {}) }}"{% if tab == 'pages' %} aria-current="page"{% endif %}>{{ 'Pages'|t('quick-seo') }}</a>
-  <a href="{{ cpUrl('quick-seo/content/suggestions', sites|length > 1 ? {site: site.handle} : {}) }}"{% if tab == 'suggestions' %} aria-current="page"{% endif %}>{{ 'Suggestions'|t('quick-seo') }} <strong data-suggestion-count>{{ (counts.ready + counts.failed)|number }}</strong></a>
+  <a href="{{ cpUrl('quick-seo/content', params) }}"{% if tab == 'pages' %} aria-current="page"{% endif %}>{{ 'Pages'|t('quick-seo') }}</a>
+  {% if counts %}
+    <a href="{{ cpUrl('quick-seo/content/suggestions', params) }}"{% if tab == 'suggestions' %} aria-current="page"{% endif %}>{{ 'Suggestions'|t('quick-seo') }} <strong data-suggestion-count>{{ (counts.ready + counts.failed)|number }}</strong></a>
+  {% endif %}
+  <a href="{{ cpUrl('quick-seo/content/files', params) }}"{% if tab == 'files' %} aria-current="page"{% endif %}>{{ 'Import and export'|t('quick-seo') }}</a>
 </nav>

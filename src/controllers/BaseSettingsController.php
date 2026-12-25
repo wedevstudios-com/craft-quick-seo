@@ -3,11 +3,10 @@
 namespace wedevstudios\quickseo\controllers;
 
 use Craft;
-use craft\helpers\ProjectConfig;
 use wedevstudios\quickseo\helpers\Permissions;
+use wedevstudios\quickseo\helpers\StoredSettings;
 use wedevstudios\quickseo\models\Settings;
 use wedevstudios\quickseo\Plugin;
-use wedevstudios\quickseo\services\Activity;
 use yii\base\Action;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
@@ -52,6 +51,9 @@ abstract class BaseSettingsController extends BaseCpController
         if (Permissions::can(Permissions::MANAGE_CONNECTIONS)) {
             $sections['google'] = Craft::t('quick-seo', 'Search Console');
         }
+        if (Permissions::can(Permissions::IMPORT_DATA)) {
+            $sections['import'] = Craft::t('quick-seo', 'Import');
+        }
         $readOnly = !$this->allowsAdminChanges();
         $path = $section === 'general' ? 'quick-seo/settings' : "quick-seo/settings/$section";
         $crumbs = [['label' => Craft::t('quick-seo', 'SEO'), 'url' => 'quick-seo']];
@@ -90,24 +92,6 @@ abstract class BaseSettingsController extends BaseCpController
      */
     protected function store(array $values): bool
     {
-        $plugin = Plugin::getInstance();
-        $names = $plugin->getSettings()->getAttributes();
-        $values = array_intersect_key($values, $names);
-        if ($values === []) {
-            return true;
-        }
-        // Craft keeps nothing but what it's given, so what other screens saved comes along. That's what project config
-        // has, not the settings as they are now: config/quick-seo.php can have others for this environment only.
-        $stored = ProjectConfig::unpackAssociativeArrays((array)Craft::$app->getProjectConfig()->get('plugins.' . Plugin::HANDLE . '.settings'));
-        $before = new Settings();
-        $before->setAttributes($stored);
-        if (!Craft::$app->getPlugins()->savePluginSettings($plugin, $values + array_intersect_key($stored, $names))) {
-            return false;
-        }
-        $after = clone $before;
-        $after->setAttributes($values);
-        $plugin->getActivity()->logDifference(Activity::SETTINGS, Craft::t('quick-seo', 'Settings'), $before->getAttributes(), $after->getAttributes());
-
-        return true;
+        return StoredSettings::save($values);
     }
 }

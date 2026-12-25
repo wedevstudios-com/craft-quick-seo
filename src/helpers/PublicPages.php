@@ -5,6 +5,7 @@ namespace wedevstudios\quickseo\helpers;
 use Craft;
 use craft\base\Element;
 use craft\base\ElementInterface;
+use craft\base\NestedElementInterface;
 use craft\models\Site;
 
 /**
@@ -13,6 +14,9 @@ use craft\models\Site;
  */
 final class PublicPages
 {
+    /** The states in which visitors don't get to see an element, whatever type it is. */
+    private const HIDDEN = ['disabled', 'archived', 'draft', 'pending', 'expired'];
+
     /**
      * The element whose public page is at a URI of a site; null when there is none.
      */
@@ -32,12 +36,45 @@ final class PublicPages
      */
     public static function isPublic(ElementInterface $element): bool
     {
-        // The route is null when the element isn't live, or its section has no template for this site.
-        return $element->uri !== null
-            && !$element->getIsDraft()
-            && !$element->getIsRevision()
-            && $element->getEnabledForSite()
-            && $element->getRoute() !== null;
+        // The route is null when the element's section has no template for this site.
+        return $element->uri !== null && self::isLive($element) && $element->getRoute() !== null;
+    }
+
+    /**
+     * Whether an element, and every element it's part of, is switched on and within its dates. Craft doesn't ask
+     * that of entries in fields: it opens a chapter of a page that's switched off, and one that's part of a draft
+     * isn't a draft itself.
+     */
+    public static function isLive(ElementInterface $element): bool
+    {
+        foreach (self::chain($element) as $part) {
+            if ($part === null || $part->dateDeleted !== null || $part->getIsDraft() || $part->getIsRevision() || in_array($part->getStatus(), self::HIDDEN, true)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * An element, its owner, that one's owner and so on; null in the end when there should be another one.
+     *
+     * @return iterable<ElementInterface|null>
+     */
+    public static function chain(ElementInterface $element): iterable
+    {
+        while (true) {
+            yield $element;
+            if (!$element instanceof NestedElementInterface || $element->getOwnerId() === null) {
+                return;
+            }
+            $element = $element->getOwner();
+            if ($element === null) {
+                yield null;
+
+                return;
+            }
+        }
     }
 
     /**
@@ -47,6 +84,11 @@ final class PublicPages
      */
     public static function locate(string $url): ?array
     {
+        // Browsers and servers don't agree on what these mean, so an address with them could lead somewhere else.
+        $isPlain = preg_match('/[\\\\\x00-\x20\x7F]/', trim($url)) === 0 && parse_url(trim($url), PHP_URL_USER) === null;
+        if (!$isPlain) {
+            return null;
+        }
         $best = null;
         $path = self::comparable($url);
         foreach (Craft::$app->getSites()->getAllSites() as $site) {

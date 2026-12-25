@@ -76,6 +76,7 @@ class SetupController extends BaseCpController
                 'form' => $form ?? Form::of($step === 'identity' ? $plugin->getIdentities()->get($site->id)->toArray() : []),
                 'found' => OtherPlugins::found(),
                 'withTags' => OtherPlugins::withTags(),
+                'importable' => $step === 'plugins' && Permissions::can(Permissions::IMPORT_DATA) ? array_map(static fn(string $importer): string => $importer::label(), $plugin->getImports()->plugins()) : [],
                 'places' => $step === 'field' ? $plugin->getFieldSetup()->places() : [],
                 'titles' => self::TITLES,
                 'separators' => array_values(array_unique([$current->text('separator'), ...self::SEPARATORS])),
@@ -170,7 +171,7 @@ class SetupController extends BaseCpController
             'check' => Craft::t('quick-seo', 'Check'),
         ];
         $hidden = array_filter([
-            OtherPlugins::found() === [] ? 'plugins' : null,
+            OtherPlugins::found() === [] && Plugin::getInstance()->getImports()->plugins() === [] ? 'plugins' : null,
             !Permissions::can(Permissions::EDIT_SITE_IDENTITY) ? 'identity' : null,
         ]);
 

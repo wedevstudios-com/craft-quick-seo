@@ -9,6 +9,7 @@ use craft\base\ElementInterface;
 use craft\helpers\UrlHelper;
 use Throwable;
 use wedevstudios\quickseo\elements\Asset;
+use wedevstudios\quickseo\events\DefinePageEvent;
 use wedevstudios\quickseo\fields\SeoField;
 use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\Text;
@@ -27,6 +28,9 @@ use wedevstudios\quickseo\schema\Subject;
  */
 class Pages extends Component
 {
+    /** When it's worked out what an element's page says, for modules that want to change it. */
+    public const EVENT_DEFINE_PAGE = 'definePage';
+
     public const DESCRIPTION_LENGTH = 160;
 
     /** Later pages of a list are worked out each time, so made-up page numbers can't fill the cache. */
@@ -118,7 +122,19 @@ class Pages extends Component
         $schemas = Plugin::getInstance()->getSchemas();
         $nodes = $schemas->forElement($subject);
 
-        return $subject->page->with(['schema' => $nodes, 'social' => $schemas->articleDates($nodes) + $subject->page->social]);
+        $page = $subject->page->with(['schema' => $nodes, 'social' => $schemas->articleDates($nodes) + $subject->page->social]);
+        if (!$this->hasEventHandlers(self::EVENT_DEFINE_PAGE)) {
+            return $page;
+        }
+        $event = new DefinePageEvent(['element' => $element, 'page' => $page]);
+        $this->trigger(self::EVENT_DEFINE_PAGE, $event);
+        $changed = $event->page;
+        if ([$changed->title, $changed->description, $changed->breadcrumbs] === [$page->title, $page->description, $page->breadcrumbs]) {
+            return $changed;
+        }
+
+        // The structured data says these too.
+        return $changed->with(['schema' => $schemas->adapt($changed, null)]);
     }
 
     /**

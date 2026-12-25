@@ -25,7 +25,8 @@ use wedevstudios\quickseo\Plugin;
  * The first boot in a test process drops everything in the test database, installs Craft and Quick SEO and
  * adds the seed project (see SeedProject), so every run starts from the plugin's Install migration. Each
  * combination of Craft version and database has its own folder in `.test-runs`, so all four can run at
- * the same time. Set QS_TEST_FRESH=0 to reuse an existing install while iterating on tests.
+ * the same time. Set QS_TEST_FRESH=0 to reuse an existing install while iterating on tests. QS_TEST_PART=2 uses
+ * a second database, with “_2” after its name, for running different tests of one combination at once.
  */
 final class CraftApp
 {
@@ -47,7 +48,7 @@ final class CraftApp
             throw new RuntimeException("QS_TEST_DB must be pgsql or mysql, got $driver.");
         }
         $fresh = (self::env('QS_TEST_FRESH') ?? '1') !== '0';
-        $runPath = $root . '/.test-runs/' . (self::isCraft6() ? 'craft6' : 'craft5') . "-$driver";
+        $runPath = $root . '/.test-runs/' . (self::isCraft6() ? 'craft6' : 'craft5') . "-$driver" . self::part('-');
         if ($fresh) {
             self::removeDirectory($runPath);
         }
@@ -178,7 +179,7 @@ final class CraftApp
         self::setEnv('CRAFT_DB_SCHEMA', 'public');
         self::setEnv('CRAFT_DB_TABLE_PREFIX', '');
         self::setEnv('CRAFT_SECURITY_KEY', 'quick-seo-test-security-key-not-secret');
-        self::setEnv('CRAFT_APP_ID', "quick-seo-tests-$driver");
+        self::setEnv('CRAFT_APP_ID', "quick-seo-tests-$driver" . self::part('-'));
 
         foreach (['config/project', 'storage/runtime', 'storage/logs', 'web'] as $dir) {
             if (!is_dir("$runPath/$dir")) {
@@ -326,10 +327,17 @@ final class CraftApp
         return [
             self::env($prefix . 'HOST') ?? '127.0.0.1',
             self::env($prefix . 'PORT') ?? ($driver === 'pgsql' ? '5432' : '3306'),
-            self::env($prefix . 'DATABASE' . $suffix) ?? "quickseo_test$suffix",
+            (self::env($prefix . 'DATABASE' . $suffix) ?? "quickseo_test$suffix") . self::part('_'),
             self::env($prefix . 'USER') ?? 'qs_test',
             self::env($prefix . 'PASSWORD') ?? '',
         ];
+    }
+
+    private static function part(string $separator): string
+    {
+        $part = (int)(self::env('QS_TEST_PART') ?? 1);
+
+        return $part > 1 ? $separator . $part : '';
     }
 
     /**

@@ -45,6 +45,47 @@ final class Types
     }
 
     /**
+     * A file for the root of a host.
+     */
+    public static function file(): ObjectType
+    {
+        return self::object('QuickSeoFile', 'A file for the root of a host, such as robots.txt.', [
+            'contentType' => Type::string(),
+            'content' => Type::string(),
+        ]);
+    }
+
+    /**
+     * Who a site belongs to.
+     */
+    public static function identity(): ObjectType
+    {
+        return self::object('QuickSeoIdentity', 'Who a site belongs to.', [
+            'type' => Type::string(),
+            ...array_fill_keys(['name', 'alternateName', 'legalName', 'description', 'businessType', 'jobTitle', 'foundingDate', 'email', 'telephone', 'street', 'locality', 'region', 'postalCode', 'country', 'priceRange'], Type::string()),
+            'latitude' => Type::float(),
+            'longitude' => Type::float(),
+            'logo' => self::image(),
+            'openingHours' => Type::listOf(self::object('QuickSeoOpeningHours', 'When a business is open.', [
+                'days' => Type::listOf(Type::string()),
+                'opens' => Type::string(),
+                'closes' => Type::string(),
+            ])),
+            'profiles' => Type::listOf(Type::string()),
+        ]);
+    }
+
+    private static function image(): ObjectType
+    {
+        return self::object('QuickSeoImage', 'An image.', [
+            'url' => Type::string(),
+            'width' => Type::int(),
+            'height' => Type::int(),
+            'alt' => Type::string(),
+        ]);
+    }
+
+    /**
      * What a page outputs.
      */
     public static function page(): ObjectType
@@ -68,12 +109,7 @@ final class Types
                     'title' => Type::string(),
                     'description' => Type::string(),
                     'siteName' => Type::string(),
-                    'image' => self::object('QuickSeoImage', 'An image for social networks.', [
-                        'url' => Type::string(),
-                        'width' => Type::int(),
-                        'height' => Type::int(),
-                        'alt' => Type::string(),
-                    ]),
+                    'image' => self::image(),
                 ]), 'description' => 'What social networks show.'],
                 'breadcrumbs' => ['type' => Type::listOf(self::object('QuickSeoBreadcrumb', 'A page on the way to this one.', [
                     'title' => Type::string(),

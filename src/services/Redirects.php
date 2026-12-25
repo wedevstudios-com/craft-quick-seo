@@ -10,6 +10,8 @@ use craft\models\Site;
 use DateTime;
 use Throwable;
 use wedevstudios\quickseo\db\Table;
+use wedevstudios\quickseo\events\DefineRedirectEvent;
+use wedevstudios\quickseo\events\RedirectsEvent;
 use wedevstudios\quickseo\helpers\Addresses;
 use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\PublicPages;
@@ -27,6 +29,12 @@ use yii\db\Expression;
  */
 class Redirects extends Component
 {
+    /** Before a visitor is sent on, or told that a page is gone or was never there. */
+    public const EVENT_DEFINE_REDIRECT = 'defineRedirect';
+
+    /** After rules were added, changed or deleted, for whatever keeps a copy of them. */
+    public const EVENT_AFTER_CHANGE = 'afterChange';
+
     public const TAG = 'quick-seo:redirects';
 
     public const SORTS = ['newest', 'hits', 'visited', 'source'];
@@ -55,7 +63,9 @@ class Redirects extends Component
             ['path' => $path, 'query' => $query] = Requests::address();
             $answer = $this->resolve($site, $path, $query);
             if ($answer !== null) {
-                $this->count($answer['id']);
+                if ($answer['id'] !== null) {
+                    $this->count($answer['id']);
+                }
 
                 return $answer;
             }
@@ -105,9 +115,31 @@ class Redirects extends Component
      * Where an address leads in the end, in one step however many rules there are on the way; null when there's no
      * rule or the rules go round in circles.
      *
-     * @return array{status: int, url: ?string, id: int, steps: array<int, array<string, mixed>>}|null
+     * @return array{status: int, url: ?string, id: ?int, steps: array<int, array<string, mixed>>}|null
      */
     public function resolve(Site $site, string $path, string $query = ''): ?array
+    {
+        $answer = $this->follow($site, $path, $query);
+        if (!$this->hasEventHandlers(self::EVENT_DEFINE_REDIRECT)) {
+            return $answer;
+        }
+        $event = new DefineRedirectEvent(['site' => $site, 'path' => Addresses::path($path), 'query' => $query, 'statusCode' => $answer['status'] ?? null, 'url' => $answer['url'] ?? null]);
+        $this->trigger(self::EVENT_DEFINE_REDIRECT, $event);
+        if ([$event->statusCode, $event->url] === [$answer['status'] ?? null, $answer['url'] ?? null]) {
+            return $answer;
+        }
+        $isGone = in_array($event->statusCode, Redirect::GONE, true);
+        if ($event->statusCode === null || (!$isGone && ($event->url === null || !in_array($event->statusCode, Redirect::STATUSES, true)))) {
+            return null;
+        }
+
+        return ['status' => $event->statusCode, 'url' => $isGone ? null : Urls::absolute((string)$event->url, (int)$site->id), 'id' => $answer['id'] ?? null, 'steps' => $answer['steps'] ?? []];
+    }
+
+    /**
+     * @return array{status: int, url: ?string, id: int, steps: array<int, array<string, mixed>>}|null
+     */
+    private function follow(Site $site, string $path, string $query): ?array
     {
         $path = Addresses::path($path);
         $rule = $this->find($site, $path, $query);
@@ -333,6 +365,9 @@ class Redirects extends Component
             if ($redirect->early) {
                 $this->purge($redirect);
             }
+        }
+        if ($this->hasEventHandlers(self::EVENT_AFTER_CHANGE)) {
+            $this->trigger(self::EVENT_AFTER_CHANGE, new RedirectsEvent(['redirects' => array_values($redirects)]));
         }
     }
 

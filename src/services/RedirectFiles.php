@@ -99,8 +99,7 @@ class RedirectFiles extends Component
             $rows = array_slice($rows, 0, self::MAX_ROWS, true);
         }
 
-        /** @var array<string, array{line: int, redirect: Redirect}> $found By what makes a rule unique */
-        $found = [];
+        $redirects = [];
         foreach ($rows as $line => $row) {
             $cell = static fn(string $name): string => isset($columns[$name]) ? trim((string)($row[$columns[$name]] ?? '')) : '';
             if ($cell('source') === '' && $cell('target') === '') {
@@ -111,28 +110,62 @@ class RedirectFiles extends Component
                 $problem($line, $cell('source'), Craft::t('quick-seo', 'There’s no site “{site}”.', ['site' => $cell('site')]));
                 continue;
             }
-            $redirect = $this->redirect($cell, $rowSite);
+            $redirects[$line] = $this->redirect($cell, $rowSite);
+        }
+        $taken = $this->take($redirects, $replace, $siteIds);
+        foreach ($taken['outcomes'] as $outcome) {
+            $result[['new' => 'added', 'replaced' => 'replaced'][$outcome] ?? 'skipped']++;
+        }
+        $result['problems'] = [...$result['problems'], ...$taken['problems']];
+        usort($result['problems'], static fn(array $a, array $b): int => $a['line'] <=> $b['line']);
+
+        return $result;
+    }
+
+    /**
+     * Adds rules from elsewhere, and says what became of each: it's `new`, it `replaced` the rule there was, the rule
+     * there was is the `same`, or it's another one and was `kept`. Those that can't be used are explained.
+     *
+     * @param array<int, Redirect> $redirects As they were found, by their line
+     * @param int[]|null $siteIds The sites rules may be for; null for any, and for all sites at once
+     * @param bool $isDryRun Whether nothing changes
+     * @return array{outcomes: array<int, string>, problems: array<int, array{line: int, source: string, message: string}>}
+     */
+    public function take(array $redirects, bool $replace = false, ?array $siteIds = null, bool $isDryRun = false): array
+    {
+        $result = ['outcomes' => [], 'problems' => []];
+        $problem = static function(int $line, string $source, string $message) use (&$result): void {
+            $result['problems'][] = ['line' => $line, 'source' => mb_substr($source, 0, 200), 'message' => $message];
+        };
+        /** @var array<string, array{line: int, redirect: Redirect}> $found By what makes a rule unique */
+        $found = [];
+        foreach ($redirects as $line => $redirect) {
+            $source = $redirect->source;
             $redirect->tidy();
             if ($redirect->hasErrors() || !$redirect->validate(null, false)) {
-                $problem($line, $cell('source'), implode(' ', array_merge(...array_values(Compat::errors($redirect)))));
+                $problem($line, $source, implode(' ', array_merge(...array_values(Compat::errors($redirect)))));
                 continue;
             }
             if ($siteIds !== null && !in_array($redirect->siteId, $siteIds, true)) {
-                $problem($line, $cell('source'), Craft::t('quick-seo', 'You can’t make redirects for this site.'));
+                $problem($line, $source, Craft::t('quick-seo', 'You can’t make redirects for this site.'));
                 continue;
             }
             $key = self::key($redirect->siteId, $redirect->matchType, $redirect->sourceHash());
             if (isset($found[$key])) {
-                $problem($line, $cell('source'), Craft::t('quick-seo', 'Line {line} is for the same address.', ['line' => $found[$key]['line']]));
+                $problem($line, $source, Craft::t('quick-seo', 'Line {line} is for the same address.', ['line' => $found[$key]['line']]));
                 continue;
             }
             $found[$key] = ['line' => $line, 'redirect' => $redirect];
         }
 
         $existing = $this->existing(array_map(static fn(array $item): string => $item['redirect']->sourceHash(), array_values($found)));
-        foreach (array_keys($found) as $key) {
-            if (isset($existing[$key]) && !$replace) {
-                $result['skipped']++;
+        foreach ($found as $key => ['line' => $line, 'redirect' => $redirect]) {
+            if (!isset($existing[$key])) {
+                continue;
+            }
+            $isSame = $existing[$key]['leads'] === self::leads(Redirects::columns($redirect));
+            if ($isSame || !$replace) {
+                $result['outcomes'][$line] = $isSame ? 'same' : 'kept';
                 unset($found[$key]);
             }
         }
@@ -141,8 +174,12 @@ class RedirectFiles extends Component
             unset($found[$key]);
         }
         $this->limit($found, $existing, $problem);
-        $this->store($found, $existing, $result);
-        usort($result['problems'], static fn(array $a, array $b): int => $a['line'] <=> $b['line']);
+        foreach ($found as $key => ['line' => $line]) {
+            $result['outcomes'][$line] = isset($existing[$key]) ? 'replaced' : 'new';
+        }
+        if (!$isDryRun) {
+            $this->store($found, $existing);
+        }
 
         return $result;
     }
@@ -304,21 +341,31 @@ class RedirectFiles extends Component
     }
 
     /**
-     * The IDs of the rules there are for some addresses.
+     * The rules there are for some addresses.
      *
      * @param string[] $hashes
-     * @return array<string, int>
+     * @return array<string, array{id: int, leads: string}>
      */
     private function existing(array $hashes): array
     {
-        $ids = [];
+        $rules = [];
         foreach (array_chunk($hashes, self::CHUNK) as $chunk) {
-            foreach ((new Query())->select(['id', 'siteId', 'matchType', 'sourceHash'])->from(Table::REDIRECTS)->where(['sourceHash' => $chunk])->all() as $row) {
-                $ids[self::key($row['siteId'] !== null ? (int)$row['siteId'] : null, (string)$row['matchType'], (string)$row['sourceHash'])] = (int)$row['id'];
+            foreach ((new Query())->from(Table::REDIRECTS)->where(['sourceHash' => $chunk])->all() as $row) {
+                $rules[self::key($row['siteId'] !== null ? (int)$row['siteId'] : null, (string)$row['matchType'], (string)$row['sourceHash'])] = ['id' => (int)$row['id'], 'leads' => self::leads($row)];
             }
         }
 
-        return $ids;
+        return $rules;
+    }
+
+    /**
+     * What a rule does, for telling whether two do the same.
+     *
+     * @param array<string, mixed> $row
+     */
+    private static function leads(array $row): string
+    {
+        return implode(' ', [(int)$row['statusCode'], (int)$row['priority'], (int)$row['enabled'], (int)$row['keepQuery'], (int)$row['early'], $row['target']]);
     }
 
     /**
@@ -378,7 +425,7 @@ class RedirectFiles extends Component
      * Keeps to the number of rules that are tried on every missing address, or that count on every page.
      *
      * @param array<string, array{line: int, redirect: Redirect}> $found
-     * @param array<string, int> $existing
+     * @param array<string, array{id: int, leads: string}> $existing
      * @param callable(int, string, string): void $problem
      */
     private function limit(array &$found, array $existing, callable $problem): void
@@ -400,10 +447,9 @@ class RedirectFiles extends Component
 
     /**
      * @param array<string, array{line: int, redirect: Redirect}> $found
-     * @param array<string, int> $existing
-     * @param array{added: int, replaced: int, skipped: int, problems: array<int, mixed>} $result
+     * @param array<string, array{id: int, leads: string}> $existing
      */
-    private function store(array $found, array $existing, array &$result): void
+    private function store(array $found, array $existing): void
     {
         if ($found === []) {
             return;
@@ -412,11 +458,10 @@ class RedirectFiles extends Component
         foreach ($found as $key => ['redirect' => $redirect]) {
             $columns = Redirects::columns($redirect);
             if (isset($existing[$key])) {
-                Db::update(Table::REDIRECTS, $columns, ['id' => $existing[$key]]);
-                $result['replaced']++;
+                Db::update(Table::REDIRECTS, $columns, ['id' => $existing[$key]['id']]);
             } else {
-                $new[] = $columns;
-                $result['added']++;
+                // An import can bring along how often a rule was used elsewhere.
+                $new[] = $columns + ['hits' => $redirect->hits, 'lastHit' => $redirect->lastHit !== null ? Db::prepareDateForDb($redirect->lastHit) : null];
             }
             if ($redirect->enabled) {
                 $covered[] = $redirect;
@@ -430,6 +475,6 @@ class RedirectFiles extends Component
         }
         Plugin::getInstance()->getRedirects()->afterChange($early);
         Plugin::getInstance()->getNotFound()->forgetCovered($covered);
-        Plugin::getInstance()->getActivity()->log(Activity::REDIRECT, Activity::IMPORTED, Craft::t('quick-seo', '{number, plural, one{# redirect} other{# redirects}} from a file', ['number' => count($found)]));
+        Plugin::getInstance()->getActivity()->log(Activity::REDIRECT, Activity::IMPORTED, Craft::t('quick-seo', '{number, plural, one{# redirect} other{# redirects}}', ['number' => count($found)]));
     }
 }

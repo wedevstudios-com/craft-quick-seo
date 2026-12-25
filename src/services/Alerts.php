@@ -19,6 +19,7 @@ use Throwable;
 use wedevstudios\quickseo\audit\Probe;
 use wedevstudios\quickseo\db\Table;
 use wedevstudios\quickseo\errors\AlertException;
+use wedevstudios\quickseo\events\AlertEvent;
 use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\HeadHtml;
 use wedevstudios\quickseo\helpers\Hosts;
@@ -35,6 +36,9 @@ use wedevstudios\quickseo\Plugin;
  */
 class Alerts extends Component
 {
+    /** When something goes wrong or is over. With a listener, sites are watched without an address for messages too. */
+    public const EVENT_AFTER_ALERT = 'afterAlert';
+
     /** The home page can't be found in search. */
     public const HOME = 'home';
     public const SITEMAP = 'sitemap';
@@ -66,6 +70,9 @@ class Alerts extends Component
     private const DROP = 0.6;
     private const RECOVERED = 0.75;
 
+    /** How long alerts that are over are kept. */
+    private const DAYS = 365;
+
     /**
      * Looks at everything somebody wants to know about, and tells them what's new.
      *
@@ -73,7 +80,8 @@ class Alerts extends Component
      */
     public function check(): int
     {
-        if ($this->channels() === []) {
+        Db::delete(Table::ALERTS, ['<', 'dateResolved', Db::prepareDateForDb(new DateTime('-' . self::DAYS . ' days'))]);
+        if ($this->channels() === [] && !$this->hasEventHandlers(self::EVENT_AFTER_ALERT)) {
             return 0;
         }
         $messages = 0;
@@ -417,6 +425,19 @@ class Alerts extends Component
      */
     private function queue(int $id, bool $isOver): void
     {
+        if ($this->hasEventHandlers(self::EVENT_AFTER_ALERT)) {
+            $alert = self::read((new Query())->from(Table::ALERTS)->where(['id' => $id])->one() ?: []);
+            $site = Craft::$app->getSites()->getSiteById($alert['siteId']);
+            $message = self::describe($alert['kind'], $alert['data'], $isOver, self::language());
+            $this->trigger(self::EVENT_AFTER_ALERT, new AlertEvent([
+                'site' => $site,
+                'kind' => $alert['kind'],
+                'isOver' => $isOver,
+                'title' => $message['title'],
+                'text' => $message['text'],
+                'url' => UrlHelper::cpUrl($message['path'], ['site' => $site?->handle]),
+            ]));
+        }
         foreach ($this->channels() as $channel) {
             Compat::queue('sendAlert', ['id' => $id, 'isOver' => $isOver, 'channel' => $channel], Craft::t('quick-seo', 'Sending an SEO alert'));
         }

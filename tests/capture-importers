@@ -1,0 +1,204 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Fills a Craft 5 site that has the seed project, SEOmatic and Retour with examples, through those plugins' own
+ * code, and writes down what they stored: tests/fixtures/seomatic.json and tests/fixtures/retour.json. The
+ * importers are tested with that, on sites that have neither plugin.
+ *
+ * Usage: php tests/capture-importers <the site's folder>
+ */
+
+declare(strict_types=1);
+
+use craft\db\Query;
+use craft\elements\Entry;
+use craft\fieldlayoutelements\CustomField;
+use craft\helpers\Json;
+use craft\models\FieldLayoutTab;
+use nystudio107\retour\Retour;
+use nystudio107\seomatic\fields\SeoSettings;
+use nystudio107\seomatic\helpers\DynamicMeta;
+use nystudio107\seomatic\helpers\PullField;
+use nystudio107\seomatic\helpers\Schema;
+use nystudio107\seomatic\Seomatic;
+use wedevstudios\quickseo\tests\Support\SeedProject;
+
+$site = rtrim($_SERVER['argv'][1] ?? '', '/');
+if (!is_file("$site/bootstrap.php")) {
+    fwrite(STDERR, "Usage: php tests/capture-importers <the site's folder>\n");
+    exit(1);
+}
+$root = dirname(__DIR__);
+require "$site/bootstrap.php";
+require CRAFT_VENDOR_PATH . '/craftcms/cms/bootstrap/console.php';
+foreach (glob("$root/tests/Support/Seed*.php") as $file) {
+    require_once $file;
+}
+
+$bundles = Seomatic::$plugin->metaBundles;
+$siteIds = [];
+foreach (Craft::$app->getSites()->getAllSites() as $craftSite) {
+    $siteIds[$craftSite->handle] = (int)$craftSite->id;
+}
+
+// 1. SEOmatic's field, in two of the entry types.
+$fields = Craft::$app->getFields();
+$field = $fields->getFieldByHandle('qsMeta');
+if ($field === null) {
+    $field = new SeoSettings(['name' => 'Meta', 'handle' => 'qsMeta', 'translationMethod' => 'site']);
+}
+// What it leaves for editors to change. The site name's place isn't among it, so values for that don't count.
+$field->generalEnabledFields = ['seoTitle', 'seoDescription', 'seoKeywords', 'seoImage', 'canonicalUrl', 'robots'];
+$field->sitemapTabEnabled = true;
+$field->sitemapEnabledFields = ['sitemapUrls'];
+SeedProject::check($fields->saveField($field), $field);
+foreach (['qsPage', 'qsArticle'] as $handle) {
+    $type = Craft::$app->getEntries()->getEntryTypeByHandle($handle);
+    $layout = $type->getFieldLayout();
+    if ($layout->getFieldByHandle('qsMeta') === null) {
+        $tab = new FieldLayoutTab(['name' => 'SEOmatic', 'layout' => $layout]);
+        $tab->setElements([new CustomField($field)]);
+        $layout->setTabs([...$layout->getTabs(), $tab]);
+        $type->setFieldLayout($layout);
+        SeedProject::check(Craft::$app->getEntries()->saveEntryType($type), $type);
+    }
+}
+
+// 2. Its settings for sections and category groups, as its Content SEO screen saves them.
+$bundles->createGlobalMetaBundles();
+$bundles->createContentMetaBundles();
+$content = static function(string $kind, string $handle, string $site, array $vars, array $settings, array $sitemap = []) use ($bundles, $siteIds): void {
+    $siteId = $siteIds[$site];
+    $element = Seomatic::$plugin->seoElements->getSeoElementByMetaBundleType($kind)::getElementRefHandle();
+    $bundle = $bundles->getMetaBundleBySourceHandle($kind, $handle, $siteId) ?? throw new RuntimeException("No settings for $handle.");
+    $vars += $bundle->metaGlobalVars->getAttributes();
+    $settings += $bundle->metaBundleSettings->getAttributes();
+    PullField::parseTextSources($element, $vars, $settings);
+    PullField::parseImageSources($element, $vars, $settings, $siteId);
+    $vars['mainEntityOfPage'] = Schema::getSpecificEntityType($settings);
+    $bundle->metaGlobalVars->setAttributes($vars);
+    $bundle->metaBundleSettings->setAttributes($settings);
+    $bundle->metaSitemapVars->setAttributes($sitemap);
+    $bundles->syncBundleWithConfig($bundle, true);
+    $bundles->updateMetaBundle($bundle, $siteId);
+};
+$image = SeedProject::element('wideImage');
+$content('section', 'qsHome', 'default', ['seoTitle' => 'Bicycles in the old town', 'seoDescription' => 'City bikes, repairs and rentals.', 'siteNamePosition' => 'before'], ['siteNamePositionSource' => 'fromCustom', 'seoImageSource' => 'fromAsset', 'seoImageIds' => [$image->id]], ['sitemapPriority' => 1.0]);
+$content('section', 'qsPages', 'default', ['seoTitle' => '{{ entry.title }} | {{ entry.section.name }}', 'siteNamePosition' => 'none'], ['siteNamePositionSource' => 'fromCustom', 'seoDescriptionSource' => 'summaryFromField', 'seoDescriptionField' => 'qsBody', 'seoImageSource' => 'fromField', 'seoImageField' => 'qsImage']);
+$content('section', 'qsNews', 'default', ['twitterCard' => 'summary'], ['siteType' => 'CreativeWork', 'siteSubType' => 'Article', 'siteSpecificType' => 'NewsArticle', 'seoTitleSource' => 'fromField', 'seoTitleField' => 'title', 'seoDescriptionSource' => 'fromField', 'seoDescriptionField' => 'qsSummary', 'seoImageSource' => 'fromField', 'seoImageField' => 'qsImage', 'ogTitleSource' => 'fromCustom'], ['newsSitemap' => true]);
+$content('section', 'qsNews', 'qsDe', ['seoTitle' => 'Aktuell: {{ entry.title }}'], ['seoDescriptionSource' => 'fromField', 'seoDescriptionField' => 'qsSummary']);
+// What's typed into one of its fields can be any Twig code.
+$content('section', 'qsSamples', 'default', ['seoTitle' => '{% set word = "Sample" %}{{ word ~ ": " ~ entry.title|upper }}', 'seoDescription' => 'An example of {{ entry.type.name }}.', 'robots' => 'noindex, nofollow'], [], ['sitemapUrls' => false]);
+$content('categorygroup', 'qsTopics', 'default', ['seoDescription' => 'All about {title}.'], []);
+
+// 3. Who the site belongs to, and what's the same everywhere.
+$global = $bundles->getGlobalMetaBundle($siteIds['default']);
+$identity = [
+    'siteType' => 'LocalBusiness', 'siteSubType' => 'Store', 'siteSpecificType' => 'BikeStore',
+    'genericName' => 'Northwind Cycles Ltd', 'genericAlternateName' => 'Northwind', 'genericDescription' => 'A bicycle shop in the old town.', 'genericUrl' => 'http://localhost:8083/',
+    'genericImageIds' => [SeedProject::element('image')->id], 'genericTelephone' => '+44 20 7946 0000', 'genericEmail' => 'shop@example.test',
+    'genericStreetAddress' => 'Market Square 4', 'genericAddressLocality' => 'Oldtown', 'genericAddressRegion' => 'Kent', 'genericPostalCode' => 'ZZ1 1ZZ', 'genericAddressCountry' => 'GB',
+    'genericGeoLatitude' => '51.5000', 'genericGeoLongitude' => '-0.1200', 'organizationFoundingDate' => '1998-04-01', 'localBusinessPriceRange' => '$$',
+    'localBusinessOpeningHours' => [['open' => null, 'close' => null], ...array_fill(0, 5, ['open' => new DateTime('09:00'), 'close' => new DateTime('18:00')]), ['open' => new DateTime('10:00'), 'close' => new DateTime('14:00')]],
+];
+DynamicMeta::normalizeTimes($identity['localBusinessOpeningHours']);
+$identity['computedType'] = Schema::getSpecificEntityType($identity);
+$global->metaSiteVars->identity->setAttributes($identity);
+$global->metaSiteVars->setAttributes([
+    'siteName' => 'Northwind Cycles', 'siteAlternateName' => 'Northwind', 'identity' => $global->metaSiteVars->identity, 'twitterHandle' => 'northwindcycles',
+    'googleSiteVerification' => 'google-code-1', 'bingSiteVerification' => 'BINGCODE1', 'pinterestSiteVerification' => 'pinterest-code-1', 'facebookSiteVerification' => 'facebook-code-1',
+    'sameAsLinks' => craft\helpers\ArrayHelper::index([
+        ['siteName' => 'Twitter', 'handle' => 'twitter', 'url' => 'https://x.com/northwindcycles'],
+        ['siteName' => 'Facebook', 'handle' => 'facebook', 'url' => ''],
+        ['siteName' => 'Instagram', 'handle' => 'instagram', 'url' => 'https://www.instagram.com/northwindcycles'],
+    ], 'handle'),
+    'additionalSitemapUrls' => [['loc' => 'http://localhost:8083/shop-window', 'changefreq' => 'weekly', 'priority' => 0.5]],
+]);
+$global->metaGlobalVars->setAttributes(['seoDescription' => 'The bicycle shop in the old town.', 'robots' => 'all']);
+$bundles->syncBundleWithConfig($global, true);
+$bundles->updateMetaBundle($global, $siteIds['default']);
+
+// 4. What editors said about single pages.
+$set = static function(string $key, string $site, array $vars, array $settings, array $sitemap = []): void {
+    $entry = SeedProject::element($key, $site);
+    $entry->setFieldValue('qsMeta', ['metaGlobalVars' => $vars, 'metaBundleSettings' => $settings, 'metaSitemapVars' => $sitemap]);
+    SeedProject::save($entry, false);
+};
+$set('about', 'default', ['seoTitle' => 'Who we are', 'seoDescription' => 'The people behind the shop, since 1998.', 'ogTitle' => 'Meet the shop', 'ogDescription' => 'Say hello.', 'robots' => ''], ['seoTitleSource' => 'fromCustom', 'seoDescriptionSource' => 'fromCustom', 'ogTitleSource' => 'fromCustom', 'ogDescriptionSource' => 'fromCustom', 'ogImageSource' => 'fromAsset', 'ogImageIds' => [$image->id]]);
+$set('about', 'qsDe', ['seoTitle' => 'Wer wir sind', 'siteNamePosition' => 'none', 'robots' => ''], ['seoTitleSource' => 'fromCustom']);
+$set('team', 'default', ['robots' => 'noindex', 'canonicalUrl' => '/about'], [], ['sitemapUrls' => false]);
+$set('history', 'default', ['seoTitle' => '{{ entry.title }} since 1998', 'seoKeywords' => 'history, workshop, kettle', 'robots' => ''], ['seoTitleSource' => 'fromCustom', 'seoDescriptionSource' => 'fromField', 'seoDescriptionField' => 'qsSummary', 'seoKeywordsSource' => 'fromCustom']);
+$set('launch', 'default', ['seoTitle' => '{{ craft.entries.section("qsNews").count() }} news', 'robots' => ''], ['seoTitleSource' => 'fromCustom', 'seoImageSource' => 'fromAsset', 'seoImageIds' => [SeedProject::element('image')->id]]);
+
+// 5. Retour: its own redirects, those it made when an address changed, and what it counted.
+Craft::$app->getDb()->createCommand()->delete('{{%retour_static_redirects}}')->execute();
+Craft::$app->getDb()->createCommand()->delete('{{%retour_redirects}}')->execute();
+Craft::$app->getDb()->createCommand()->delete('{{%retour_stats}}')->execute();
+$redirect = static function(string $from, string $to, array $more = []): void {
+    $saved = Retour::$plugin->redirects->saveRedirect($more + ['id' => 0, 'siteId' => null, 'associatedElementId' => 0, 'enabled' => true, 'redirectSrcUrl' => $from, 'redirectSrcUrlParsed' => $from, 'redirectSrcMatch' => 'pathonly', 'redirectMatchType' => 'exactmatch', 'redirectDestUrl' => $to, 'redirectHttpCode' => 301, 'priority' => 5]);
+    if (!$saved) {
+        throw new RuntimeException("Retour didn't save $from.");
+    }
+};
+$redirect('/old-about', '/about');
+$redirect('/Old-Team', '/about/team', ['redirectHttpCode' => 302, 'priority' => 1]);
+$redirect('/alt', '/de/', ['siteId' => $siteIds['qsDe']]);
+$redirect('/blog/(.*)', '/news/$1', ['redirectMatchType' => 'regexmatch']);
+$redirect('^/shop/([0-9]+)/?$', 'https://shop.example.test/item/$1', ['redirectMatchType' => 'regexmatch', 'redirectHttpCode' => 308]);
+$redirect('http://localhost:8083/campaign?ref=1', '/news', ['redirectSrcMatch' => 'fullurl']);
+$redirect('/closed', '/', ['redirectHttpCode' => 410]);
+$redirect('/off', '/about', ['enabled' => false]);
+$redirect('/caf%C3%A9', '/about');
+$redirect('/broken/(', '/about', ['redirectMatchType' => 'regexmatch']);
+Craft::$app->getDb()->createCommand()->update('{{%retour_static_redirects}}', ['hitCount' => 42, 'hitLastTime' => '2026-12-01 10:00:00'], ['redirectSrcUrl' => '/old-about'])->execute();
+$team = SeedProject::element('team');
+$team->slug = 'crew';
+SeedProject::save($team);
+$team->slug = 'team';
+SeedProject::save($team);
+foreach (['/missing-page' => 3, '/wp-login.php' => 5, '/news/gone' => 1, '/old-about' => 2] as $url => $times) {
+    for ($i = 0; $i < $times; $i++) {
+        Retour::$plugin->statistics->incrementStatistics($url, $url === '/old-about', $siteIds['default']);
+    }
+}
+Retour::$plugin->statistics->incrementStatistics('/de/weg', false, $siteIds['qsDe']);
+
+// 6. What's in the database now, without what's no use to a test.
+$rows = static fn(string $table): array => (new Query())->from("{{%$table}}")->orderBy(['id' => SORT_ASC])->all();
+$metaRows = array_map(static function(array $row): array {
+    unset($row['metaContainers'], $row['redirectsContainer'], $row['uid'], $row['dateCreated'], $row['dateUpdated']);
+    $files = Json::decode($row['frontendTemplatesContainer'] ?? '[]')['data'] ?? [];
+    $row['frontendTemplatesContainer'] = Json::encode(['data' => array_map(static fn(array $file): array => array_intersect_key($file, array_flip(['handle', 'include', 'templateString'])), $files)]);
+
+    return $row;
+}, $rows('seomatic_metabundles'));
+$values = [];
+foreach (Entry::find()->status(null)->site('*')->orderBy(['elements.id' => SORT_ASC, 'elements_sites.siteId' => SORT_ASC])->all() as $entry) {
+    $layoutElement = $entry->getFieldLayout()?->getFieldByHandle('qsMeta')?->layoutElement;
+    if ($layoutElement === null) {
+        continue;
+    }
+    $stored = (new Query())->select(['content'])->from('{{%elements_sites}}')->where(['elementId' => $entry->id, 'siteId' => $entry->siteId])->scalar();
+    $value = Json::decodeIfJson($stored)[$layoutElement->uid] ?? null;
+    if ($value !== null) {
+        unset($value['metaContainers'], $value['redirectsContainer'], $value['frontendTemplatesContainer']);
+        $values[] = ['section' => $entry->getSection()?->handle, 'slug' => Entry::find()->id($entry->id)->siteId($siteIds['default'])->status(null)->one()?->slug, 'site' => $entry->getSite()->handle, 'value' => $value];
+    }
+}
+$images = [];
+foreach (['image', 'wideImage'] as $key) {
+    $images[(int)SeedProject::element($key)->id] = $key;
+}
+// On the sites that tests use, the same addresses are on another host.
+$address = rtrim(Craft::$app->getSites()->getSiteByHandle('default')->getBaseUrl(), '/');
+$write = static function(string $name, array $data) use ($root, $address): void {
+    $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    $json = str_replace([$address, str_replace('/', '\\\\/', $address)], ['https://test.example.test', 'https:\\\\/\\\\/test.example.test'], $json);
+    file_put_contents("$root/tests/fixtures/$name.json", "$json\n");
+};
+$settings = array_intersect_key($field->getSettings(), array_flip(['generalEnabledFields', 'twitterEnabledFields', 'facebookEnabledFields', 'sitemapEnabledFields']));
+$write('seomatic', ['version' => Seomatic::$plugin->getVersion(), 'settings' => ['separatorChar' => Seomatic::$settings->separatorChar], 'sites' => $siteIds, 'images' => $images, 'fieldSettings' => $settings, 'metabundles' => $metaRows, 'values' => $values]);
+$write('retour', ['version' => Retour::$plugin->getVersion(), 'sites' => $siteIds, 'static_redirects' => $rows('retour_static_redirects'), 'redirects' => $rows('retour_redirects'), 'stats' => $rows('retour_stats')]);
+echo count($metaRows), ' bundles, ', count($values), ' field values, ', count($rows('retour_static_redirects')), ' + ', count($rows('retour_redirects')), ' redirects, ', count($rows('retour_stats')), " missing addresses.\n";
+Craft::$app->getProjectConfig()->writeYamlFiles(true);

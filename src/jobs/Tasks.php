@@ -36,6 +36,7 @@ final class Tasks
             'audit' => $plugin->getAudits()->step((int)$args['id']),
             'pageSpeed' => $plugin->getPageSpeed()->step((int)$args['siteId'], (int)$args['from'], (int)$args['try']),
             'sendAlert' => $plugin->getAlerts()->send((int)$args['id'], (bool)$args['isOver'], (string)$args['channel']),
+            'import' => $plugin->getImports()->step((int)$args['id']),
             'writeTexts' => $plugin->getWriter()->step((int)$args['siteId'], (int)$args['try']),
             'scheduler' => $plugin->getScheduler()->run(),
             default => throw new InvalidArgumentException("Unknown task: $task"),

@@ -7,7 +7,7 @@ use wedevstudios\quickseo\tests\Support\SeedProject;
 use wedevstudios\quickseo\tests\Support\Web;
 
 /** Anybody may ask for these: they answer with what's public anyway. */
-const PUBLIC_ACTIONS = ['files/index', 'files/sitemap', 'files/styles', 'files/robots', 'files/ads', 'files/security', 'files/index-now-key', 'files/llms', 'files/api-catalog', 'head/show'];
+const PUBLIC_ACTIONS = ['files/show', 'files/api-catalog', 'head/show'];
 
 /** What somebody may do with these depends on the page they're about. */
 const PAGE_ACTIONS = ['analysis/page', 'analysis/links'];
@@ -33,8 +33,13 @@ const READS = [
     'defaults/mapping' => [Permissions::MANAGE_SETTINGS],
     'google/index' => [Permissions::MANAGE_SETTINGS, Permissions::MANAGE_CONNECTIONS],
     'google/callback' => [Permissions::MANAGE_SETTINGS, Permissions::MANAGE_CONNECTIONS],
+    'import/index' => [Permissions::MANAGE_SETTINGS, Permissions::IMPORT_DATA],
+    'import/progress' => [Permissions::MANAGE_SETTINGS, Permissions::IMPORT_DATA],
     'identity/index' => [Permissions::EDIT_SITE_IDENTITY],
     'inspector/index' => [Permissions::VIEW_OVERVIEW],
+    'page-files/index' => [Permissions::BULK_EDIT],
+    'page-files/export' => [Permissions::BULK_EDIT],
+    'page-files/progress' => [Permissions::BULK_EDIT],
     'overview/index' => [Permissions::VIEW_OVERVIEW],
     'redirects/index' => [Permissions::VIEW_REDIRECTS],
     'redirects/rows' => [Permissions::VIEW_REDIRECTS],
@@ -66,6 +71,13 @@ const WRITES = [
     'google/save' => [Permissions::MANAGE_SETTINGS, Permissions::MANAGE_CONNECTIONS],
     'google/fetch' => [Permissions::MANAGE_SETTINGS, Permissions::MANAGE_CONNECTIONS],
     'identity/save' => [Permissions::EDIT_SITE_IDENTITY],
+    'import/check' => [Permissions::MANAGE_SETTINGS, Permissions::IMPORT_DATA],
+    'import/import' => [Permissions::MANAGE_SETTINGS, Permissions::IMPORT_DATA],
+    'import/stop' => [Permissions::MANAGE_SETTINGS, Permissions::IMPORT_DATA],
+    'import/add-field' => [Permissions::MANAGE_SETTINGS, Permissions::IMPORT_DATA],
+    'page-files/check' => [Permissions::BULK_EDIT],
+    'page-files/import' => [Permissions::BULK_EDIT],
+    'page-files/stop' => [Permissions::BULK_EDIT],
     'overview/check' => [Permissions::VIEW_OVERVIEW],
     'overview/hide-setup' => [Permissions::VIEW_OVERVIEW],
     'redirects/save' => [Permissions::VIEW_REDIRECTS, Permissions::MANAGE_REDIRECTS],

@@ -58,6 +58,9 @@ final class Table
     /** Texts written by AI that wait for somebody to read them. */
     public const SUGGESTIONS = '{{%quickseo_suggestions}}';
 
+    /** Imports from other plugins and files: how far each is, and what came of it. */
+    public const IMPORTS = '{{%quickseo_imports}}';
+
     /** What background work has to remember, such as when it last ran. */
     public const STATE = '{{%quickseo_state}}';
 
@@ -75,6 +78,7 @@ final class Table
     public static function data(): array
     {
         return [
+            self::IMPORTS,
             self::SUGGESTIONS,
             self::AI_USAGE,
             self::ACTIVITY,

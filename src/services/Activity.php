@@ -33,6 +33,7 @@ class Activity extends Component
     public const SETTINGS = 'settings';
     public const CONNECTION = 'connection';
     public const ASSISTANTS = 'assistants';
+    public const IMPORTS = 'imports';
 
     public const CREATED = 'created';
     public const CHANGED = 'changed';
@@ -72,7 +73,7 @@ class Activity extends Component
         Db::insert(Table::ACTIVITY, [
             'siteId' => $siteId,
             'elementId' => $elementId,
-            'userId' => Craft::$app->getUser()->getId(),
+            'userId' => Actor::userId(),
             'source' => Actor::source(),
             'agent' => Actor::agent(),
             'kind' => $kind,
@@ -237,6 +238,7 @@ class Activity extends Component
             self::SETTINGS => Craft::t('quick-seo', 'Settings'),
             self::CONNECTION => Craft::t('quick-seo', 'Connections'),
             self::ASSISTANTS => Craft::t('quick-seo', 'AI assistants'),
+            self::IMPORTS => Craft::t('quick-seo', 'Imports'),
         ];
     }
 

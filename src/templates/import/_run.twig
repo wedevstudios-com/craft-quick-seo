@@ -1,0 +1,9 @@
+{# How far an import is, and what came of the last one. Goes into a quick-seo-import element, after its form. `name` is what's imported. #}
+<div class="qs-card qs-running" data-running{% if not state.isRunning %} hidden{% endif %}>
+  <p id="{{ id }}-progress"><strong data-progress-text>{{ state.text }}</strong></p>
+  <progress max="{{ state.total }}" value="{{ state.done }}" aria-labelledby="{{ id }}-progress"></progress>
+  <p class="light">{{ 'You can leave this page meanwhile.'|t('quick-seo') }}</p>
+  <p><button type="button" class="btn" data-import-stop>{{ 'Stop'|t('quick-seo') }}</button></p>
+</div>
+<div class="qs-result" data-result tabindex="-1" role="region" aria-label="{{ 'Result of {name}'|t('quick-seo', {name: name}) }}"{% if not state.html %} hidden{% endif %}>{{ state.html|raw }}</div>
+<p class="visually-hidden" role="status" data-status></p>

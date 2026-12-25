@@ -75,6 +75,7 @@ it('knows what is set up', function() {
 });
 
 it('adds the SEO field to entry types that miss it', function() {
+    $this->changesLayouts = true;
     $setup = Plugin::getInstance()->getFieldSetup();
     $type = Craft::$app->getEntries()->getEntryTypeByHandle('qsEvent');
     $layout = $type->getFieldLayout();

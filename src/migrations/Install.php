@@ -139,6 +139,25 @@ class Install extends Migration
             'dateUpdated' => $this->dateTime()->notNull(),
             'uid' => $this->uid(),
         ]);
+        $this->createTable(Table::IMPORTS, [
+            'id' => $this->primaryKey(),
+            'kind' => $this->string(20)->notNull(),
+            'state' => $this->string(10)->notNull(),
+            // A dry run says what would happen and changes nothing.
+            'isDryRun' => $this->boolean()->notNull()->defaultValue(false),
+            'isReplacing' => $this->boolean()->notNull()->defaultValue(false),
+            'part' => $this->string(20),
+            // What comes next within the part, so that a job that runs twice does nothing twice.
+            'cursor' => $this->integer()->notNull()->defaultValue(0),
+            'report' => $this->mediumText(),
+            // The rows of a file, for as long as they're needed.
+            'data' => $this->mediumText(),
+            'userId' => $this->integer(),
+            'dateFinished' => $this->dateTime(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
         $this->createTable(Table::STATE, [
             'id' => $this->primaryKey(),
             'name' => $this->string(50)->notNull(),
@@ -418,12 +437,14 @@ class Install extends Migration
         $this->createIndex(null, Table::PAGES, ['siteId', 'liveFrom']);
         $this->createIndex(null, Table::PAGES, ['siteId', 'titleHash']);
         $this->createIndex(null, Table::SITES, ['siteId'], true);
+        $this->createIndex(null, Table::IMPORTS, ['kind', 'isDryRun']);
         $this->createIndex(null, Table::STATE, ['name'], true);
         $this->createIndex(null, Table::INDEX_NOW, ['dateCreated']);
     }
 
     private function addForeignKeys(): void
     {
+        $this->addForeignKey(null, Table::IMPORTS, ['userId'], CraftTable::USERS, ['id'], 'SET NULL', null);
         $this->addForeignKey(null, Table::ACTIVITY, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE', 'CASCADE');
         $this->addForeignKey(null, Table::ACTIVITY, ['elementId'], CraftTable::ELEMENTS, ['id'], 'SET NULL', null);
         $this->addForeignKey(null, Table::ACTIVITY, ['userId'], CraftTable::USERS, ['id'], 'SET NULL', null);

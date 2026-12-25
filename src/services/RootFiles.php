@@ -8,6 +8,8 @@ use craft\models\Site;
 use DateTimeImmutable;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\RequestOptions;
+use wedevstudios\quickseo\audit\Probe;
+use wedevstudios\quickseo\events\DefineFileEvent;
 use wedevstudios\quickseo\helpers\AiCrawlers;
 use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\Hosts;
@@ -17,11 +19,14 @@ use wedevstudios\quickseo\models\DefaultValues;
 use wedevstudios\quickseo\Plugin;
 
 /**
- * The text files at the root of a host: robots.txt, ads.txt and security.txt. They're made on request and never
- * written to disk, so they're right on every server a site is deployed to.
+ * The files at the root of a host. This makes robots.txt, ads.txt and security.txt, and others the rest. They're made
+ * on request and never written to disk, so they're right on every server a site is deployed to.
  */
 class RootFiles extends Component
 {
+    /** Before a file is sent, for modules that want to change it. */
+    public const EVENT_DEFINE_FILE = 'defineFile';
+
     public const DEFAULT_RULES = "User-agent: *\nDisallow:";
 
     private const MAX_BYTES = 600000;
@@ -31,6 +36,53 @@ class RootFiles extends Component
         AiCrawlers::SEARCH => '# Crawlers of AI search engines',
         AiCrawlers::USER => '# Assistants that open a page for somebody',
     ];
+
+    /**
+     * A file at the root of a site's host by its name, whoever makes it; null when there's none.
+     *
+     * @return array{type: string, text: string}|null
+     */
+    public function get(Site $site, string $name): ?array
+    {
+        $plugin = Plugin::getInstance();
+        $settings = $plugin->getSettings();
+        [$type, $text] = match (true) {
+            $name === 'robots.txt' => ['text/plain', $settings->robotsTxt ? $this->robots($site) : null],
+            $name === 'ads.txt' => ['text/plain', $this->ads($site)],
+            $name === 'security.txt' => ['text/plain', $this->security($site)],
+            $name === 'llms.txt' => ['text/markdown', $plugin->getLlmsTxt()->text($site)],
+            $name === 'sitemap.xml' => ['application/xml', $settings->sitemap ? $plugin->getSitemaps()->index($site) : null],
+            $name === 'sitemap.css' => ['text/css', $settings->sitemap ? $this->styles() : null],
+            str_ends_with($name, '.xml') => ['application/xml', $settings->sitemap ? $plugin->getSitemaps()->file($site, substr($name, 0, -4)) : null],
+            $settings->indexNow && $name === $plugin->getIndexNow()->key() . '.txt' => ['text/plain', $plugin->getIndexNow()->key()],
+            default => ['', null],
+        };
+        if ($text === null) {
+            return null;
+        }
+        if ($this->hasEventHandlers(self::EVENT_DEFINE_FILE)) {
+            $event = new DefineFileEvent(['site' => $site, 'file' => $name, 'text' => $text]);
+            $this->trigger(self::EVENT_DEFINE_FILE, $event);
+            $text = $event->text;
+        }
+
+        return ['type' => $type, 'text' => $text];
+    }
+
+    /**
+     * What makes a sitemap readable in a browser.
+     */
+    private function styles(): string
+    {
+        $css = (string)file_get_contents(__DIR__ . '/../web/assets/sitemap.css');
+        $text = static fn(string $text): string => '"' . addcslashes($text, "\"\\\n\r") . '"';
+
+        return strtr($css, [
+            '"INDEX"' => $text(Craft::t('quick-seo', 'Sitemaps of this website')),
+            '"PAGES"' => $text(Craft::t('quick-seo', 'Pages in this sitemap')),
+            '"HINT"' => $text(Craft::t('quick-seo', 'Search engines read this file to find the pages. The date is when a page last changed.')),
+        ]);
+    }
 
     /**
      * robots.txt for the host of a site.
@@ -232,18 +284,25 @@ class RootFiles extends Component
     }
 
     /**
+     * Opens an address of the install's own. It can lead on to another one, such as from http to https, but not to
+     * other hosts.
+     *
      * @return array{status: int, body: string}|null Null when the server didn't answer
      */
-    private function fetch(string $url): ?array
+    private function fetch(string $url, int $redirects = 3): ?array
     {
         try {
             $response = Compat::httpClient()->request('GET', $url, [
                 RequestOptions::HTTP_ERRORS => false,
-                RequestOptions::ALLOW_REDIRECTS => ['max' => 3],
+                RequestOptions::ALLOW_REDIRECTS => false,
                 RequestOptions::TIMEOUT => 15,
                 RequestOptions::CONNECT_TIMEOUT => 5,
                 RequestOptions::STREAM => true,
             ]);
+            $next = $response->getStatusCode() >= 300 && $response->getStatusCode() < 400 ? Probe::join($url, $response->getHeaderLine('Location')) : null;
+            if ($next !== null && $redirects > 0 && (new Probe(array_map(Hosts::name(...), Hosts::all())))->isOwn($next)) {
+                return $this->fetch($next, $redirects - 1);
+            }
             $body = '';
             while (!$response->getBody()->eof() && strlen($body) < self::MAX_BYTES) {
                 $body .= $response->getBody()->read(16384);

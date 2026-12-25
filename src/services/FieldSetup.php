@@ -20,13 +20,14 @@ class FieldSetup extends Component
     /**
      * Everything with pages whose layout can have the field.
      *
-     * @return array<string, array{label: string, hasField: bool}> By `entryType:` and so on with a UID
+     * @return array<string, array{label: string, hasField: bool, layoutId: int}> By `entryType:` and so on with a UID
      */
     public function places(): array
     {
         return array_map(static fn(array $place): array => [
             'label' => $place['label'],
             'hasField' => self::has($place['owner']->getFieldLayout()),
+            'layoutId' => (int)$place['owner']->getFieldLayout()?->id,
         ], $this->owners());
     }
 

@@ -25,31 +25,46 @@ class Scheduler extends Component
     private const LATE = 3600;
 
     /**
+     * What's done, by the name of each step. Each gives how many things it dealt with.
+     *
+     * @return array<string, callable(): int>
+     */
+    public function steps(): array
+    {
+        $plugin = Plugin::getInstance();
+
+        return [
+            'indexNow' => static fn(): int => $plugin->getIndexNow()->announceDue(),
+            'notFound' => static fn(): int => $plugin->getNotFound()->purge(),
+            'searchConsole' => static fn(): int => $plugin->getSearchConsole()->syncDue(),
+            'searchConsoleDays' => static fn(): int => $plugin->getSearchConsole()->purge(),
+            'indexMonitor' => static fn(): int => $plugin->getIndexMonitor()->queueDue(),
+            'audits' => static fn(): int => $plugin->getAudits()->queueDue(),
+            'alerts' => static fn(): int => $plugin->getAlerts()->check(),
+            'aiTraffic' => static fn(): int => $plugin->getAiTraffic()->purge(),
+            'activity' => static fn(): int => $plugin->getActivity()->purge(),
+            'suggestions' => static fn(): int => $plugin->getWriter()->purge(),
+        ];
+    }
+
+    /**
+     * @param string[]|null $only Names of steps, to do no others
      * @return array<string, int|string>|null What each step did, or its error; null when another run holds the lock
      */
-    public function run(): ?array
+    public function run(?array $only = null): ?array
     {
         $mutex = Craft::$app->getMutex();
         if (!$mutex->acquire(self::LOCK)) {
             return null;
         }
-        $plugin = Plugin::getInstance();
         $result = [];
         try {
-            State::set(self::STATE, time());
-            Craft::$app->getCache()->set(self::LOCK, true, self::LATE);
-            $steps = [
-                'indexNow' => static fn(): int => $plugin->getIndexNow()->announceDue(),
-                'notFound' => static fn(): int => $plugin->getNotFound()->purge(),
-                'searchConsole' => static fn(): int => $plugin->getSearchConsole()->syncDue(),
-                'searchConsoleDays' => static fn(): int => $plugin->getSearchConsole()->purge(),
-                'indexMonitor' => static fn(): int => $plugin->getIndexMonitor()->queueDue(),
-                'audits' => static fn(): int => $plugin->getAudits()->queueDue(),
-                'alerts' => static fn(): int => $plugin->getAlerts()->check(),
-                'aiTraffic' => static fn(): int => $plugin->getAiTraffic()->purge(),
-                'activity' => static fn(): int => $plugin->getActivity()->purge(),
-                'suggestions' => static fn(): int => $plugin->getWriter()->purge(),
-            ];
+            // The control panel catches up when all of it wasn't done for a while.
+            if ($only === null) {
+                State::set(self::STATE, time());
+                Craft::$app->getCache()->set(self::LOCK, true, self::LATE);
+            }
+            $steps = $only !== null ? array_intersect_key($this->steps(), array_flip($only)) : $this->steps();
             foreach ($steps as $name => $step) {
                 try {
                     $result[$name] = $step();

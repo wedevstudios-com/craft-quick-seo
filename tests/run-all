@@ -5,8 +5,10 @@
  * Runs the whole suite on every combination at once: Craft 5 and Craft 6, on PostgreSQL and MariaDB. Each has
  * its own database, config and storage folder. Prints each one's summary, and the output of any that fail.
  *
- * Usage: php tests/run-all [--with-checks] [pest options]
+ * Usage: php tests/run-all [--with-checks] [--parts=2] [pest options]
  * --with-checks adds the coding standard, both static analyses and the JavaScript tests (composer check).
+ * --parts=2 splits the tests of each combination in two that run at the same time, by how long each file took last
+ * time. The second part needs databases of its own, with “_2” after their names.
  */
 
 declare(strict_types=1);
@@ -15,12 +17,63 @@ $root = dirname(__DIR__);
 $craft6 = getenv('QS_CRAFT6_ROOT') ?: dirname($root, 2) . '/craft6';
 $options = array_slice($_SERVER['argv'], 1);
 $withChecks = in_array('--with-checks', $options, true);
-$options = array_values(array_diff($options, ['--with-checks']));
+$parts = 1;
+// Tests that are chosen by name aren't split.
+foreach ($options as $option) {
+    if (preg_match('/^--parts=(\d)$/', $option, $match)) {
+        $parts = max(1, (int)$match[1]);
+    }
+}
+$options = array_values(array_filter($options, static fn(string $option): bool => $option !== '--with-checks' && !str_starts_with($option, '--parts=')));
+if (preg_grep('/^--filter/', $options) !== []) {
+    $parts = 1;
+}
+
+/**
+ * A filter for the tests of each part. It isn't a list of files, because they use each other's helpers and so all have
+ * to be loaded. The test for deprecation warnings looks at what ran before it, so it's in all parts.
+ *
+ * @return array<int, string[]>
+ */
+function split(string $root, int $parts, string $timings): array
+{
+    if ($parts === 1) {
+        return [1 => []];
+    }
+    $seconds = [];
+    foreach (is_file($timings) ? (new SimpleXMLElement((string)file_get_contents($timings)))->xpath('//testsuite[@file]') : [] as $suite) {
+        $seconds[basename((string)$suite['file'])] = (float)$suite['time'];
+    }
+    $files = array_diff(array_map(basename(...), glob("$root/tests/Integration/*Test.php") ?: []), ['ZzNoDeprecationsTest.php']);
+    $weights = [];
+    foreach ($files as $file) {
+        $weights['Integration.' . basename($file, '.php')] = $seconds[$file] ?? 10.0;
+    }
+    arsort($weights);
+    $lists = array_fill(1, $parts, []);
+    $sums = array_fill(1, $parts, 0.0);
+    foreach ($weights as $file => $weight) {
+        $part = array_search(min($sums), $sums, true);
+        $lists[$part][] = $file;
+        $sums[$part] += $weight;
+    }
+    foreach ($lists as $part => $list) {
+        sort($list);
+        $names = [...$part === 1 ? ['Tests.Unit'] : [], ...$list, 'Integration.ZzNoDeprecationsTest'];
+        $lists[$part] = ['--filter=(' . implode('|', $names) . ')'];
+    }
+
+    return $lists;
+}
 
 $jobs = [];
 foreach (['Craft 5' => 'vendor/bin/pest', 'Craft 6' => 'tests/pest-craft6'] as $craft => $script) {
     foreach (['pgsql', 'mysql'] as $driver) {
-        $jobs["$craft, $driver"] = [[PHP_BINARY, $script, '--colors=never', ...$options], ['QS_TEST_DB' => $driver]];
+        $timings = "$root/.test-runs/times-" . basename($script) . "-$driver";
+        foreach (split($root, $parts, "$timings.xml") as $part => $filter) {
+            $name = "$craft, $driver" . ($parts > 1 ? " $part" : '');
+            $jobs[$name] = [[PHP_BINARY, $script, '--colors=never', "--log-junit=$timings-$part.xml", ...$options, ...$filter], ['QS_TEST_DB' => $driver, 'QS_TEST_PART' => (string)$part]];
+        }
     }
 }
 if ($withChecks) {
@@ -49,7 +102,16 @@ foreach ($running as $name => [$process, $log]) {
         echo "\n===== $name =====\n", trim($output), "\n\n";
     }
     preg_match_all('/^\s*((?:Tests:|OK \(|# tests |# pass ).*)$/m', $output, $summary);
-    printf("%-17s %s  %s\n", $name, $exitCode === 0 ? 'passed' : 'FAILED', implode(' ', array_map('trim', $summary[1])));
+    printf("%-19s %s  %s\n", $name, $exitCode === 0 ? 'passed' : 'FAILED', implode(' ', array_map('trim', $summary[1])));
+}
+
+// How long each file took, for the next split.
+foreach ($options === [] ? glob("$root/.test-runs/times-*-1.xml") ?: [] : [] as $first) {
+    $all = '';
+    foreach (glob(substr($first, 0, -5) . '?.xml') ?: [] as $file) {
+        $all .= preg_replace('/^<\?xml.*\?>/', '', (string)file_get_contents($file));
+    }
+    file_put_contents(substr($first, 0, -6) . '.xml', "<all>$all</all>");
 }
 
 exit($failed ? 1 : 0);

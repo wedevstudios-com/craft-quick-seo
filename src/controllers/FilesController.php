@@ -21,54 +21,11 @@ class FilesController extends Controller
 
     public $enableCsrfValidation = false;
 
-    public function actionIndex(): Response
+    public function actionShow(string $name): Response
     {
-        return $this->file(Plugin::getInstance()->getSettings()->sitemap ? Plugin::getInstance()->getSitemaps()->index($this->site()) : null, 'application/xml');
-    }
+        $file = Plugin::getInstance()->getRootFiles()->get($this->site(), $name);
 
-    public function actionSitemap(string $name): Response
-    {
-        return $this->file(Plugin::getInstance()->getSettings()->sitemap ? Plugin::getInstance()->getSitemaps()->file($this->site(), $name) : null, 'application/xml');
-    }
-
-    /**
-     * What makes a sitemap readable in a browser.
-     */
-    public function actionStyles(): Response
-    {
-        $css = (string)file_get_contents(__DIR__ . '/../web/assets/sitemap.css');
-        $text = static fn(string $text): string => '"' . addcslashes($text, "\"\\\n\r") . '"';
-
-        return $this->file(strtr($css, [
-            '"INDEX"' => $text(Craft::t('quick-seo', 'Sitemaps of this website')),
-            '"PAGES"' => $text(Craft::t('quick-seo', 'Pages in this sitemap')),
-            '"HINT"' => $text(Craft::t('quick-seo', 'Search engines read this file to find the pages. The date is when a page last changed.')),
-        ]), 'text/css');
-    }
-
-    public function actionRobots(): Response
-    {
-        return $this->file(Plugin::getInstance()->getSettings()->robotsTxt ? Plugin::getInstance()->getRootFiles()->robots($this->site()) : null);
-    }
-
-    public function actionAds(): Response
-    {
-        return $this->file(Plugin::getInstance()->getRootFiles()->ads($this->site()));
-    }
-
-    public function actionSecurity(): Response
-    {
-        return $this->file(Plugin::getInstance()->getRootFiles()->security($this->site()));
-    }
-
-    public function actionIndexNowKey(): Response
-    {
-        return $this->file(Plugin::getInstance()->getSettings()->indexNow ? Plugin::getInstance()->getIndexNow()->key() : null);
-    }
-
-    public function actionLlms(): Response
-    {
-        return $this->file(Plugin::getInstance()->getLlmsTxt()->text($this->site()), 'text/markdown');
+        return $this->file($file['text'] ?? null, $file['type'] ?? '');
     }
 
     /**

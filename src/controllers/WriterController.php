@@ -254,9 +254,4 @@ class WriterController extends BaseCpController
     {
         return Plugin::getInstance()->getWriter();
     }
-
-    private function user(): User
-    {
-        return Craft::$app->getUser()->getIdentity() ?? throw new ForbiddenHttpException();
-    }
 }

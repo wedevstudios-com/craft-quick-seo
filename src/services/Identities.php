@@ -35,6 +35,14 @@ class Identities extends Component
         return SiteIdentity::from($data);
     }
 
+    /**
+     * What a site shows of its identity: the site's own name counts when no other was set.
+     */
+    public function shown(int $siteId): SiteIdentity
+    {
+        return SiteIdentity::from(['name' => Plugin::getInstance()->getPlaceholders()->siteName($siteId)] + $this->get($siteId)->toArray());
+    }
+
     public function save(int $siteId, SiteIdentity $identity): void
     {
         $before = $this->get($siteId);

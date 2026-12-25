@@ -407,8 +407,9 @@ final class SeedProject
 
     /**
      * @param array<string, mixed> $values
+     * @param array<string, mixed> $attributes
      */
-    public static function newEntry(string $section, string $type, string $title, string $slug, array $values = [], ?Entry $parent = null): Entry
+    public static function newEntry(string $section, string $type, string $title, string $slug, array $values = [], ?Entry $parent = null, array $attributes = []): Entry
     {
         $entry = new Entry();
         $entry->sectionId = Craft::$app->getEntries()->getSectionByHandle($section)->id;
@@ -421,6 +422,7 @@ final class SeedProject
             $entry->setParentId($parent->id);
         }
         $entry->setFieldValues($values);
+        Craft::configure($entry, $attributes);
         self::save($entry);
 
         return $entry;

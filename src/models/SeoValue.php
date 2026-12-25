@@ -154,10 +154,11 @@ final class SeoValue implements JsonSerializable
      */
     private static function keywords(mixed $value): array
     {
-        $value = is_string($value) ? (preg_split('/[,\n]/', $value) ?: []) : $value;
+        // A comma ends a keyword, however they come.
+        $value = preg_split('/[,\n]/', is_array($value) ? implode("\n", array_filter($value, is_scalar(...))) : (is_string($value) ? $value : '')) ?: [];
         $keywords = [];
-        foreach (is_array($value) ? $value : [] as $keyword) {
-            $keyword = is_scalar($keyword) ? Text::clean((string)$keyword, 100) : '';
+        foreach ($value as $keyword) {
+            $keyword = Text::clean($keyword, 100);
             if ($keyword !== '') {
                 $keywords[mb_strtolower($keyword)] ??= $keyword;
             }

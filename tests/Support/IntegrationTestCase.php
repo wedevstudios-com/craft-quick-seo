@@ -3,6 +3,7 @@
 namespace wedevstudios\quickseo\tests\Support;
 
 use Craft;
+use craft\db\Query;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
 use RuntimeException;
@@ -19,6 +20,9 @@ use yii\db\Transaction;
  */
 abstract class IntegrationTestCase extends TestCase
 {
+    private const SETTINGS = 'plugins.quick-seo.settings';
+
+    private mixed $storedSettings = null;
     private ?Transaction $transaction = null;
 
     /** The plugin's project config before the test. Craft keeps changes in memory, where no rollback reaches. */
@@ -27,10 +31,14 @@ abstract class IntegrationTestCase extends TestCase
     /** @var array<string, mixed> The plugin's settings before the test, which has the same model as all others */
     private array $settings = [];
 
+    /** Whether the test changes field layouts, which Craft remembers after they're rolled back */
+    public bool $changesLayouts = false;
+
     public static function setUpBeforeClass(): void
     {
         parent::setUpBeforeClass();
         CraftApp::boot();
+        OtherPluginData::createTables();
     }
 
     protected function setUp(): void
@@ -40,6 +48,7 @@ abstract class IntegrationTestCase extends TestCase
         $this->transaction = Craft::$app->getDb()->beginTransaction();
         $this->config = Craft::$app->getProjectConfig()->get(Plugin::PROJECT_CONFIG_PATH);
         $this->settings = Plugin::getInstance()->getSettings()->getAttributes();
+        $this->storedSettings = Craft::$app->getProjectConfig()->get(self::SETTINGS);
         self::stayOffline();
     }
 
@@ -60,10 +69,19 @@ abstract class IntegrationTestCase extends TestCase
         if (Craft::$app->getProjectConfig()->get(Plugin::PROJECT_CONFIG_PATH) !== $this->config) {
             Craft::$app->getProjectConfig()->set(Plugin::PROJECT_CONFIG_PATH, $this->config);
         }
+        if (Craft::$app->getProjectConfig()->get(self::SETTINGS) !== $this->storedSettings) {
+            Craft::$app->getProjectConfig()->set(self::SETTINGS, $this->storedSettings);
+        }
         if ($this->transaction !== null && $this->transaction->getIsActive()) {
             $this->transaction->rollBack();
         }
         $this->transaction = null;
+        // Craft remembers the version of a config that was rolled back, and then takes its own for out of date.
+        $info = CraftApp::isCraft6() ? \CraftCms\Cms\Shared\Models\Info::fetch() : Craft::$app->getInfo();
+        $info->configVersion = (string)(new Query())->select(['configVersion'])->from(['{{%info}}'])->scalar();
+        if ($this->changesLayouts) {
+            OtherPluginData::refresh();
+        }
         foreach ($this->settings as $name => $value) {
             Plugin::getInstance()->getSettings()->$name = $value;
         }

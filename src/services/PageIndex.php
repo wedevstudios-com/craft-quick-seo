@@ -144,6 +144,9 @@ class PageIndex extends Component
      */
     private function hide(ElementInterface $element): void
     {
+        if (!PublicPages::isLive($element)) {
+            $this->hideBelow($element);
+        }
         $where = ['elementId' => $element->id, 'siteId' => $element->siteId, 'inSitemap' => true];
         $row = (new Query())->select(['source', 'uri'])->from(Table::PAGES)->where($where)->one();
         if (!$row) {
@@ -156,6 +159,108 @@ class PageIndex extends Component
         if (!$isListed || $row['uri'] !== $element->uri) {
             Plugin::getInstance()->getSitemaps()->invalidate([[(int)$element->siteId, (string)$row['source']]]);
         }
+    }
+
+    /**
+     * Takes the pages of entries in an element's fields off the sitemaps with it.
+     */
+    private function hideBelow(ElementInterface $element): void
+    {
+        foreach (array_chunk(self::idsBelow([(int)$element->id]), self::STEP) as $ids) {
+            $where = ['elementId' => $ids, 'siteId' => $element->siteId, 'inSitemap' => true];
+            $source = (new Query())->select(['source'])->from(Table::PAGES)->where($where)->scalar();
+            if ($source) {
+                Db::update(Table::PAGES, ['inSitemap' => false], $where);
+                Plugin::getInstance()->getSitemaps()->invalidate([[(int)$element->siteId, (string)$source]]);
+            }
+        }
+    }
+
+    /**
+     * The entries in the fields of elements, in the fields of those and so on.
+     *
+     * @param int[] $ids
+     * @return int[]
+     */
+    private static function idsBelow(array $ids): array
+    {
+        $below = [];
+        while ($ids !== []) {
+            $next = [];
+            foreach (array_chunk($ids, self::STEP) as $chunk) {
+                array_push($next, ...(new Query())
+                    ->select(['o.elementId'])
+                    ->distinct()
+                    ->from(['o' => CraftTable::ELEMENTS_OWNERS])
+                    ->innerJoin(['e' => CraftTable::ELEMENTS], '[[e.id]] = [[o.elementId]]')
+                    ->where(['o.ownerId' => $chunk, 'e.draftId' => null, 'e.revisionId' => null, 'e.dateDeleted' => null])
+                    ->column());
+            }
+            $ids = array_values(array_diff(array_unique(array_map(intval(...), $next)), $below));
+            array_push($below, ...$ids);
+        }
+
+        return $below;
+    }
+
+    /**
+     * The pages below some elements whose rows no longer say when they're there, because that depends on the
+     * elements they're part of.
+     *
+     * @param int[] $ids
+     * @return array<class-string<ElementInterface>, int[]>
+     */
+    private function outdatedBelow(array $ids): array
+    {
+        $outdated = [];
+        foreach (array_chunk(self::idsBelow($ids), self::STEP) as $chunk) {
+            $types = (new Query())
+                ->select(['e.id', 'e.type'])
+                ->distinct()
+                ->from(['e' => CraftTable::ELEMENTS])
+                ->innerJoin(['s' => CraftTable::ELEMENTS_SITES], '[[s.elementId]] = [[e.id]]')
+                ->where(['e.id' => $chunk])
+                ->andWhere(['not', ['s.uri' => null]])
+                ->pairs();
+            if ($types === []) {
+                continue;
+            }
+            $rows = [];
+            foreach ((new Query())->select(['elementId', 'siteId', 'liveFrom', 'liveUntil', 'inSitemap', 'noindex', 'isCopy'])->from(Table::PAGES)->where(['elementId' => array_keys($types)])->all() as $row) {
+                $rows["{$row['elementId']}:{$row['siteId']}"] = $row;
+            }
+            foreach (array_unique($types) as $type) {
+                foreach (is_subclass_of($type, ElementInterface::class) ? $type::find()->id(array_keys($types, $type, true))->siteId('*')->status(null)->all() : [] as $element) {
+                    $row = $rows["$element->id:$element->siteId"] ?? null;
+                    $isRight = $this->isPage($element)
+                        ? $row !== null && [$row['liveFrom'], $row['liveUntil']] === self::liveDates($element) && ($row['inSitemap'] || $row['noindex'] || $row['isCopy'])
+                        : $row === null;
+                    if (!$isRight) {
+                        $outdated[$type][(int)$element->id] = (int)$element->id;
+                    }
+                }
+            }
+        }
+
+        return array_map(array_values(...), $outdated);
+    }
+
+    /**
+     * When a page is there: while it and everything it's part of are.
+     *
+     * @return array{?string, ?string}
+     */
+    private static function liveDates(ElementInterface $element): array
+    {
+        $from = $until = [];
+        foreach (PublicPages::chain($element) as $part) {
+            $from[] = Db::prepareDateForDb($part->postDate ?? null);
+            $until[] = Db::prepareDateForDb($part->expiryDate ?? null);
+        }
+        $from = array_filter($from);
+        $until = array_filter($until);
+
+        return [$from !== [] ? max($from) : null, $until !== [] ? min($until) : null];
     }
 
     /**
@@ -175,9 +280,10 @@ class PageIndex extends Component
      *
      * @param class-string<ElementInterface> $type
      * @param int[] $ids
+     * @param bool $withBelow Whether to look at the pages of entries in their fields too
      * @return string[] The addresses where search engines would find something new, changed or gone
      */
-    public function update(string $type, array $ids): array
+    public function update(string $type, array $ids, bool $withBelow = true): array
     {
         if (!class_exists($type)) {
             return [];
@@ -218,6 +324,9 @@ class PageIndex extends Component
         }
         $this->rows = [];
         Plugin::getInstance()->getSitemaps()->invalidate(array_values($places));
+        foreach ($withBelow ? $this->outdatedBelow($ids) : [] as $belowType => $below) {
+            array_push($urls, ...$this->update($belowType, $below, false));
+        }
 
         return array_values(array_unique($urls));
     }
@@ -293,7 +402,7 @@ class PageIndex extends Component
             $types[$row['type']][] = $last = (int)$row['id'];
         }
         foreach ($types as $type => $ids) {
-            $this->update($type, $ids);
+            $this->update($type, $ids, false);
         }
 
         return [$last, array_sum(array_map(count(...), $types))];
@@ -407,7 +516,8 @@ class PageIndex extends Component
         }
         if (class_exists(\craft\commerce\Plugin::class) && Craft::$app->getPlugins()->isPluginEnabled('commerce')) {
             foreach (\craft\commerce\Plugin::getInstance()->getProductTypes()->getAllProductTypes() as $type) {
-                if ($user->can("commerce-editProductType:$type->uid")) {
+                // Commerce had one permission for seeing and editing products before it split them.
+                if ($user->can("commerce-viewProductType:$type->uid") || $user->can("commerce-editProductType:$type->uid")) {
                     $sources[] = "productType:$type->uid";
                 }
             }
@@ -438,15 +548,20 @@ class PageIndex extends Component
     }
 
     /**
-     * Whether an element has a page of its own that isn't switched off.
+     * Whether an element has a page of its own that isn't switched off, by itself or with what it's part of.
      */
     private function isPage(ElementInterface $element): bool
     {
-        return (string)$element->uri !== ''
-            && !ElementHelper::isDraftOrRevision($element)
-            && $element->enabled
-            && $element->getEnabledForSite()
-            && $element->getUrl() !== null;
+        if ((string)$element->uri === '' || $element->getUrl() === null) {
+            return false;
+        }
+        foreach (PublicPages::chain($element) as $part) {
+            if ($part === null || $part->dateDeleted !== null || $part->getIsDraft() || $part->getIsRevision() || !$part->enabled || !$part->getEnabledForSite()) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -461,6 +576,7 @@ class PageIndex extends Component
         $video = Plugin::getInstance()->getSitemaps()->videoOf($element);
         // A page that waited for its day is new on that day, whenever it was written.
         $changed = max($element->dateUpdated, $element->postDate ?? $element->dateUpdated);
+        [$liveFrom, $liveUntil] = self::liveDates($element);
 
         return [
             'elementType' => $element::class,
@@ -476,8 +592,8 @@ class PageIndex extends Component
             'uri' => (string)$element->uri,
             'lastmod' => (string)Db::prepareDateForDb($changed),
             'video' => $video !== null ? Json::encode($video) : null,
-            'liveFrom' => Db::prepareDateForDb($element->postDate ?? null),
-            'liveUntil' => Db::prepareDateForDb($element->expiryDate ?? null),
+            'liveFrom' => $liveFrom,
+            'liveUntil' => $liveUntil,
             'score' => $report->score(),
             'readability' => $report->ease,
             'issues' => implode(' ', $report->problems()),

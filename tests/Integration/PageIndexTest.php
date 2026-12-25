@@ -1,5 +1,6 @@
 <?php
 
+use craft\db\Query;
 use craft\elements\Entry;
 use craft\helpers\Db;
 use wedevstudios\quickseo\db\Table;
@@ -96,6 +97,32 @@ it('leaves out pages nobody can open', function() {
     indexAll();
 
     expect(found([]))->not->toContain('Team', 'History', 'Spring launch')->toContain('About us');
+});
+
+it('leaves out chapters of a page that nobody can open, until it’s back', function() {
+    $rows = static fn(): array => (new Query())->select(['uri', 'liveFrom', 'liveUntil', 'inSitemap'])->from(Table::PAGES)
+        ->where(['elementId' => [SeedProject::element('chapter1')->id, SeedProject::element('chapter2')->id], 'siteId' => SeedProject::siteId('default')])->indexBy('uri')->all();
+    expect(array_column($rows(), 'inSitemap'))->toEqual([true, true]);
+
+    $about = SeedProject::element('about');
+    $about->enabled = false;
+    SeedProject::save($about);
+    // At once in the sitemap, and in the lists after the job.
+    expect(array_filter(array_column($rows(), 'inSitemap')))->toBe([]);
+    pageIndex()->update(Entry::class, [$about->id]);
+    expect($rows())->toBe([]);
+
+    $about->enabled = true;
+    $about->expiryDate = new DateTime('+1 day');
+    SeedProject::save($about);
+    pageIndex()->update(Entry::class, [$about->id]);
+    expect(array_column($rows(), 'inSitemap'))->toEqual([true, true])
+        ->and(array_unique(array_column($rows(), 'liveUntil')))->toBe([Db::prepareDateForDb($about->expiryDate)]);
+
+    // Another look has nothing to write.
+    $before = $rows();
+    pageIndex()->update(Entry::class, [$about->id]);
+    expect($rows())->toBe($before);
 });
 
 it('only counts pages of the sections someone may see', function() {

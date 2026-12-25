@@ -63,6 +63,7 @@ use wedevstudios\quickseo\services\FieldSetup;
 use wedevstudios\quickseo\services\Google;
 use wedevstudios\quickseo\services\Head;
 use wedevstudios\quickseo\services\Identities;
+use wedevstudios\quickseo\services\Imports;
 use wedevstudios\quickseo\services\IndexMonitor;
 use wedevstudios\quickseo\services\IndexNow;
 use wedevstudios\quickseo\services\Inspector;
@@ -73,6 +74,7 @@ use wedevstudios\quickseo\services\MarkdownViews;
 use wedevstudios\quickseo\services\NotFound;
 use wedevstudios\quickseo\services\Overview;
 use wedevstudios\quickseo\services\PageEditor;
+use wedevstudios\quickseo\services\PageFiles;
 use wedevstudios\quickseo\services\PageIndex;
 use wedevstudios\quickseo\services\PageMoves;
 use wedevstudios\quickseo\services\Pages;
@@ -129,6 +131,8 @@ class Plugin extends BasePlugin
                 'assistants' => Assistants::class,
                 'auditIssues' => AuditIssues::class,
                 'audits' => Audits::class,
+                'imports' => Imports::class,
+                'pageFiles' => PageFiles::class,
                 'breadcrumbs' => Breadcrumbs::class,
                 'caches' => Caches::class,
                 'content' => Content::class,
@@ -371,6 +375,16 @@ class Plugin extends BasePlugin
     public function getSitemaps(): Sitemaps
     {
         return $this->get('sitemaps');
+    }
+
+    public function getImports(): Imports
+    {
+        return $this->get('imports');
+    }
+
+    public function getPageFiles(): PageFiles
+    {
+        return $this->get('pageFiles');
     }
 
     public function getWriter(): Writer
@@ -658,33 +672,33 @@ class Plugin extends BasePlugin
     private function siteRules(): array
     {
         $settings = $this->getSettings();
-        $rules = [];
+        $rules = $files = [];
         if ($settings->sitemap) {
-            $rules['sitemap.xml'] = 'quick-seo/files/index';
-            $rules['<name:' . Sitemaps::NAME . '>.xml'] = 'quick-seo/files/sitemap';
-            $rules['sitemap.css'] = 'quick-seo/files/styles';
+            $files[] = 'sitemap\.(?:xml|css)';
+            $files[] = Sitemaps::NAME . '\.xml';
         }
         if ($settings->robotsTxt) {
-            $rules['robots.txt'] = 'quick-seo/files/robots';
+            $files[] = 'robots\.txt';
         }
         if ($settings->llmsTxt) {
-            $rules['llms.txt'] = 'quick-seo/files/llms';
+            $files[] = 'llms\.txt';
         }
         if ($settings->apiCatalog) {
             $rules['.well-known/api-catalog'] = 'quick-seo/files/api-catalog';
         }
         if ($settings->indexNow) {
-            $rules[$this->getIndexNow()->key() . '.txt'] = 'quick-seo/files/index-now-key';
+            $files[] = $this->getIndexNow()->key() . '\.txt';
         }
         $site = Craft::$app->getSites()->getCurrentSite();
         if ($this->getRootFiles()->text($site, 'adsTxt') !== null) {
-            $rules['ads.txt'] = 'quick-seo/files/ads';
+            $files[] = 'ads\.txt';
         }
         if ($this->getRootFiles()->text($site, 'securityTxt') !== null) {
-            $rules['.well-known/security.txt'] = $rules['security.txt'] = 'quick-seo/files/security';
+            $files[] = 'security\.txt';
+            $rules['.well-known/<name:security\.txt>'] = 'quick-seo/files/show';
         }
 
-        return $rules;
+        return $rules + array_fill_keys(array_map(static fn(string $file): string => "<name:$file>", $files), 'quick-seo/files/show');
     }
 
     private function registerCpRoutes(): void
@@ -696,6 +710,7 @@ class Plugin extends BasePlugin
                 $event->rules['quick-seo'] = 'quick-seo/overview/index';
                 $event->rules['quick-seo/content'] = 'quick-seo/content/index';
                 $event->rules['quick-seo/content/suggestions'] = 'quick-seo/writer/index';
+                $event->rules['quick-seo/content/files'] = 'quick-seo/page-files/index';
                 $event->rules['quick-seo/activity'] = 'quick-seo/activity/index';
                 $event->rules['quick-seo/ai-search'] = 'quick-seo/ai-search/index';
                 $event->rules['quick-seo/search-console'] = 'quick-seo/search-console/index';
@@ -717,6 +732,7 @@ class Plugin extends BasePlugin
                 $event->rules['quick-seo/settings/files'] = 'quick-seo/settings/files';
                 $event->rules['quick-seo/settings/ai'] = 'quick-seo/settings/ai';
                 $event->rules['quick-seo/settings/google'] = 'quick-seo/google/index';
+                $event->rules['quick-seo/settings/import'] = 'quick-seo/import/index';
                 $event->rules['quick-seo/settings/google/callback'] = 'quick-seo/google/callback';
                 $event->rules['quick-seo/settings/<section:sitemaps|redirects|indexnow|audit|alerts|assistants>'] = 'quick-seo/settings/index';
             }

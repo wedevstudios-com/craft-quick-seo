@@ -7,6 +7,7 @@ use wedevstudios\quickseo\helpers\RobotsTxt;
 use wedevstudios\quickseo\models\Settings;
 use wedevstudios\quickseo\Plugin;
 use wedevstudios\quickseo\services\RootFiles;
+use wedevstudios\quickseo\tests\Support\FakeWeb;
 use wedevstudios\quickseo\tests\Support\SeedProject;
 use wedevstudios\quickseo\tests\Support\Web;
 
@@ -120,6 +121,23 @@ it('notices when crawlers get something else', function(Response $robots, Respon
         'another sitemap' => [new Response(200, [], $good), new Response(200, [], '<urlset/>'), null, 'Something else answers'],
     ];
 });
+
+it('goes where a file has moved to, but never to another host', function(string $target, array $asked) {
+    $web = Compat::$httpHandler = new FakeWeb();
+    $web->answers = [
+        'https://test.example.test/robots.txt' => new Response(301, ['Location' => $target]),
+        'https://uk.example.test/robots.txt' => new Response(200, [], "User-agent: *\nDisallow: /"),
+        'http://169.254.169.254/latest' => new Response(200, [], 'secret'),
+    ];
+    Plugin::getInstance()->getSettings()->sitemap = false;
+    rootFiles()->check(siteOf());
+    expect($web->log)->toBe(array_map(static fn(string $url): string => "GET $url", $asked));
+})->with([
+    'another site here' => ['https://uk.example.test/robots.txt', ['https://test.example.test/robots.txt', 'https://uk.example.test/robots.txt']],
+    'elsewhere' => ['https://example.com/robots.txt', ['https://test.example.test/robots.txt']],
+    'the server’s own network' => ['http://169.254.169.254/latest', ['https://test.example.test/robots.txt']],
+    'round in circles' => ['/robots.txt', array_fill(0, 4, 'https://test.example.test/robots.txt')],
+]);
 
 it('serves the files at the root of a host', function() {
     $this->withoutTransaction();

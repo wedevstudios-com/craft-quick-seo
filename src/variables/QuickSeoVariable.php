@@ -2,10 +2,12 @@
 
 namespace wedevstudios\quickseo\variables;
 
+use Craft;
 use craft\base\ElementInterface;
 use craft\helpers\Template;
 use Twig\Markup;
 use wedevstudios\quickseo\models\PageSeo;
+use wedevstudios\quickseo\models\SiteIdentity;
 use wedevstudios\quickseo\Plugin;
 
 /**
@@ -55,5 +57,19 @@ class QuickSeoVariable
         return $element !== null
             ? $plugin->getHead()->forOutput($plugin->getPages()->forElement($element))
             : $plugin->getCurrentPage()->seo();
+    }
+
+    /**
+     * Who the site belongs to: name, address, opening hours, profiles and so on, as set in the control panel. So a
+     * footer and the structured data say the same.
+     *
+     * @param string|null $site A site's handle; this site when it's left out
+     */
+    public function identity(?string $site = null): ?SiteIdentity
+    {
+        $sites = Craft::$app->getSites();
+        $found = $site !== null ? $sites->getSiteByHandle($site) : $sites->getCurrentSite();
+
+        return $found !== null ? Plugin::getInstance()->getIdentities()->shown((int)$found->id) : null;
     }
 }

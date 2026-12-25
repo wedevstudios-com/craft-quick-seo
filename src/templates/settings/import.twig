@@ -1,0 +1,62 @@
+{# What other plugins have stored on this site, to take over. #}
+{% import '_includes/forms.twig' as forms %}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
+
+<div class="qs qs-screen qs-settings qs-content">
+  {% if sources %}
+    <p class="qs-intro">{{ 'Take over what other plugins have stored on this site. A check first shows what would happen. Their own data stays as it is.'|t('quick-seo') }}</p>
+  {% else %}
+    {{ ui.note('info', 'There’s no data of SEOmatic or Retour on this site.'|t('quick-seo')) }}
+  {% endif %}
+
+  {% for kind, source in sources %}
+    <section class="qs-panel" aria-labelledby="{{ kind }}-heading">
+      <h2 id="{{ kind }}-heading">{{ source.name }}</h2>
+      <p>{{ 'Imports: {parts}.'|t('quick-seo', {parts: source.parts|join(', ')}) }}</p>
+      {% if source.withoutField %}
+        {{ ui.note('warn', 'Some kinds of pages have the field of {name}, but not the SEO field: {places}. Add it, or what editors have typed there can’t be imported.'|t('quick-seo', {name: source.name, places: source.withoutField|join(', ')})) }}
+        {% if readOnly %}
+          <p class="qs-help">{{ 'Fields can’t be added on this environment. Add it where you develop the site, and deploy it.'|t('quick-seo') }}</p>
+        {% else %}
+          <form method="post">
+            {{ csrfInput() }}
+            {{ actionInput('quick-seo/import/add-field') }}
+            <p><button type="submit" class="btn">{{ 'Add the SEO field'|t('quick-seo') }}</button></p>
+          </form>
+        {% endif %}
+      {% endif %}
+      <quick-seo-import data-config="{{ {
+        kind: kind,
+        controller: 'quick-seo/import',
+        isRunning: source.state.isRunning,
+        strings: {failed: 'That didn’t work. Try again.'|t('quick-seo')},
+      }|json_encode }}">
+        <form data-check>
+          {{ forms.checkboxField({
+            label: 'Replace what’s set here already'|t('quick-seo'),
+            instructions: 'Otherwise only what’s missing here is taken over.'|t('quick-seo'),
+            id: "#{kind}-replace",
+            name: 'replace',
+            value: 1,
+          }) }}
+          <p><button type="submit" class="btn{% if not source.state.html and not source.state.isRunning %} submit{% endif %}">{{ 'Check'|t('quick-seo') }}</button></p>
+        </form>
+        {% include 'quick-seo/import/_run.twig' with {id: kind, name: source.name, state: source.state} %}
+      </quick-seo-import>
+      {% if withTags[kind] is defined %}
+        {{ ui.note('warn', '{name} adds tags to your pages by itself. Switch it off once everything is here, or search engines find everything twice.'|t('quick-seo', {name: source.name})) }}
+      {% endif %}
+    </section>
+    <hr>
+  {% endfor %}
+
+  <section class="qs-panel" aria-labelledby="files-heading">
+    <h2 id="files-heading">{{ 'From a file'|t('quick-seo') }}</h2>
+    <p>{{ 'Data from other plugins and tools can come as a CSV file.'|t('quick-seo') }}</p>
+    <p>
+      <a class="btn" href="{{ cpUrl('quick-seo/content/files') }}">{{ 'SEO fields'|t('quick-seo') }}</a>
+      <a class="btn" href="{{ cpUrl('quick-seo/redirects/files') }}">{{ 'Redirects'|t('quick-seo') }}</a>
+    </p>
+  </section>
+</div>

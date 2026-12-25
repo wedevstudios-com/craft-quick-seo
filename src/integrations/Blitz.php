@@ -5,12 +5,16 @@ namespace wedevstudios\quickseo\integrations;
 use Craft;
 use craft\events\CancelableEvent;
 use putyourlightson\blitz\Blitz as BlitzPlugin;
+use putyourlightson\blitz\models\SiteUriModel;
 use putyourlightson\blitz\services\CacheRequestService;
+use wedevstudios\quickseo\events\RedirectsEvent;
 use wedevstudios\quickseo\fields\SeoField;
 use wedevstudios\quickseo\models\PageSeo;
+use wedevstudios\quickseo\models\Redirect;
 use wedevstudios\quickseo\Plugin;
 use wedevstudios\quickseo\services\Caches;
 use wedevstudios\quickseo\services\CurrentPage;
+use wedevstudios\quickseo\services\Redirects;
 use yii\base\Event;
 
 /**
@@ -37,6 +41,8 @@ final class Blitz
                 self::plugin()?->refreshCache->refreshAll();
             });
         });
+        // A redirect for an address that has a page is never asked for while the page's file is there.
+        Event::on(Redirects::class, Redirects::EVENT_AFTER_CHANGE, static fn(RedirectsEvent $event) => self::clear($event->redirects));
         // Its cache has one answer for each address: the page as HTML.
         Event::on(CacheRequestService::class, CacheRequestService::EVENT_IS_CACHEABLE_REQUEST, static function(CancelableEvent $event): void {
             $event->isValid = $event->isValid && !Plugin::getInstance()->getMarkdownViews()->isWanted();
@@ -67,6 +73,27 @@ final class Blitz
             if ($crumb['id'] !== null) {
                 $data->addElementId($crumb['id'], $page->siteId);
             }
+        }
+    }
+
+    /**
+     * Drops the pages that redirects now stand in for, whatever Blitz's refresh mode is. For prefixes and patterns all
+     * pages are refreshed anyway.
+     *
+     * @param Redirect[] $redirects
+     */
+    private static function clear(array $redirects): void
+    {
+        $pages = [];
+        foreach ($redirects as $redirect) {
+            if ($redirect->early && $redirect->matchType === Redirect::EXACT) {
+                foreach ($redirect->siteId !== null ? [$redirect->siteId] : Craft::$app->getSites()->getAllSiteIds() as $siteId) {
+                    $pages[] = new SiteUriModel(['siteId' => $siteId, 'uri' => ltrim($redirect->source, '/')]);
+                }
+            }
+        }
+        if ($pages !== []) {
+            self::plugin()?->refreshCache->refreshSiteUris($pages, [], true);
         }
     }
 

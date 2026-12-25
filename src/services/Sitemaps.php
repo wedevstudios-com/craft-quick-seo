@@ -15,9 +15,11 @@ use craft\web\View;
 use DateInterval;
 use DateTime;
 use DateTimeImmutable;
+use DateTimeZone;
 use Throwable;
 use wedevstudios\quickseo\db\Table;
 use wedevstudios\quickseo\elements\Asset;
+use wedevstudios\quickseo\events\RegisterSitemapPagesEvent;
 use wedevstudios\quickseo\fields\SeoField;
 use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\Hosts;
@@ -41,6 +43,9 @@ use wedevstudios\quickseo\sitemap\Xml;
  */
 class Sitemaps extends Component
 {
+    /** For pages that no element stands for. */
+    public const EVENT_REGISTER_PAGES = 'registerPages';
+
     /** Search engines take 50,000, but smaller files are quicker to make and to fetch again. */
     public const PER_FILE = 2000;
 
@@ -155,6 +160,16 @@ class Sitemaps extends Component
             fn(): array => [$make(), $this->lifetime($site)],
             [self::tag("site:$site->id")],
         );
+    }
+
+    /**
+     * Makes what's being cached with a host's files in it as short-lived as they are.
+     */
+    public function dependOn(Site $site): void
+    {
+        foreach (Hosts::sites($site) as $other) {
+            Compat::dependOn([Caches::TAG, self::IMAGES_TAG, self::tag("site:$other->id")], new DateTime("+{$this->lifetime($other)} seconds"));
+        }
     }
 
     /**
@@ -555,24 +570,32 @@ class Sitemaps extends Component
     }
 
     /**
-     * Pages without an element: those the settings add, and a home page that's only a template.
+     * Pages without an element: those the settings and modules add, and a home page that's only a template.
      *
-     * @return array<int, array{loc: string, lastmod: null}>
+     * @return array<int, array{loc: string, lastmod: ?string}>
      */
     private function otherPages(Site $site): array
     {
         $urls = [];
         $hasHome = (new Query())->from(CraftTable::ELEMENTS_SITES)->where(['siteId' => $site->id, 'uri' => Element::HOMEPAGE_URI])->exists();
         if (!$hasHome && Compat::view()->doesTemplateExist('index', View::TEMPLATE_MODE_SITE)) {
-            $urls[] = Urls::page('', (int)$site->id);
+            $urls[Urls::page('', (int)$site->id)] = null;
         }
         foreach (Plugin::getInstance()->getSettings()->sitemapPages as $page) {
             if (in_array($page['site'], ['', $site->uid], true)) {
-                $urls[] = Urls::page(trim($page['path'], '/'), (int)$site->id);
+                $urls[Urls::page(trim($page['path'], '/'), (int)$site->id)] = null;
+            }
+        }
+        if ($this->hasEventHandlers(self::EVENT_REGISTER_PAGES)) {
+            $event = new RegisterSitemapPagesEvent(['site' => $site]);
+            $this->trigger(self::EVENT_REGISTER_PAGES, $event);
+            foreach ($event->pages as $page) {
+                $date = $page['lastmod'] ?? null;
+                $urls[Urls::page(trim($page['path'], '/'), (int)$site->id)] = $date !== null ? DateTimeImmutable::createFromInterface($date)->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s') : null;
             }
         }
 
-        return array_map(static fn(string $url): array => ['loc' => $url, 'lastmod' => null], array_values(array_unique($urls)));
+        return array_map(static fn(string $url, ?string $date): array => ['loc' => $url, 'lastmod' => $date], array_keys($urls), $urls);
     }
 
     /**

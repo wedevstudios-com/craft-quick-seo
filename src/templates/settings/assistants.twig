@@ -31,7 +31,7 @@
       {{ not settings.aiText ? ui.status('info', 'Off'|t('quick-seo')) : (problem ? ui.status('warn', 'Not set up'|t('quick-seo')) : ui.status('good', 'On'|t('quick-seo'))) }}
     </header>
     <p>{{ 'Editors with the permission for it get suggestions for titles, descriptions and social texts, for one page or for many. They read each text before it’s used.'|t('quick-seo') }}</p>
-    {{ ui.note('info', 'What the provider gets: the page’s name and up to 8,000 characters of its text, its title, description and focus keywords, the site’s name, and your notes below. Nothing about users or visitors. Pages that are hidden from search or closed to visitors are never sent.'|t('quick-seo')) }}
+    {{ ui.note('info', 'What the provider gets: the page’s name and up to 8,000 characters of its text, its title, description and focus keywords, the site’s name, and your notes below. Nothing about users or visitors. Pages that are hidden from search or closed to visitors are never sent, and one that isn’t public yet only when somebody asks for a text on that page.'|t('quick-seo')) }}
     {{ set.flag('aiText', 'Write texts with AI'|t('quick-seo'), 'While this is off, nothing is sent to a provider.'|t('quick-seo'), settings, fromFile, readOnly) }}
 
     {% if hasOwnSettings %}

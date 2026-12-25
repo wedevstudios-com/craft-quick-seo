@@ -28,7 +28,7 @@
 <quick-seo-content class="qs qs-screen qs-content" data-config="{{ config|json_encode }}">
   {{ ui.sites(sites, site, 'quick-seo/content') }}
 
-  {% if suggestions %}
+  {% if canEdit %}
     {% include 'quick-seo/content/_tabs.twig' with {tab: 'pages', counts: suggestions} %}
   {% endif %}
 

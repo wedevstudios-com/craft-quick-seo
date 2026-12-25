@@ -18,6 +18,7 @@ use wedevstudios\quickseo\audit\PageChecks;
 use wedevstudios\quickseo\audit\Probe;
 use wedevstudios\quickseo\audit\RenderedPage;
 use wedevstudios\quickseo\db\Table;
+use wedevstudios\quickseo\events\AuditEvent;
 use wedevstudios\quickseo\fields\SeoField;
 use wedevstudios\quickseo\helpers\Addresses;
 use wedevstudios\quickseo\helpers\Compat;
@@ -39,6 +40,9 @@ use wedevstudios\quickseo\schema\Subject;
  */
 class Audits extends Component
 {
+    /** When a site's audit is done. */
+    public const EVENT_AFTER_AUDIT = 'afterAudit';
+
     public const RUNNING = 'running';
     public const DONE = 'done';
     public const FAILED = 'failed';
@@ -497,6 +501,9 @@ class Audits extends Component
             }
         });
         $plugin->getPageSpeed()->startWhenDue($site);
+        if ($this->hasEventHandlers(self::EVENT_AFTER_AUDIT)) {
+            $this->trigger(self::EVENT_AFTER_AUDIT, new AuditEvent(['site' => $site, 'auditId' => $audit['id'], 'score' => $this->last($siteId)['score'] ?? null]));
+        }
     }
 
     /**

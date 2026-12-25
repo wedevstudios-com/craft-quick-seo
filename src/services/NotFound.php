@@ -149,6 +149,46 @@ class NotFound extends Component
     }
 
     /**
+     * Takes over a missing address that another plugin has counted, unless it's here already.
+     *
+     * @param bool $isDryRun Whether to only tell what would happen
+     * @return bool|null Whether it's new; null when only scanners ask for it
+     */
+    public function add(Site $site, string $path, int $hits, ?DateTime $lastHit, ?string $referrer, bool $isDryRun = false): ?bool
+    {
+        if (!self::isWorthNoting($path, 'Mozilla/', $referrer)) {
+            return null;
+        }
+        $hash = Addresses::hash($path);
+        if ((new Query())->from(Table::NOT_FOUND)->where(['pathHash' => $hash, 'siteId' => $site->id])->exists()) {
+            return false;
+        }
+        if (!$isDryRun) {
+            Db::upsert(Table::NOT_FOUND, [
+                'pathHash' => $hash,
+                'siteId' => $site->id,
+                'path' => $path,
+                'hits' => max(1, $hits),
+                'lastHit' => Db::prepareDateForDb($lastHit ?? new DateTime()),
+                'referrer' => self::origin($referrer),
+                // A day in the past: these visits aren't a rise of today.
+                'day' => ($lastHit ?? new DateTime('-1 day'))->format('Y-m-d'),
+                'dayHits' => 0,
+            ], false);
+        }
+
+        return true;
+    }
+
+    /**
+     * How many more addresses there's room for.
+     */
+    public function room(): int
+    {
+        return max(0, self::MAX_ROWS - (int)(new Query())->from(Table::NOT_FOUND)->count());
+    }
+
+    /**
      * Whether a request says it's from a person's browser.
      */
     public static function isBrowser(?string $userAgent): bool

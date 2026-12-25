@@ -76,7 +76,7 @@ final class Permissions
                 'info' => $t('Defaults, structured data, sitemaps, robots.txt, AI search and alerts.'),
                 'nested' => [
                     self::MANAGE_CONNECTIONS => ['label' => $t('Connect and disconnect Search Console')],
-                    self::IMPORT_DATA => ['label' => $t('Import SEO data from other plugins and CSV files')],
+                    self::IMPORT_DATA => ['label' => $t('Import what other SEO plugins have stored')],
                 ],
             ],
         ];

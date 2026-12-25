@@ -18,7 +18,6 @@ use wedevstudios\quickseo\services\PageIndex;
 use wedevstudios\quickseo\services\Previews;
 use yii\base\Action;
 use yii\web\BadRequestHttpException;
-use yii\web\ForbiddenHttpException;
 use yii\web\Response;
 
 /**
@@ -242,10 +241,5 @@ class ContentController extends BaseCpController
             'own' => ['title' => (string)$value->title, 'description' => (string)$value->description],
             'isHidden' => $value->noindex ?? Plugin::getInstance()->getDefaults()->forElement($element)->flag('noindex'),
         ];
-    }
-
-    private function user(): User
-    {
-        return Craft::$app->getUser()->getIdentity() ?? throw new ForbiddenHttpException();
     }
 }

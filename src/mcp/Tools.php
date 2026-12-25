@@ -5,6 +5,7 @@ namespace wedevstudios\quickseo\mcp;
 use Craft;
 use craft\base\ElementInterface;
 use craft\elements\User;
+use craft\helpers\ElementHelper;
 use craft\models\Site;
 use DateTime;
 use Mcp\Capability\Attribute\McpTool;
@@ -45,9 +46,6 @@ final class Tools
     private const OFFSET = ['type' => 'integer', 'minimum' => 0];
 
     /**
-     * @return array<string, mixed>
-     */
-    /**
      * What there is, for people: the attributes below are for assistants.
      *
      * @return array<int, array{name: string, title: string, writes: bool, permission: string}>
@@ -71,6 +69,9 @@ final class Tools
         return $tools;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'quick_seo_page_audit',
         description: 'Checks the SEO of one page: what search engines get as its title and description, which values its SEO field has, its score, what to fix in the text, and what the last site audit found on it.',
@@ -486,8 +487,8 @@ final class Tools
     private function element(int $id, Site $site): ElementInterface
     {
         $element = Craft::$app->getElements()->getElementById($id, null, $site->id);
-        // Drafts have IDs too, and they're nobody's page yet.
-        if ($element === null || $element->getIsDraft() || $element->getIsRevision() || !Compat::canView($element, $this->user())) {
+        // Users, images and drafts have IDs too, and none of them is a page.
+        if ($element === null || !$element::hasUris() || ElementHelper::isDraftOrRevision($element) || !Compat::canView($element, $this->user())) {
             throw new ToolCallException("There’s no page with ID $id on the site “{$site->handle}” that you may open.");
         }
 

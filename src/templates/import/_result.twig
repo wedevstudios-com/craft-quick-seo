@@ -1,0 +1,79 @@
+{# What an import did, or would do. #}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% set report = run.report %}
+{% set isCheck = run.isDryRun %}
+{% set shown = parts|filter((label, part) => report.total(part) > 0) %}
+{% set names = isCheck ? {
+  new: 'New'|t('quick-seo'),
+  replaced: 'To replace'|t('quick-seo'),
+  kept: 'Different here, stays'|t('quick-seo'),
+  same: 'The same already'|t('quick-seo'),
+  left: 'Can’t be used'|t('quick-seo'),
+} : {
+  new: 'New'|t('quick-seo'),
+  replaced: 'Replaced'|t('quick-seo'),
+  kept: 'Different here, stayed'|t('quick-seo'),
+  same: 'The same already'|t('quick-seo'),
+  left: 'Left out'|t('quick-seo'),
+} %}
+
+<h3>{{ isCheck ? 'What an import would do'|t('quick-seo') : 'What the import did'|t('quick-seo') }}</h3>
+{% if run.state == 'failed' %}
+  {{ ui.note('bad', 'It stopped before the end. What’s done so far stays, and you can start again.'|t('quick-seo')) }}
+{% elseif run.state == 'stopped' %}
+  {{ ui.note('warn', isCheck ? 'You stopped the check.'|t('quick-seo') : 'You stopped the import. What’s done so far stays.'|t('quick-seo')) }}
+{% elseif not shown and not report.notes %}
+  {{ ui.note('info', 'There’s nothing to import.'|t('quick-seo')) }}
+{% elseif isCheck and report.hasChanges %}
+  {{ ui.note('info', 'Nothing has changed yet.'|t('quick-seo')) }}
+{% elseif report.hasChanges %}
+  {{ ui.note('good', 'The import is done.'|t('quick-seo')) }}
+{% elseif report.isUnusable %}
+  {{ ui.note('warn', 'Nothing of it can be used.'|t('quick-seo')) }}
+{% else %}
+  {{ ui.note('good', 'There’s nothing to change.'|t('quick-seo')) }}
+{% endif %}
+
+{% if shown %}
+  <table class="data fullwidth qs-pages qs-rules qs-counts">
+    <caption class="visually-hidden">{{ 'Numbers'|t('quick-seo') }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ 'What'|t('quick-seo') }}</th>
+        {% for name in names %}<th scope="col" class="qs-number">{{ name }}</th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for part, label in shown %}
+        {% set counts = report.counts(part) %}
+        <tr>
+          <th scope="row">{{ label }}</th>
+          {% for outcome, name in names %}
+            <td class="qs-number" data-heading="{{ name }}"{% if not counts[outcome] %} data-none{% endif %}>{% if counts[outcome] %}{{ counts[outcome]|number }}{% else %}<span class="light">0</span>{% endif %}</td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endif %}
+
+{% if report.notes %}
+  <h4>{{ 'Notes'|t('quick-seo') }}</h4>
+  <ul class="qs-remarks">
+    {% for note in report.notes %}
+      <li>
+        {{ note.message }}
+        {% if note.subjects %}
+          <span class="light qs-break">
+            {{- parts|length > 1 ? parts[note.part] ~ ': ' }}{{ note.subjects|join(', ') }}
+            {%- if note.count > note.subjects|length %} {{ 'and {number, number} more'|t('quick-seo', {number: note.count - note.subjects|length}) }}{% endif -%}
+          </span>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% endif %}
+
+{% if isCheck and run.state == 'done' and report.hasChanges %}
+  <p><button type="button" class="btn submit" data-import-run="{{ run.id }}">{{ 'Import now'|t('quick-seo') }}</button></p>
+{% endif %}

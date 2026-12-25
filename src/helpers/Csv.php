@@ -50,7 +50,7 @@ final class Csv
             $row = array_map(strval(...), $row);
             if (array_filter($row, static fn(string $cell): bool => trim($cell) !== '') !== []) {
                 // What `encode()` put there to keep a spreadsheet from running the cell.
-                $rows[$line] = array_map(static fn(string $cell): string => (string)preg_replace('/^\'(?=[=+\-@])/', '', $cell), $row);
+                $rows[$line] = array_map(static fn(string $cell): string => (string)preg_replace('/^\'(?=\'*[=+\-@\t\r])/', '', $cell), $row);
             }
         }
 
@@ -58,12 +58,13 @@ final class Csv
     }
 
     /**
-     * Spreadsheets run a cell that starts like a formula, whoever wrote it.
+     * Spreadsheets run a cell that starts like a formula, whoever wrote it. One that starts with the mark against that
+     * gets another, so that `decode()` gives back what was there.
      */
     private static function cell(mixed $value): string
     {
         $text = (string)$value;
 
-        return !is_numeric($value) && preg_match('/^[=+\-@\t\r]/', $text) ? "'$text" : $text;
+        return !is_numeric($value) && preg_match('/^\'*[=+\-@\t\r]/', $text) ? "'$text" : $text;
     }
 }

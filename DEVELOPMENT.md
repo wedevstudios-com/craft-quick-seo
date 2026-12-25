@@ -73,6 +73,18 @@ three sites in two languages, sections, nested entries with and without URLs, im
   more itself. They call the same services as the screens, so the same rules hold.
 - `helpers/Actor` knows who is making a change: somebody in the control panel, an assistant, an import, the system. The
   services write that to `services/Activity` with what changed. `services/Assistants` is the switch that pauses AI.
+- `import/` has the importers. An `Importer` works in steps that can stop anywhere, changes nothing in a dry run, and
+  counts what happens in a `Report`; `services/Imports` runs it in the queue and keeps the last report. It leaves alone
+  what's set in Quick SEO already unless told to replace it, so running one twice changes nothing. SEOmatic's Twig is
+  never run: `import/TwigTexts` turns what it knows into placeholders, and the report says what it couldn't.
+- `import/Pages` is the same for a CSV file of SEO fields. A cell that a spreadsheet could take for a formula gets a
+  mark that's taken off again when the file comes back.
+- `tests/fixtures/seomatic.json` and `retour.json` were written by the real plugins. `tests/capture-importers` makes them
+  again from a site that has both.
+- `events/` are the few events for other developers. They're triggered in the services, so that every channel agrees.
+- A file at the root of a host has one way out, `RootFiles::get()`, for visitors and for GraphQL.
+- `integrations/Blitz` clears its pages when settings change, or when a redirect takes the place of a page that's cached.
+- `tests/Integration/DocsTest.php` runs the examples in `docs/`, and checks that every event and command is in there.
 - `tests/Integration/PermissionsTest.php` lists every action with its permission. A new action has to be added there.
 - Everything with a schedule is a step in `services/Scheduler`: safe to repeat, and one failing step doesn't
   stop the others.
@@ -110,7 +122,7 @@ three sites in two languages, sections, nested entries with and without URLs, im
 - On Craft 6 the control panel's content is always inside a form of Craft's. A form of the plugin's own in there works,
   because the page is put together by a script, but selectors like `form:has(…)` find Craft's too.
 - `Plugins::savePluginSettings()` keeps only the settings it's given. Screens save through
-  `BaseSettingsController::store()`, which adds what the others have saved.
+  `helpers/StoredSettings`, which adds what the others have saved.
 - The queue on Craft 6 runs one job for each request from the browser, so a long audit moves on without a worker only
   while somebody has its screen open.
 - Craft 6 has Guzzle 8 and Craft 5 has Guzzle 7. What's in an exception differs, so `audit/Probe` notes answers and errors

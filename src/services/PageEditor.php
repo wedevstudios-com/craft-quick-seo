@@ -28,19 +28,21 @@ class PageEditor extends Component
      * Saves values of the SEO field. Values the user has no permission for stay as they are, like in the field.
      *
      * @param array<string, mixed> $input
+     * @param User|null $user Whose permissions count; null for the system, which may change everything
+     * @param bool $isDryRun Whether to only check the values, and save nothing
      * @return string|null What went wrong, if anything
      */
-    public function save(ElementInterface $element, array $input, User $user): ?string
+    public function save(ElementInterface $element, array $input, ?User $user, bool $isDryRun = false): ?string
     {
         $field = SeoField::of($element);
         if ($field === null) {
             return Craft::t('quick-seo', 'This page has no SEO field.');
         }
-        if (!Compat::canSave($element, $user)) {
+        if ($user !== null && !Compat::canSave($element, $user)) {
             return Craft::t('quick-seo', 'You can’t change this page.');
         }
         $current = SeoField::valueOf($element);
-        $value = $field->applyInput($input, $current, $user);
+        $value = $user !== null ? $field->applyInput($input, $current, $user) : $current->with($input);
         if ($value->toArray() === $current->toArray()) {
             return null;
         }
@@ -49,6 +51,9 @@ class PageEditor extends Component
             return implode(' ', $problems);
         }
 
+        if ($isDryRun) {
+            return null;
+        }
         $element->setFieldValue($field->handle, $value);
         // Something else that's incomplete on the page is no reason to refuse a better description.
         if (!Craft::$app->getElements()->saveElement($element, false)) {

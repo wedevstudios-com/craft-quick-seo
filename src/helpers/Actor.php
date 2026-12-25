@@ -18,7 +18,7 @@ final class Actor
     public const CONSOLE = 'console';
     public const SYSTEM = 'system';
 
-    /** @var array{source: string, agent: ?string}|null What the code that runs now says */
+    /** @var array{source: string, agent: ?string, userId: ?int}|null What the code that runs now says */
     private static ?array $current = null;
 
     /**
@@ -27,12 +27,13 @@ final class Actor
      * @template T
      * @param callable(): T $do
      * @param string|null $agent The name of the assistant or the AI provider
+     * @param int|null $userId Who asked for it, when it runs without them
      * @return T
      */
-    public static function as(string $source, callable $do, ?string $agent = null): mixed
+    public static function as(string $source, callable $do, ?string $agent = null, ?int $userId = null): mixed
     {
         $before = self::$current;
-        self::$current = ['source' => $source, 'agent' => $agent];
+        self::$current = ['source' => $source, 'agent' => $agent, 'userId' => $userId];
         try {
             return $do();
         } finally {
@@ -61,6 +62,11 @@ final class Actor
         }
 
         return Compat::assistant() !== null ? self::client() : null;
+    }
+
+    public static function userId(): ?int
+    {
+        return self::$current['userId'] ?? Craft::$app->getUser()->getId();
     }
 
     public static function isAssistant(): bool

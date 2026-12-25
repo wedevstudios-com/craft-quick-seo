@@ -3,6 +3,7 @@
 namespace wedevstudios\quickseo\controllers;
 
 use Craft;
+use craft\elements\User;
 use craft\helpers\Cp;
 use craft\models\Site;
 use craft\web\Controller;
@@ -80,6 +81,11 @@ abstract class BaseCpController extends Controller
         }
 
         return $sites[$handle] ?? throw new ForbiddenHttpException(Craft::t('quick-seo', 'User is not authorized to perform this action.'));
+    }
+
+    protected function user(): User
+    {
+        return Craft::$app->getUser()->getIdentity() ?? throw new ForbiddenHttpException();
     }
 
     /**
