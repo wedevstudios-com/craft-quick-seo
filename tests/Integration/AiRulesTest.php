@@ -109,6 +109,14 @@ it('knows crawlers and assistants by what they say', function(?string $userAgent
     ['Google-Extended', null],
 ]);
 
+it('takes no crawler for another one', function() {
+    foreach (AiCrawlers::all() as $name => $crawler) {
+        expect(AiCrawlers::crawler("Mozilla/5.0 (compatible; $name/1.0; +https://example.test/bot)"))->toBe(isset($crawler['onlyRules']) ? null : $name)
+            ->and(AiCrawlers::KINDS)->toContain($crawler['kind'])
+            ->and(AiCrawlers::ofKind($crawler['kind']))->toContain($name);
+    }
+});
+
 it('knows where a visitor came from', function(?string $referrer, string $source, ?string $assistant) {
     expect(AiCrawlers::assistant($referrer, $source))->toBe($assistant);
 })->with([

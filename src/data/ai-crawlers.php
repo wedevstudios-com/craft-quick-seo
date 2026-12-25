@@ -13,6 +13,7 @@
 return [
     'crawlers' => [
         'GPTBot' => ['kind' => 'training', 'operator' => 'OpenAI'],
+        'ClaudeBot' => ['kind' => 'training', 'operator' => 'Anthropic'],
         'Google-Extended' => ['kind' => 'training', 'operator' => 'Google', 'onlyRules' => true],
         // Google said it will read this shared signal from early 2027.
         '__usage_ai-training' => ['kind' => 'training', 'operator' => 'Google', 'onlyRules' => true],
@@ -24,6 +25,7 @@ return [
         'Bytespider' => ['kind' => 'training', 'operator' => 'ByteDance'],
 
         'OAI-SearchBot' => ['kind' => 'search', 'operator' => 'OpenAI'],
+        'Claude-SearchBot' => ['kind' => 'search', 'operator' => 'Anthropic'],
         'PerplexityBot' => ['kind' => 'search', 'operator' => 'Perplexity'],
         'meta-webindexer' => ['kind' => 'search', 'operator' => 'Meta'],
         'Amzn-SearchBot' => ['kind' => 'search', 'operator' => 'Amazon'],
@@ -31,6 +33,7 @@ return [
         'DuckAssistBot' => ['kind' => 'search', 'operator' => 'DuckDuckGo'],
 
         'ChatGPT-User' => ['kind' => 'user', 'operator' => 'OpenAI'],
+        'Claude-User' => ['kind' => 'user', 'operator' => 'Anthropic'],
         'Perplexity-User' => ['kind' => 'user', 'operator' => 'Perplexity'],
         'Google-Agent' => ['kind' => 'user', 'operator' => 'Google'],
         'Google-GeminiNotebook' => ['kind' => 'user', 'operator' => 'Google'],
