@@ -75,7 +75,7 @@
         "check-cs": "ecs check --ansi",
         "fix-cs": "ecs check --ansi --fix",
         "phpstan": "phpstan --memory-limit=1G",
-        "phpstan:craft6": "../../craft6/vendor/bin/phpstan analyse -c phpstan.craft6.neon --memory-limit=2G --autoload-file=../../craft6/vendor/autoload.php",
+        "phpstan:craft6": "cd tests && ../../../craft6/vendor/bin/phpstan analyse -c ../phpstan.craft6.neon --memory-limit=2G --autoload-file=../../../craft6/vendor/autoload.php",
         "test": "pest",
         "test:pgsql": "QS_TEST_DB=pgsql pest",
         "test:mysql": "QS_TEST_DB=mysql pest",

@@ -4,6 +4,7 @@ namespace wedevstudios\quickseo\tests\Support;
 
 use Craft;
 use GuzzleHttp\Client;
+use GuzzleHttp\Exception\ConnectException;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 
@@ -17,6 +18,9 @@ final class Web
 {
     /** @var array<string, array{resource, int}> Servers by the environment they run in */
     private static array $servers = [];
+
+    /** @var array<string, true> Environments whose server had to be started again */
+    private static array $restarted = [];
 
     /**
      * @param string $url With the host of one of the test sites
@@ -33,11 +37,8 @@ final class Web
         $parts = parse_url($url);
         $path = ($parts['path'] ?? '/') . (isset($parts['query']) ? "?{$parts['query']}" : '');
 
-        return (new Client())->request($method, 'http://127.0.0.1:' . self::port($environment) . $path, [
+        return self::request($method, $path, $environment, [
             'headers' => $headers + ['Host' => $parts['host'], 'X-Forwarded-Proto' => 'https'],
-            'allow_redirects' => false,
-            'http_errors' => false,
-            'timeout' => 30,
         ]);
     }
 
@@ -52,7 +53,7 @@ final class Web
     {
         Craft::$app->getProjectConfig()->saveModifiedConfigData();
 
-        return (new Client())->request($form === null && $json === null ? 'GET' : 'POST', 'http://127.0.0.1:' . self::port($environment) . "/admin/$path", array_filter([
+        return self::request($form === null && $json === null ? 'GET' : 'POST', "/admin/$path", $environment, array_filter([
             'form_params' => $form,
             'json' => $json,
         ], is_array(...)) + [
@@ -64,9 +65,6 @@ final class Web
                 'Sec-Fetch-Site' => 'same-origin',
                 'Origin' => 'https://test.example.test',
             ] + ($json !== null ? ['Accept' => 'application/json'] : []),
-            'allow_redirects' => false,
-            'http_errors' => false,
-            'timeout' => 30,
         ]);
     }
 
@@ -77,12 +75,9 @@ final class Web
      */
     public static function upload(string $username, string $path, array $parts): ResponseInterface
     {
-        return (new Client())->request('POST', 'http://127.0.0.1:' . self::port('production') . "/admin/$path", [
+        return self::request('POST', "/admin/$path", 'production', [
             'multipart' => $parts,
             'headers' => ['Host' => 'test.example.test', 'X-Forwarded-Proto' => 'https', 'X-Test-User' => $username, 'Accept' => 'application/json', 'Sec-Fetch-Site' => 'same-origin', 'Origin' => 'https://test.example.test'],
-            'allow_redirects' => false,
-            'http_errors' => false,
-            'timeout' => 30,
         ]);
     }
 
@@ -104,6 +99,54 @@ final class Web
         return $queries;
     }
 
+    /** @param array<string, mixed> $options */
+    private static function request(string $method, string $path, string $environment, array $options): ResponseInterface
+    {
+        $send = static fn(): ResponseInterface => (new Client())->request($method, 'http://127.0.0.1:' . self::port($environment) . $path, $options + [
+            'allow_redirects' => false,
+            'http_errors' => false,
+            'timeout' => 30,
+        ]);
+        try {
+            return $send();
+        } catch (ConnectException $e) {
+            // Nobody listens any more, so nothing was sent. One that stops while it answers fails its test instead.
+            if (!str_contains($e->getMessage(), 'cURL error ' . CURLE_COULDNT_CONNECT . ':') || isset(self::$restarted[$environment])) {
+                throw $e;
+            }
+            self::$restarted[$environment] = true;
+            self::reportStop($environment);
+            unset(self::$servers[$environment]);
+
+            return $send();
+        }
+    }
+
+    /** Says that PHP's web server stopped by itself, and how, as a warning that GitHub shows with the run. */
+    private static function reportStop(string $environment): void
+    {
+        [$process] = self::$servers[$environment];
+        for ($i = 0; $i < 50 && ($status = proc_get_status($process))['running']; $i++) {
+            usleep(20000);
+        }
+        if ($status['running']) {
+            proc_terminate($process);
+        }
+        $how = match (true) {
+            $status['running'] => 'but still runs',
+            $status['signaled'] => "with signal {$status['termsig']}",
+            default => "with exit code {$status['exitcode']}",
+        };
+        $log = array_slice(@file(self::log($environment), FILE_IGNORE_NEW_LINES) ?: [], -15);
+        fwrite(STDERR, (getenv('GITHUB_ACTIONS') ? "\n::warning title=PHP’s web server stopped::" : "\n")
+            . 'PHP ' . PHP_VERSION . "’s web server for “{$environment}” stopped $how, and was started again.\n" . implode("\n", $log) . "\n");
+    }
+
+    private static function log(string $environment): string
+    {
+        return getenv('QS_TEST_RUN') . "/storage/logs/web-$environment.log";
+    }
+
     private static function port(string $environment): int
     {
         if (isset(self::$servers[$environment])) {
@@ -113,7 +156,7 @@ final class Web
         $socket = stream_socket_server('tcp://127.0.0.1:0');
         $port = (int)substr((string)strrchr((string)stream_socket_get_name($socket, false), ':'), 1);
         fclose($socket);
-        $log = getenv('QS_TEST_RUN') . "/storage/logs/web-$environment.log";
+        $log = self::log($environment);
         $process = proc_open(
             [PHP_BINARY, '-d', 'memory_limit=512M', '-S', "127.0.0.1:$port", dirname(__DIR__) . '/web.php'],
             [1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']],
@@ -132,8 +175,9 @@ final class Web
         if (!is_resource($process)) {
             throw new RuntimeException('Could not start the web server.');
         }
+        $isFirst = self::$servers === [] && self::$restarted === [];
         self::$servers[$environment] = [$process, $port];
-        if (count(self::$servers) === 1) {
+        if ($isFirst) {
             register_shutdown_function(static function(): void {
                 foreach (self::$servers as [$server]) {
                     proc_terminate($server);

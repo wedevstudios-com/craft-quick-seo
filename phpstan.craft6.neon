@@ -1,4 +1,5 @@
 # Static analysis against Craft 6, with the Craft 6 test site's PHPStan and autoloader (composer phpstan:craft6).
+# Run it outside this folder: PHPStan also loads the packages of the folder it starts in, which are Craft 5's here.
 parameters:
     level: 2
     paths:
@@ -20,5 +21,7 @@ parameters:
         - '#^Call to an undefined method yii\\base\\View::renderTemplate\(\)\.$#'
         # Tools name their permission in both versions' attribute; each version only reads its own.
         -
-            message: '#^Attribute class craft\\mcp\\attributes\\RequiresPermission does not exist\.$#'
+            message: '#^(Attribute class|Class) craft\\mcp\\attributes\\RequiresPermission (does not exist|not found)\.$#'
             path: src/mcp/Tools.php
+        # Craft Commerce has no Craft 6 release yet; phpstan.neon analyses the code for it.
+        - '#\bcraft\\commerce\\#'
