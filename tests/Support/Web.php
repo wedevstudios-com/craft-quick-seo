@@ -4,7 +4,7 @@ namespace wedevstudios\quickseo\tests\Support;
 
 use Craft;
 use GuzzleHttp\Client;
-use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\TransferException;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 
@@ -19,8 +19,7 @@ final class Web
     /** @var array<string, array{resource, int}> Servers by the environment they run in */
     private static array $servers = [];
 
-    /** @var array<string, true> Environments whose server had to be started again */
-    private static array $restarted = [];
+    private static bool $stopsWithTests = false;
 
     /**
      * @param string $url With the host of one of the test sites
@@ -102,44 +101,32 @@ final class Web
     /** @param array<string, mixed> $options */
     private static function request(string $method, string $path, string $environment, array $options): ResponseInterface
     {
-        $send = static fn(): ResponseInterface => (new Client())->request($method, 'http://127.0.0.1:' . self::port($environment) . $path, $options + [
-            'allow_redirects' => false,
-            'http_errors' => false,
-            'timeout' => 30,
-        ]);
+        $port = self::port($environment);
         try {
-            return $send();
-        } catch (ConnectException $e) {
-            // Nobody listens any more, so nothing was sent. One that stops while it answers fails its test instead.
-            if (!str_contains($e->getMessage(), 'cURL error ' . CURLE_COULDNT_CONNECT . ':') || isset(self::$restarted[$environment])) {
-                throw $e;
-            }
-            self::$restarted[$environment] = true;
-            self::reportStop($environment);
-            unset(self::$servers[$environment]);
-
-            return $send();
+            return (new Client())->request($method, "http://127.0.0.1:$port$path", $options + [
+                'allow_redirects' => false,
+                'http_errors' => false,
+                'timeout' => 30,
+            ]);
+        } catch (TransferException $e) {
+            throw self::crash($environment, $e) ?? $e;
         }
     }
 
-    /** Says that PHP's web server stopped by itself, and how, as a warning that GitHub shows with the run. */
-    private static function reportStop(string $environment): void
+    /** What to say when PHP itself crashed. Only this test fails then: the next request starts a new server. */
+    private static function crash(string $environment, TransferException $e): ?RuntimeException
     {
-        [$process] = self::$servers[$environment];
-        for ($i = 0; $i < 50 && ($status = proc_get_status($process))['running']; $i++) {
+        for ($i = 0; $i < 25 && ($status = proc_get_status(self::$servers[$environment][0]))['running']; $i++) {
             usleep(20000);
         }
         if ($status['running']) {
-            proc_terminate($process);
+            return null;
         }
-        $how = match (true) {
-            $status['running'] => 'but still runs',
-            $status['signaled'] => "with signal {$status['termsig']}",
-            default => "with exit code {$status['exitcode']}",
-        };
-        $log = array_slice(@file(self::log($environment), FILE_IGNORE_NEW_LINES) ?: [], -15);
-        fwrite(STDERR, (getenv('GITHUB_ACTIONS') ? "\n::warning title=PHP’s web server stopped::" : "\n")
-            . 'PHP ' . PHP_VERSION . "’s web server for “{$environment}” stopped $how, and was started again.\n" . implode("\n", $log) . "\n");
+        unset(self::$servers[$environment]);
+        $how = $status['signaled'] ? "signal {$status['termsig']}" : "exit code {$status['exitcode']}";
+        $log = array_slice(@file(self::log($environment), FILE_IGNORE_NEW_LINES) ?: [], -10);
+
+        return new RuntimeException('PHP ' . PHP_VERSION . "’s web server stopped with $how, now or after the request before this one. {$e->getMessage()}\n" . implode("\n", $log), 0, $e);
     }
 
     private static function log(string $environment): string
@@ -158,7 +145,8 @@ final class Web
         fclose($socket);
         $log = self::log($environment);
         $process = proc_open(
-            [PHP_BINARY, '-d', 'memory_limit=512M', '-S', "127.0.0.1:$port", dirname(__DIR__) . '/web.php'],
+            // PHP has its JIT compiler off by default, but GitHub's has it on, and the one of PHP 8.2 and 8.3 crashes.
+            [PHP_BINARY, '-d', 'memory_limit=512M', '-d', 'opcache.jit=disable', '-d', 'opcache.jit_buffer_size=0', '-S', "127.0.0.1:$port", dirname(__DIR__) . '/web.php'],
             [1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']],
             $pipes,
             null,
@@ -175,9 +163,9 @@ final class Web
         if (!is_resource($process)) {
             throw new RuntimeException('Could not start the web server.');
         }
-        $isFirst = self::$servers === [] && self::$restarted === [];
         self::$servers[$environment] = [$process, $port];
-        if ($isFirst) {
+        if (!self::$stopsWithTests) {
+            self::$stopsWithTests = true;
             register_shutdown_function(static function(): void {
                 foreach (self::$servers as [$server]) {
                     proc_terminate($server);

@@ -102,7 +102,7 @@ foreach ($running as $name => [$process, $log]) {
     if ($exitCode !== 0) {
         echo "\n===== $name =====\n", trim($output), "\n\n";
     }
-    preg_match_all('/^\s*((?:Tests:|OK \(|# tests |# pass |PHP \S+ web server for ).*)$/m', $output, $summary);
+    preg_match_all('/^\s*((?:Tests:|OK \(|# tests |# pass ).*)$/m', $output, $summary);
     printf("%-19s %s  %s\n", $name, $exitCode === 0 ? 'passed' : 'FAILED', implode(' ', array_map('trim', $summary[1])));
 }
 
