@@ -4,6 +4,7 @@ use craft\db\Query;
 use wedevstudios\quickseo\db\Table;
 use wedevstudios\quickseo\fields\SeoField;
 use wedevstudios\quickseo\helpers\AiCrawlers;
+use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\Permissions;
 use wedevstudios\quickseo\Plugin;
 use wedevstudios\quickseo\services\AiTraffic;
@@ -154,6 +155,34 @@ it('changes settings and defaults only where admin changes are allowed', functio
             ->and(Web::cp($name, 'actions/quick-seo/setup/save', ['step' => 'titles', 'separator' => '|'], environment: 'locked')->getStatusCode())->toBe(403);
     });
     expect(Plugin::getInstance()->getDefaults()->get('site'))->toBe([]);
+});
+
+it('names the file that a setting comes from, and leaves it alone', function() {
+    $this->withoutTransaction();
+    // Only the file that this version of Craft reads has any effect.
+    $file = getenv('QS_TEST_RUN') . '/' . Compat::configFile();
+    $screens = [
+        'settings' => ['automaticHead' => false, 'productionEnvironments' => ['live']],
+        'settings/sitemaps' => ['sitemapPages' => [], 'sitemapImages' => false],
+        'settings/redirects' => ['deletedPages' => 'gone', 'notFoundDays' => 7],
+        'settings/audit' => ['auditSchedule' => 'monthly'],
+        'settings/alerts' => ['alertEmails' => 'file@example.test', 'alertWebhook' => ''],
+        'settings/assistants' => ['aiText' => true, 'aiNotes' => 'From the file'],
+    ];
+    file_put_contents($file, '<?php return ' . var_export(array_merge(...array_values($screens)), true) . ';');
+    try {
+        asUser([Permissions::MANAGE_SETTINGS], function(string $name) use ($screens) {
+            foreach ($screens as $path => $settings) {
+                $html = stripslashes((string)Web::cp($name, "quick-seo/$path")->getBody());
+                expect([$path, substr_count($html, 'This is set in ' . Compat::configFile() . '.')])->toBe([$path, count($settings)]);
+            }
+        });
+    } finally {
+        unlink($file);
+    }
+    asUser([Permissions::MANAGE_SETTINGS], function(string $name) {
+        expect((string)Web::cp($name, 'quick-seo/settings')->getBody())->not->toContain('This is set in');
+    });
 });
 
 it('keeps what was typed when defaults or an identity can’t be saved', function() {

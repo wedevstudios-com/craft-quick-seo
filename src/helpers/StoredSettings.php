@@ -9,7 +9,7 @@ use wedevstudios\quickseo\Plugin;
 use wedevstudios\quickseo\services\Activity;
 
 /**
- * The plugin's settings as project config has them, which isn't what applies here when config/quick-seo.php says
+ * The plugin's settings as project config has them, which isn't what applies here when the config file says
  * something else for this environment.
  */
 final class StoredSettings

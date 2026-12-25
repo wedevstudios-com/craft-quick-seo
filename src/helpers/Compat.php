@@ -47,6 +47,7 @@ use wedevstudios\quickseo\compat\craft6\TemplateRoots;
 use wedevstudios\quickseo\compat\craft6\Transforms;
 use wedevstudios\quickseo\elements\Asset;
 use wedevstudios\quickseo\fields\FieldInterface;
+use wedevstudios\quickseo\Plugin;
 use yii\db\Expression;
 use yii\web\HttpException;
 
@@ -70,6 +71,14 @@ final class Compat
     public static function isCraft6(): bool
     {
         return self::$craft6 ??= class_exists(\CraftCms\Cms\Cms::class);
+    }
+
+    /**
+     * The file that can override the plugin's settings, as people find it in their project.
+     */
+    public static function configFile(): string
+    {
+        return (self::isCraft6() ? 'config/craft/' : 'config/') . Plugin::HANDLE . '.php';
     }
 
     /**

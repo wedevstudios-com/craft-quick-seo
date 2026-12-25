@@ -3,6 +3,7 @@
 namespace wedevstudios\quickseo\controllers;
 
 use Craft;
+use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\Permissions;
 use wedevstudios\quickseo\helpers\StoredSettings;
 use wedevstudios\quickseo\models\Settings;
@@ -68,7 +69,11 @@ abstract class BaseSettingsController extends BaseCpController
             ->contentTemplate("quick-seo/_settings/$section", $variables + [
                 'section' => $section,
                 'readOnly' => $readOnly,
-                'fromFile' => array_keys(Craft::$app->getConfig()->getConfigFromFile(Plugin::HANDLE)),
+                // What to say at each setting that the config file has
+                'fromFile' => array_fill_keys(
+                    array_keys(Craft::$app->getConfig()->getConfigFromFile(Plugin::HANDLE)),
+                    Craft::t('quick-seo', 'This is set in {file}.', ['file' => Compat::configFile()]),
+                ),
             ]);
         if (!$readOnly && $action !== null) {
             $screen->action($action)->redirectUrl($path . ($params !== [] ? '?' . http_build_query($params) : ''));

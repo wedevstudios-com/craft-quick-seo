@@ -9,7 +9,7 @@ use wedevstudios\quickseo\helpers\Text;
 use wedevstudios\quickseo\services\Alerts;
 
 /**
- * The plugin's general settings. They are in project config, and `config/quick-seo.php` can override them.
+ * The plugin's general settings. They are in project config, and the file that `Compat::configFile()` names can override them.
  * What pages get by default is in {@see \wedevstudios\quickseo\services\Defaults}.
  */
 class Settings extends Model

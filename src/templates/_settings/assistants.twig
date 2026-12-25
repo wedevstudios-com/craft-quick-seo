@@ -3,7 +3,6 @@
 {% import 'quick-seo/_ui.twig' as ui %}
 {% import 'quick-seo/_settings/_flag.twig' as set %}
 {% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
-{% set fileWarning = 'This is set in config/quick-seo.php.'|t('quick-seo') %}
 
 <div class="qs qs-screen qs-settings">
   {{ hiddenInput('section', section) }}
@@ -43,8 +42,8 @@
           name: 'settings[aiProvider]',
           options: [{label: 'None'|t('quick-seo'), value: ''}]|merge(providers|map((label, value) => {label: label, value: value})|values),
           value: settings.aiProvider,
-          disabled: readOnly or 'aiProvider' in fromFile,
-          warning: 'aiProvider' in fromFile ? fileWarning : null,
+          disabled: readOnly or fromFile['aiProvider'] is defined,
+          warning: fromFile['aiProvider'] ?? null,
           errors: settings.getErrors('aiProvider'),
         }) }}
         <div data-address{% if settings.aiProvider != 'compatible' %} hidden{% endif %}>
@@ -56,8 +55,8 @@
             class: 'code',
             placeholder: 'https://ai.example.com/v1',
             value: settings.aiUrl,
-            disabled: readOnly or 'aiUrl' in fromFile,
-            warning: 'aiUrl' in fromFile ? fileWarning : null,
+            disabled: readOnly or fromFile['aiUrl'] is defined,
+            warning: fromFile['aiUrl'] ?? null,
             errors: settings.getErrors('aiUrl'),
           }) }}
         </div>
@@ -68,8 +67,8 @@
           name: 'settings[aiKey]',
           class: 'code',
           value: settings.aiKey,
-          disabled: readOnly or 'aiKey' in fromFile,
-          warning: 'aiKey' in fromFile ? fileWarning : null,
+          disabled: readOnly or fromFile['aiKey'] is defined,
+          warning: fromFile['aiKey'] ?? null,
           errors: settings.getErrors('aiKey'),
         }) }}
         {{ forms.textField({
@@ -79,8 +78,8 @@
           name: 'settings[aiModel]',
           class: 'code',
           value: settings.aiModel,
-          disabled: readOnly or 'aiModel' in fromFile,
-          warning: 'aiModel' in fromFile ? fileWarning : null,
+          disabled: readOnly or fromFile['aiModel'] is defined,
+          warning: fromFile['aiModel'] ?? null,
           errors: settings.getErrors('aiModel'),
         }) }}
         <div class="qs-copy">
@@ -111,8 +110,8 @@
       rows: 3,
       maxlength: 1000,
       value: settings.aiNotes,
-      disabled: readOnly or 'aiNotes' in fromFile,
-      warning: 'aiNotes' in fromFile ? fileWarning : null,
+      disabled: readOnly or fromFile['aiNotes'] is defined,
+      warning: fromFile['aiNotes'] ?? null,
       errors: settings.getErrors('aiNotes'),
     }) }}
   </section>
@@ -131,8 +130,8 @@
         max: 100000,
         size: 8,
         value: attribute(settings, name),
-        disabled: readOnly or name in fromFile,
-        warning: name in fromFile ? fileWarning : null,
+        disabled: readOnly or fromFile[name] is defined,
+        warning: fromFile[name] ?? null,
         errors: settings.getErrors(name),
       }) }}
     {% endfor %}

@@ -20,8 +20,8 @@
         {label: 'Do nothing'|t('quick-seo'), value: 'nothing'},
       ],
       value: settings.deletedPages,
-      disabled: readOnly or 'deletedPages' in fromFile,
-      warning: 'deletedPages' in fromFile ? 'This is set in config/quick-seo.php.'|t('quick-seo') : null,
+      disabled: readOnly or fromFile['deletedPages'] is defined,
+      warning: fromFile['deletedPages'] ?? null,
       errors: settings.getErrors('deletedPages'),
     }) }}
   </section>
@@ -39,8 +39,8 @@
       max: 730,
       size: 6,
       value: settings.notFoundDays,
-      disabled: readOnly or 'notFoundDays' in fromFile,
-      warning: 'notFoundDays' in fromFile ? 'This is set in config/quick-seo.php.'|t('quick-seo') : null,
+      disabled: readOnly or fromFile['notFoundDays'] is defined,
+      warning: fromFile['notFoundDays'] ?? null,
       errors: settings.getErrors('notFoundDays'),
     }) }}
   </section>

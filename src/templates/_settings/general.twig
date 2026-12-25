@@ -2,7 +2,6 @@
 {% import '_includes/forms.twig' as forms %}
 {% import 'quick-seo/_ui.twig' as ui %}
 {% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
-{% set fileNote = 'This is set in config/quick-seo.php.'|t('quick-seo') %}
 {% import 'quick-seo/_settings/_flag.twig' as set %}
 
 <div class="qs qs-screen qs-settings">
@@ -29,8 +28,8 @@
       name: 'settings[productionEnvironments]',
       value: settings.productionEnvironments|join(', '),
       placeholder: 'production',
-      disabled: readOnly or 'productionEnvironments' in fromFile,
-      warning: 'productionEnvironments' in fromFile ? fileNote : null,
+      disabled: readOnly or fromFile['productionEnvironments'] is defined,
+      warning: fromFile['productionEnvironments'] ?? null,
       errors: settings.getErrors('productionEnvironments'),
     }) }}
     {{ set.flag('alternatesAcrossGroups', 'Sites in different groups are versions of each other'|t('quick-seo'), 'Then their pages point to each other as other languages (hreflang).'|t('quick-seo'), settings, fromFile, readOnly) }}

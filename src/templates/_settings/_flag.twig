@@ -1,4 +1,4 @@
-{# A setting that's on or off. One in config/quick-seo.php can't be changed here. #}
+{# A setting that's on or off. One that `fromFile` has a note for can't be changed here. #}
 {% macro flag(name, label, instructions, settings, fromFile, readOnly) %}
   {%- import '_includes/forms.twig' as forms -%}
   {{ forms.lightswitchField({
@@ -7,8 +7,8 @@
     id: name,
     name: "settings[#{name}]",
     on: attribute(settings, name),
-    disabled: readOnly or name in fromFile,
-    warning: name in fromFile ? 'This is set in config/quick-seo.php.'|t('quick-seo') : null,
+    disabled: readOnly or fromFile[name] is defined,
+    warning: fromFile[name] ?? null,
   }) }}
 {% endmacro %}
 

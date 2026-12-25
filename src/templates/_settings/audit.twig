@@ -23,8 +23,8 @@
         {label: 'Only when somebody starts one'|t('quick-seo'), value: 'never'},
       ],
       value: settings.auditSchedule,
-      disabled: readOnly or 'auditSchedule' in fromFile,
-      warning: 'auditSchedule' in fromFile ? 'This is set in config/quick-seo.php.'|t('quick-seo') : null,
+      disabled: readOnly or fromFile['auditSchedule'] is defined,
+      warning: fromFile['auditSchedule'] ?? null,
       errors: settings.getErrors('auditSchedule'),
     }) }}
     {{ set.flag('checkLinks', 'Check links to other websites'|t('quick-seo'), 'Your server asks each address that your pages link to whether it’s still there: one at a time for each website, and only every few days when it was fine. They see your server’s IP address and nothing else.'|t('quick-seo'), settings, fromFile, readOnly) }}

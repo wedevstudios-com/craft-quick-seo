@@ -31,8 +31,8 @@
       name: 'settings[alertEmails]',
       placeholder: 'seo@example.com',
       value: settings.alertEmails,
-      disabled: readOnly or 'alertEmails' in fromFile,
-      warning: 'alertEmails' in fromFile ? 'This is set in config/quick-seo.php.'|t('quick-seo') : null,
+      disabled: readOnly or fromFile['alertEmails'] is defined,
+      warning: fromFile['alertEmails'] ?? null,
       errors: settings.getErrors('alertEmails'),
     }) }}
     {{ _self.test('email', 'Send a test email'|t('quick-seo'), channels) }}
@@ -44,8 +44,8 @@
       class: 'code',
       placeholder: '$QUICK_SEO_ALERT_WEBHOOK',
       value: settings.alertWebhook,
-      disabled: readOnly or 'alertWebhook' in fromFile,
-      warning: 'alertWebhook' in fromFile ? 'This is set in config/quick-seo.php.'|t('quick-seo') : null,
+      disabled: readOnly or fromFile['alertWebhook'] is defined,
+      warning: fromFile['alertWebhook'] ?? null,
       errors: settings.getErrors('alertWebhook'),
     }) }}
     {{ _self.test('webhook', 'Send a test to the webhook'|t('quick-seo'), channels) }}
@@ -62,8 +62,8 @@
         id: "alert-#{kind}",
         name: "alertKinds[#{kind}]",
         on: kind not in settings.mutedAlerts,
-        disabled: readOnly or 'mutedAlerts' in fromFile,
-        warning: 'mutedAlerts' in fromFile ? 'This is set in config/quick-seo.php.'|t('quick-seo') : null,
+        disabled: readOnly or fromFile['mutedAlerts'] is defined,
+        warning: fromFile['mutedAlerts'] ?? null,
       }) }}
     {% endfor %}
   </section>

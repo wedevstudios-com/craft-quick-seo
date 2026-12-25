@@ -20,14 +20,14 @@
       allowAdd: not readOnly,
       allowDelete: not readOnly,
       allowReorder: false,
-      static: readOnly or 'sitemapPages' in fromFile,
+      static: readOnly or fromFile['sitemapPages'] is defined,
       addRowLabel: 'Add a page'|t('quick-seo'),
       cols: {
         site: {type: 'select', heading: 'Site'|t('quick-seo'), options: sites},
         path: {type: 'singleline', heading: 'Path'|t('quick-seo'), placeholder: 'news/archive'},
       }|filter((column, key) => key != 'site' or sites|length > 2),
       rows: settings.sitemapPages,
-      warning: 'sitemapPages' in fromFile ? 'This is set in config/quick-seo.php.'|t('quick-seo') : null,
+      warning: fromFile['sitemapPages'] ?? null,
     }) }}
   </section>
 

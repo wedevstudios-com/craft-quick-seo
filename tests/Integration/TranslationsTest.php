@@ -112,8 +112,7 @@ it('has no text in a template that isn’t translated', function() {
                 && ($tokens[$i + 1] ?? $token)->test(Token::PUNCTUATION_TYPE, ':')
                 && ($tokens[$i + 2] ?? $token)->test(Token::STRING_TYPE);
             $after = [($tokens[$i + 3] ?? $token)->getValue(), ($tokens[$i + 4] ?? $token)->getValue()];
-            // `warning: 'name' in fromFile ? …` asks about a name.
-            if ($isLabel && $after !== ['|', 't'] && $after[0] !== 'in' && $isText((string)$tokens[$i + 2]->getValue())) {
+            if ($isLabel && $after !== ['|', 't'] && $isText((string)$tokens[$i + 2]->getValue())) {
                 $found[] = "$path: {$tokens[$i + 2]->getValue()}";
             }
         }

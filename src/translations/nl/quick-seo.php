@@ -1465,7 +1465,7 @@ return [
     'This goes round in circles: {addresses}.' => 'Dit gaat in een kring rond: {addresses}.',
     'This is a copy of {host}, and uses the connection made there.' => 'Dit is een kopie van {host} en gebruikt de koppeling die daar is gemaakt.',
     'This is part of the project config, which can’t change in this environment. Import it where administrative changes are allowed, and deploy it from there.' => 'Dit hoort bij de projectconfiguratie, die in deze omgeving niet kan worden gewijzigd. Importeer het waar beheerwijzigingen zijn toegestaan en rol het van daaruit uit.',
-    'This is set in config/quick-seo.php.' => 'Dit is ingesteld in config/quick-seo.php.',
+    'This is set in {file}.' => 'Dit is ingesteld in {file}.',
     'This is the address that visitors come from.' => 'Dit is het adres waar bezoekers vandaan komen.',
     'This is what Google calls it. Open the page in Search Console for more.' => 'Zo noemt Google het. Open de pagina in Search Console voor meer.',
     'This is what Google has stored, not a new visit to your pages. Quick SEO asks about each page every one to three weeks.' => 'Dit is wat Google heeft opgeslagen, geen nieuw bezoek aan uw pagina’s. Quick SEO vraagt elke één tot drie weken naar elke pagina.',
