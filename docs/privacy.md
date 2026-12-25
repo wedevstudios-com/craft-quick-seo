@@ -66,7 +66,8 @@ It's at `connect.wedevstudios.com` and lets Quick SEO in at Google. WeDevStudios
   whether the connected account has that page in Search Console.
 
 The service keeps neither the access nor any figures. Its log says for seven days what kind of request came and how it went, with
-a fingerprint of the connection. Like any website, its web host also logs which addresses were opened, and from where.
+a fingerprint of the connection. For a day, it counts how many pages PageSpeed measured for a website, with a fingerprint
+instead of its address. Like any website, its web host also logs which addresses were opened, and from where.
 
 Neither half is of use alone: your site can't open the access, and the service doesn't have it. Your site stores its half encrypted
 with its security key.

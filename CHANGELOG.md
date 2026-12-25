@@ -12,7 +12,7 @@
 - Sitemaps with images, languages and Google News, for sites with 100,000 pages.
 - robots.txt, ads.txt and security.txt for each site, and IndexNow.
 - Redirects made by themselves when pages move or are deleted, redirects by hand with prefixes and patterns, and a list of missing addresses.
-- Search Console, connected with one button: clicks, searches, countries, devices, AI features and Google's index.
+- Search Console, connected with one button: clicks, searches, pages that lose clicks, AI features and Google's index.
 - Site audits with a health score, link checks, a page inspector and PageSpeed.
 - Alerts by email and webhook.
 - Rules for AI crawlers, llms.txt, pages as Markdown, and a count of visits from AI assistants.

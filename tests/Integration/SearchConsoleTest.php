@@ -61,7 +61,11 @@ function fetchFigures(string $site = 'default', int $steps = 100): int
 /** The text of a screen. Craft 6 sends its HTML inside JSON. */
 function screenText(string $name, string $path, ?array $form = null): string
 {
-    $html = (string)Web::cp($name, $path, $form)->getBody();
+    return plainText((string)Web::cp($name, $path, $form)->getBody());
+}
+
+function plainText(string $html): string
+{
     $html = (string)preg_replace_callback('/\\\\u([0-9a-f]{4})/i', static fn(array $match): string => mb_chr((int)hexdec($match[1])), $html);
 
     return html_entity_decode(stripslashes($html));
@@ -147,15 +151,57 @@ it('ends the access of all sites only when somebody asks for it, and says when t
         ->and($fake->ended)->toBe([true]);
 
     foreach ([
-        [false, FakeGoogle::refuse('busy', 503)],
-        [false, new Response(200, [], '<html>')],
-        [true, FakeGoogle::json(['revoked' => false])],
-        [true, FakeGoogle::refuse('blocked', 403)],
-    ] as [$isEverywhere, $answer]) {
+        // [everywhere, the answer, whether it's confirmed, whether to try again later]
+        [false, FakeGoogle::refuse('busy', 503), false, true],
+        [false, FakeGoogle::refuse('limit', 429), false, true],
+        [false, new Response(200, [], '<html>'), false, true],
+        [false, FakeGoogle::refuse('blocked', 403), true, false],
+        [true, FakeGoogle::refuse('busy', 503), false, true],
+        [true, FakeGoogle::json(['revoked' => false]), false, false],
+        [true, FakeGoogle::refuse('blocked', 403), false, false],
+    ] as [$isEverywhere, $answer, $isDone, $isLeft]) {
         $fake = connected(property: null);
         $fake->service['disconnect'] = [$answer];
-        expect(google()->disconnect($isEverywhere))->toBeFalse()
-            ->and(google()->connection())->toBeNull();
+        expect(google()->disconnect($isEverywhere))->toBe($isDone)
+            ->and(google()->connection())->toBeNull()
+            ->and(count(State::get(Google::ENDINGS) ?? []))->toBe((int)$isLeft);
+        State::set(Google::ENDINGS, null);
+    }
+});
+
+it('goes on trying to end a connection until the service has confirmed it', function() {
+    $change = static fn(array $values) => State::set(Google::ENDINGS, array_map(static fn(array $ending): array => $values + $ending, State::get(Google::ENDINGS)));
+    $fake = connected(property: null);
+    $secret = $fake->requests[0]['body']['secret'];
+    $fake->service['disconnect'] = array_fill(0, 2, FakeGoogle::refuse('busy', 503));
+    expect(google()->disconnect(true))->toBeFalse()
+        ->and(json_encode((new Query())->from(Table::STATE)->all()))->not->toContain('sealed-')->not->toContain($secret);
+
+    // A new connection doesn't get in its way, and goes on.
+    google()->connect('good', PROOF, null);
+    expect(google()->endLeft())->toBe(0)
+        ->and($fake->service['disconnect'])->toBe([])
+        // Not again before an hour is over.
+        ->and(google()->endLeft())->toBe(0)
+        ->and($fake->ended)->toBe([]);
+    $change(['next' => time() - 1]);
+    expect(google()->endLeft())->toBe(1)
+        // The others of the Google account aren't ended this late: somebody could have connected them anew.
+        ->and($fake->ended)->toBe([false])
+        ->and(end($fake->requests)['body']['key'])->toContain($secret)
+        ->and(State::get(Google::ENDINGS))->toBeNull()
+        ->and(google()->isConnected())->toBeTrue()
+        ->and(google()->endLeft())->toBe(0)
+        ->and($fake->ended)->toHaveCount(1);
+
+    // One that never works is given up, and so is one that can't be read any more.
+    foreach ([['until' => time() - 1], ['key' => 'nonsense']] as $values) {
+        $fake = connected(property: null);
+        $fake->service['disconnect'] = array_fill(0, 2, FakeGoogle::refuse('key', 401));
+        google()->disconnect();
+        $change($values);
+        expect(google()->endLeft())->toBe(0)
+            ->and(State::get(Google::ENDINGS))->toBeNull();
     }
 });
 
@@ -586,9 +632,13 @@ it('shows the figures to those who may see them', function() {
 it('takes no answer from Google that this session didn’t ask for', function() {
     $this->withoutTransaction();
     asUser([Permissions::MANAGE_SETTINGS, Permissions::MANAGE_CONNECTIONS], function(string $name) {
-        expect(Web::cp($name, 'quick-seo/settings/google/callback?code=good&state=guess')->getStatusCode())->toBe(400)
-            ->and(Web::cp($name, 'quick-seo/settings/google/callback?code=good&state=')->getStatusCode())->toBe(400)
-            ->and(Web::cp($name, 'quick-seo/settings/google/callback?code=good')->getStatusCode())->toBe(400);
+        foreach (['&state=guess', '&state=', ''] as $state) {
+            $answer = Web::cp($name, "quick-seo/settings/google/callback?code=good$state");
+            // The code doesn't stay in the address bar.
+            expect($answer->getStatusCode())->toBe(302)
+                ->and($answer->getHeaderLine('Location'))->toContain('/quick-seo/settings/google')->not->toContain('code')
+                ->and(google()->connection())->toBeNull();
+        }
         foreach (['connect', 'disconnect', 'save', 'fetch'] as $action) {
             expect(Web::cp($name, "actions/quick-seo/google/$action")->getStatusCode())->toBeIn([400, 405]);
         }
@@ -613,6 +663,43 @@ it('keeps the figures when the next account doesn’t have their property', func
                 ->and(Web::cp($name, 'actions/quick-seo/google/save', ['properties' => ['default' => 'https://foreign.example.test/']])->getStatusCode())->toBe(400);
         });
     } finally {
+        searchConsole()->forget();
+        State::set(Google::STATE, null);
+    }
+});
+
+it('says when Google lists a site that nobody proved to be theirs, and finds it once somebody has', function() {
+    $this->withoutTransaction();
+    try {
+        asUser([Permissions::MANAGE_SETTINGS, Permissions::MANAGE_CONNECTIONS], function(string $name) {
+            $fake = new FakeGoogle();
+            $fake->properties = ['http://other.example.test/'];
+            $fake->unverified = ['https://nobody.example.test/', 'sc-domain:example.test'];
+            connected($fake, null);
+            FakeGoogle::share($fake);
+            Craft::$app->getCache()->flush();
+            expect(searchConsole()->listed())->toBe(['verified' => $fake->properties, 'unverified' => $fake->unverified]);
+            $text = static fn(): string => screenText($name, 'quick-seo/settings/google');
+            expect($text())->toContain('Google lists example.test in the connected account')
+                ->not->toContain('has no property for https://test.example.test/')
+                ->not->toContain('nobody.example.test');
+
+            // It's there at once, and what was used so far can end the same way.
+            $fake->properties = [FakeGoogle::PROPERTY];
+            $fake->unverified = [];
+            FakeGoogle::share($fake);
+            expect($text())->not->toContain('Google lists')->toContain('test.example.test/</option>');
+            searchConsole()->setProperty(siteOf(), FakeGoogle::PROPERTY);
+            $fake->properties = [];
+            $fake->unverified = [FakeGoogle::PROPERTY];
+            FakeGoogle::share($fake);
+            Craft::$app->getCache()->flush();
+            expect($text())->toContain('Google lists ' . FakeGoogle::PROPERTY . ' in the connected account')
+                ->not->toContain('have this property, so no new figures come in');
+            searchConsole()->forget();
+        });
+    } finally {
+        FakeGoogle::share(null);
         searchConsole()->forget();
         State::set(Google::STATE, null);
     }
@@ -651,9 +738,12 @@ it('connects and disconnects in the control panel', function() {
                 ->and($open("{$callback}state={$query['state']}&error=denied")->getStatusCode())->toBe(302)
                 ->and(google()->connection())->toBeNull()
                 // Each trip is good for one time, and only with its own state.
-                ->and($open("{$callback}state={$query['state']}&code=good")->getStatusCode())->toBe(400);
+                ->and($open("{$callback}state={$query['state']}&code=good")->getStatusCode())->toBe(302)
+                ->and(google()->connection())->toBeNull()
+                ->and(plainText((string)$open('quick-seo/settings/google')->getBody()))->toContain('doesn’t belong to a question of yours');
             $start();
-            expect($open("{$callback}state={$query['state']}&code=good")->getStatusCode())->toBe(400);
+            expect($open("{$callback}state={$query['state']}&code=good")->getStatusCode())->toBe(302)
+                ->and(google()->connection())->toBeNull();
 
             $query = $start();
             expect($open("{$callback}state={$query['state']}&code=good")->getStatusCode())->toBe(302)

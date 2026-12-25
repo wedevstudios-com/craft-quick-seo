@@ -12,6 +12,9 @@ The same connection lets audits measure pages with [PageSpeed](audit.md#pagespee
 
 You come back to the settings, and Quick SEO finds the property of each site by itself. You can choose another one.
 
+If the settings say that the account isn't verified for a site, Google lists it there but gives no figures. Prove in Search Console that
+the site is yours, or have one of its owners there add your account as a user. Then open the settings again.
+
 Quick SEO can only read. But it can read all sites of the Google account you choose, so take one that sees no more than needed.
 Google lets a Search Console user with restricted access see most data.
 
@@ -26,6 +29,9 @@ The control panel needs an address with https, and the server has to reach `conn
 - **The sitemap:** once you've submitted it in Search Console, you see when Google last read it.
 
 Google leaves out searches that only a few people made, so the searches add up to less than all clicks.
+
+Google counts links to a section of a page, such as `/guide#prices`, as pages of their own. Quick SEO adds them to the page, so a page
+can be shown there a few more times than in Google's own table.
 
 The figures come straight from Google to your site. A small service of WeDevStudios only opens the door: Quick SEO's app at Google
 needs a secret that can't be in a plugin. [What the service gets](privacy.md#the-connection-service) is little, and it keeps
@@ -46,6 +52,10 @@ them too.
 **Also end the access of all other sites that use this Google account** is for when somebody could have got hold of the access,
 such as after a break-in. You can do the same in your [Google account](https://myaccount.google.com/connections): remove Quick SEO
 there.
+
+When the connection service can't be reached at that moment, Quick SEO says so and tries again each hour, for up to two weeks. It
+keeps the access for that, encrypted as before, and does nothing else with it. This ends only this site's connection, not those of
+the other sites.
 
 ## If the connection ends
 

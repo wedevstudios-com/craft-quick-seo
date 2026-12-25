@@ -31,6 +31,9 @@ final class FakeGoogle
     /** @var string[] */
     public array $properties = [self::PROPERTY, 'sc-domain:example.test', 'http://other.example.test/'];
 
+    /** @var string[] What Google lists without giving any figures */
+    public array $unverified = ['https://nobody.example.test/'];
+
     /** Whether somebody took back the access in the Google account */
     public bool $isRevoked = false;
 
@@ -77,6 +80,37 @@ final class FakeGoogle
     }
 
     /**
+     * Has the web server's stand-in list the same properties, or the usual ones again with null.
+     */
+    public static function share(?self $fake): void
+    {
+        $file = self::shared();
+        if ($fake !== null) {
+            file_put_contents($file, json_encode([$fake->properties, $fake->unverified]));
+        } elseif (is_file($file)) {
+            unlink($file);
+        }
+    }
+
+    /**
+     * The web server's stand-in.
+     */
+    public static function forServer(): self
+    {
+        $fake = new self();
+        if (is_file(self::shared())) {
+            [$fake->properties, $fake->unverified] = json_decode((string)file_get_contents(self::shared()), true);
+        }
+
+        return $fake;
+    }
+
+    private static function shared(): string
+    {
+        return getenv('QS_TEST_RUN') . '/storage/google.json';
+    }
+
+    /**
      * @param array<string, mixed> $options
      */
     public function __invoke(RequestInterface $request, array $options = []): PromiseInterface
@@ -111,7 +145,7 @@ final class FakeGoogle
         if (str_ends_with($url, '/v3/sites')) {
             return self::json(['siteEntry' => [
                 ...array_map(static fn(string $property): array => ['siteUrl' => $property, 'permissionLevel' => 'siteOwner'], $this->properties),
-                ['siteUrl' => 'https://nobody.example.test/', 'permissionLevel' => 'siteUnverifiedUser'],
+                ...array_map(static fn(string $property): array => ['siteUrl' => $property, 'permissionLevel' => 'siteUnverifiedUser'], $this->unverified),
                 ['siteUrl' => 'sc-creator-profile:tiktok.com/user/xyz', 'permissionLevel' => 'siteOwner'],
             ]]);
         }

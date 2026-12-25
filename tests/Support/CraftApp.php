@@ -86,7 +86,7 @@ final class CraftApp
             $app = Craft6Site::application((string)getenv('QS_CRAFT6_ROOT'), $runPath);
             $app->booted(static function(): void {
                 IntegrationTestCase::stayOffline();
-                Compat::$httpHandler = new FakeGoogle();
+                Compat::$httpHandler = FakeGoogle::forServer();
                 Plugin::getInstance()->getWriter()->generator = new FakeGenerator();
                 $user = self::webUser();
                 if ($user !== null) {
@@ -102,7 +102,7 @@ final class CraftApp
         }
         self::definePaths($runPath);
         IntegrationTestCase::stayOffline();
-        Compat::$httpHandler = new FakeGoogle();
+        Compat::$httpHandler = FakeGoogle::forServer();
         $app = require self::pluginRoot() . '/vendor/craftcms/cms/bootstrap/web.php';
         Plugin::getInstance()->getWriter()->generator = new FakeGenerator();
         $user = self::webUser();

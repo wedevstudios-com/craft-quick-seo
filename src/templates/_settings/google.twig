@@ -32,9 +32,11 @@
               value: row.state.property ?? '',
               options: options,
               disabled: problem is not null,
-              instructions: not row.fits and not row.state and not problem ? 'The connected Google account has no property for {url}.'|t('quick-seo', {url: row.site.baseUrl}) : null,
+              instructions: not row.fits and not row.state and not row.unverified and not problem ? 'The connected Google account has no property for {url}.'|t('quick-seo', {url: row.site.baseUrl}) : null,
             }) }}
-            {% if row.state %}
+            {% if row.unverified %}
+              {{ ui.note('warn', 'Google lists {property} in the connected account, but the account isn’t verified for it, so there are no figures. Verify it in Search Console, then open this page again.'|t('quick-seo', {property: row.unverified|replace({'sc-domain:': ''})})) }}
+            {% elseif row.state %}
               {% if row.isLost %}
                 {{ ui.note('warn', 'The connected Google account doesn’t have this property, so no new figures come in. Connect with an account that has it, or choose another one.'|t('quick-seo')) }}
               {% elseif row.state.problem %}

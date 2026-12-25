@@ -17,6 +17,7 @@ class SchedulerController extends Controller
         'notFound' => 'Tidies the list of missing addresses.',
         'searchConsole' => 'Fetches new figures from Search Console.',
         'searchConsoleDays' => 'Deletes figures older than the settings keep them.',
+        'searchConsoleEndings' => 'Ends connections with Search Console that couldn’t be ended before.',
         'indexMonitor' => 'Asks Google which pages are in its index.',
         'audits' => 'Starts audits that are due.',
         'alerts' => 'Checks for trouble, and sends alerts.',

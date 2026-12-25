@@ -58,15 +58,27 @@ class SearchConsole extends Component
      */
     public function properties(): array
     {
+        return $this->listed()['verified'];
+    }
+
+    /**
+     * What Google lists for the connected account: the properties it can read, and those that wait for somebody to
+     * prove that the site is theirs. Google gives no figures for these.
+     *
+     * @return array{verified: string[], unverified: string[]}
+     * @throws GoogleException
+     */
+    public function listed(): array
+    {
         $entries = Plugin::getInstance()->getGoogle()->request('GET', self::API . 'sites')['siteEntry'] ?? [];
-        $properties = [];
+        $properties = ['verified' => [], 'unverified' => []];
         foreach (is_array($entries) ? $entries : [] as $entry) {
             $url = is_array($entry) ? (string)($entry['siteUrl'] ?? '') : '';
-            if (($entry['permissionLevel'] ?? '') !== 'siteUnverifiedUser' && preg_match('#^(https?://|sc-domain:)#', $url)) {
-                $properties[] = $url;
+            if (preg_match('#^(https?://|sc-domain:)#', $url)) {
+                $properties[($entry['permissionLevel'] ?? '') === 'siteUnverifiedUser' ? 'unverified' : 'verified'][] = $url;
             }
         }
-        sort($properties);
+        sort($properties['verified']);
 
         return $properties;
     }

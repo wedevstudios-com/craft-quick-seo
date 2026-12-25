@@ -27,6 +27,9 @@ class Google extends Component
 {
     public const STATE = 'google';
 
+    /** Connections that are gone from here, but that the service didn't confirm to have ended. */
+    public const ENDINGS = 'googleEndings';
+
     /** Pages of a property that may be checked in a day, until the service says something else. */
     public const INSPECTIONS = 1800;
 
@@ -38,6 +41,10 @@ class Google extends Component
 
     /** Seconds over which sites spread what they do by themselves. */
     private const SPREAD = 3000;
+
+    /** Seconds between two tries to end a connection, and until it's given up. */
+    private const TRY_AGAIN = 3600;
+    private const GIVE_UP = 14 * 86400;
 
     public function isConnected(): bool
     {
@@ -142,24 +149,30 @@ class Google extends Component
     }
 
     /**
-     * Ends the connection of this site and forgets it.
+     * Ends the connection of this site and forgets it. When the service can't be reached, {@see endLeft()} goes on
+     * trying: a copy of the key that somebody has would work until then.
      *
      * @param bool $isEverywhere Whether Google also ends the access of all other sites that use the same Google account
-     * @return bool Whether that was confirmed. The key is gone from here either way.
+     * @return bool Whether that was confirmed. The site isn't connected any more either way.
      */
     public function disconnect(bool $isEverywhere = false): bool
     {
-        if ($this->connection() === null) {
+        $connection = $this->connection();
+        if ($connection === null) {
             return true;
         }
         $keys = $this->keys();
         $isDone = true;
         if ($keys !== null && ($isEverywhere || !$this->isCopy())) {
-            try {
-                $answer = $this->ask('disconnect', ['key' => $keys[0], 'everywhere' => $isEverywhere], $keys[1]);
-                $isDone = $isEverywhere ? ($answer['revoked'] ?? null) === true : array_key_exists('revoked', $answer);
-            } catch (GoogleException) {
-                $isDone = false;
+            $revoked = $this->end($keys, $isEverywhere);
+            $isDone = $isEverywhere ? $revoked === true : $revoked !== null;
+            if ($revoked === null) {
+                State::set(self::ENDINGS, [...self::endings(), [
+                    'key' => $connection['key'],
+                    'secret' => $connection['secret'],
+                    'next' => 0,
+                    'until' => time() + self::GIVE_UP,
+                ]]);
             }
         }
         if ($keys !== null) {
@@ -169,6 +182,57 @@ class Google extends Component
         Plugin::getInstance()->getActivity()->log(Activity::CONNECTION, Activity::DISABLED, 'Google Search Console');
 
         return $isDone;
+    }
+
+    /**
+     * Ends connections that were given up here while the service couldn't be reached. Only those: ending the access of
+     * all sites that use the same Google account later could end new connections too.
+     *
+     * @return int How many ended
+     */
+    public function endLeft(): int
+    {
+        $ended = 0;
+        foreach (self::endings() as $ending) {
+            if ($ending['next'] > time()) {
+                continue;
+            }
+            $keys = self::read($ending);
+            $isEnded = $keys !== null && $this->end($keys) !== null;
+            $ended += (int)$isEnded;
+            $isOver = $isEnded || $keys === null || $ending['until'] < time();
+            // Somebody can have disconnected in the meantime, so this only changes its own.
+            $others = array_values(array_filter(self::endings(), static fn(array $other): bool => $other['key'] !== $ending['key']));
+            State::set(self::ENDINGS, $isOver ? ($others ?: null) : [...$others, ['next' => time() + self::TRY_AGAIN] + $ending]);
+        }
+
+        return $ended;
+    }
+
+    /**
+     * @param array{string, string} $keys
+     * @return bool|null Whether Google confirmed that it ended for all sites. Null when it isn't even ended for this one.
+     */
+    private function end(array $keys, bool $isEverywhere = false): ?bool
+    {
+        try {
+            $answer = $this->ask('disconnect', ['key' => $keys[0], 'everywhere' => $isEverywhere], $keys[1]);
+
+            return array_key_exists('revoked', $answer) ? $answer['revoked'] === true : null;
+        } catch (GoogleException $e) {
+            // Somebody ended it before.
+            return $e->reason === GoogleException::BLOCKED ? false : null;
+        }
+    }
+
+    /**
+     * @return list<array{key: string, secret: string, next: int, until: int}>
+     */
+    private static function endings(): array
+    {
+        $endings = State::get(self::ENDINGS);
+
+        return is_array($endings) ? array_values($endings) : [];
     }
 
     /**
@@ -383,9 +447,17 @@ class Google extends Component
      */
     private function keys(): ?array
     {
-        $connection = $this->connection();
+        return self::read($this->connection() ?? []);
+    }
+
+    /**
+     * @param array<string, mixed> $stored
+     * @return array{string, string}|null
+     */
+    private static function read(array $stored): ?array
+    {
         $read = static fn(mixed $value): ?string => is_string($value) ? Compat::decrypt($value) : null;
-        [$key, $secret] = [$read($connection['key'] ?? null), $read($connection['secret'] ?? null)];
+        [$key, $secret] = [$read($stored['key'] ?? null), $read($stored['secret'] ?? null)];
 
         return $key !== null && $secret !== null ? [$key, $secret] : null;
     }

@@ -38,6 +38,7 @@ class Scheduler extends Component
             'notFound' => static fn(): int => $plugin->getNotFound()->purge(),
             'searchConsole' => static fn(): int => $plugin->getSearchConsole()->syncDue(),
             'searchConsoleDays' => static fn(): int => $plugin->getSearchConsole()->purge(),
+            'searchConsoleEndings' => static fn(): int => $plugin->getGoogle()->endLeft(),
             'indexMonitor' => static fn(): int => $plugin->getIndexMonitor()->queueDue(),
             'audits' => static fn(): int => $plugin->getAudits()->queueDue(),
             'alerts' => static fn(): int => $plugin->getAlerts()->check(),

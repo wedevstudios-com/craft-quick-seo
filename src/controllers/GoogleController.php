@@ -43,16 +43,20 @@ class GoogleController extends BaseSettingsController
         $plugin = Plugin::getInstance();
         $google = $plugin->getGoogle();
         $connection = $google->connection();
-        [$properties, $problem] = $google->isConnected() ? $this->properties() : [[], null];
+        [$properties, $problem, $unverified] = $google->isConnected() ? $this->properties() : [[], null, []];
         $sites = [];
         foreach (Craft::$app->getSites()->getAllSites() as $site) {
             if ($site->hasUrls) {
+                $state = $plugin->getSearchConsole()->stateOf((int)$site->id);
                 $sites[] = [
                     'site' => $site,
-                    'state' => $state = $plugin->getSearchConsole()->stateOf((int)$site->id),
+                    'state' => $state,
                     'fits' => array_values(array_filter($properties, static fn(string $property): bool => $property === ($state['property'] ?? null) || $plugin->getSearchConsole()::covers($property, $site))),
                     // The figures stay when another account is connected that doesn't have their property.
                     'isLost' => $problem === null && $state !== null && !in_array($state['property'], $properties, true),
+                    'unverified' => $state !== null
+                        ? (in_array($state['property'], $unverified, true) ? $state['property'] : null)
+                        : ($plugin->getSearchConsole()->bestFor($site, $properties) === null ? $plugin->getSearchConsole()->bestFor($site, $unverified) : null),
                 ];
             }
         }
@@ -92,7 +96,7 @@ class GoogleController extends BaseSettingsController
 
     /**
      * Where people come back to. It's a plain link, so it only does something for the session that asked for it, and
-     * one time.
+     * one time. It always goes on to the settings, so that no code stays in the address bar.
      */
     public function actionCallback(): Response
     {
@@ -101,7 +105,7 @@ class GoogleController extends BaseSettingsController
         $session->remove(self::SESSION);
         $state = $this->request->getQueryParam('state');
         if (!is_array($asked) || !is_string($state) || !hash_equals((string)($asked['state'] ?? ''), $state) || $asked['until'] < time()) {
-            throw new BadRequestHttpException(Craft::t('quick-seo', 'This answer from Google doesn’t belong to a question of yours. Start again from the settings.'));
+            return $this->back(Craft::t('quick-seo', 'This answer from Google doesn’t belong to a question of yours, so nothing was changed. Start again from here.'));
         }
         $code = $this->request->getQueryParam('code');
         if (!is_string($code) || $code === '') {
@@ -115,11 +119,11 @@ class GoogleController extends BaseSettingsController
         try {
             $plugin->getGoogle()->connect($code, (string)$asked['proof'], (int)Craft::$app->getUser()->getId());
             $this->forgetProperties();
-            $properties = $plugin->getSearchConsole()->properties();
+            ['verified' => $properties, 'unverified' => $unverified] = $plugin->getSearchConsole()->listed();
         } catch (GoogleException $e) {
             return $this->back(GoogleException::explain($e->reason));
         }
-        $found = $lost = 0;
+        $found = $lost = $waiting = 0;
         foreach (Craft::$app->getSites()->getAllSites() as $site) {
             $state = $site->hasUrls ? $plugin->getSearchConsole()->stateOf((int)$site->id) : null;
             if ($state !== null && in_array($state['property'], $properties, true)) {
@@ -130,11 +134,14 @@ class GoogleController extends BaseSettingsController
                 $found++;
             } elseif ($state !== null) {
                 $lost++;
+            } elseif ($site->hasUrls && $plugin->getSearchConsole()->bestFor($site, $unverified) !== null) {
+                $waiting++;
             }
         }
         $this->setSuccessFlash(match (true) {
             $lost > 0 => Craft::t('quick-seo', 'Connected, but this Google account doesn’t have a property used so far. Look at your sites below.'),
             $found > 0 => Craft::t('quick-seo', 'Connected. The figures are being fetched, which can take a while the first time.'),
+            $waiting > 0 => Craft::t('quick-seo', 'Connected, but this Google account isn’t verified for your sites in Search Console.'),
             default => Craft::t('quick-seo', 'Connected, but this Google account has no property for your sites.'),
         });
 
@@ -157,7 +164,7 @@ class GoogleController extends BaseSettingsController
         if (!$isDone) {
             $this->setFailFlash($isEverywhere
                 ? Craft::t('quick-seo', 'Disconnected here, but Google didn’t confirm it for the other sites. Remove Quick SEO in your Google account.')
-                : Craft::t('quick-seo', 'Disconnected here, but the connection service didn’t confirm it. To be sure, remove Quick SEO in your Google account. That ends it for all your sites.'));
+                : Craft::t('quick-seo', 'Disconnected here, but the connection service didn’t confirm it yet. Quick SEO tries again by itself. If somebody could have got hold of the access, remove Quick SEO in your Google account now. That ends it for all your sites.'));
         } else {
             $this->setSuccessFlash($isEverywhere ? Craft::t('quick-seo', 'Disconnected, for all sites that use this Google account.') : Craft::t('quick-seo', 'Disconnected.'));
         }
@@ -211,25 +218,28 @@ class GoogleController extends BaseSettingsController
     }
 
     /**
-     * The properties of the connected account, or why there are none.
+     * The properties of the connected account, or why there are none, and those that aren't verified. These are asked
+     * for each time, so that somebody who comes back from verifying one finds it.
      *
-     * @return array{string[], ?string}
+     * @return array{string[], ?string, string[]}
      */
     private function properties(): array
     {
         $cache = Craft::$app->getCache();
         $cached = $cache->get(self::SESSION);
         if (is_array($cached)) {
-            return [$cached, null];
+            return [$cached, null, []];
         }
         try {
-            $properties = Plugin::getInstance()->getSearchConsole()->properties();
+            ['verified' => $properties, 'unverified' => $unverified] = Plugin::getInstance()->getSearchConsole()->listed();
         } catch (GoogleException $e) {
-            return [[], GoogleException::explain($e->reason)];
+            return [[], GoogleException::explain($e->reason), []];
         }
-        $cache->set(self::SESSION, $properties, 600);
+        if ($unverified === []) {
+            $cache->set(self::SESSION, $properties, 600);
+        }
 
-        return [$properties, null];
+        return [$properties, null, $unverified];
     }
 
     private function forgetProperties(): void
