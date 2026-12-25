@@ -117,6 +117,17 @@ it('takes no crawler for another one', function() {
     }
 });
 
+it('takes no assistant for another one', function() {
+    $assistants = (require dirname(__DIR__, 2) . '/src/data/ai-crawlers.php')['assistants'];
+    foreach ($assistants as $name => $hosts) {
+        foreach ($hosts as $host) {
+            expect(AiCrawlers::assistant("https://$host/some/page"))->toBe($name)
+                ->and(AiCrawlers::assistant(null, $host))->toBe($name)
+                ->and(AiCrawlers::assistant("https://$host.example.test/"))->toBeNull();
+        }
+    }
+});
+
 it('knows where a visitor came from', function(?string $referrer, string $source, ?string $assistant) {
     expect(AiCrawlers::assistant($referrer, $source))->toBe($assistant);
 })->with([

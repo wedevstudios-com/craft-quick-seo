@@ -46,6 +46,7 @@ return [
     // The websites that visitors come from. ChatGPT also adds its name to the links it shows.
     'assistants' => [
         'ChatGPT' => ['chatgpt.com', 'chat.openai.com'],
+        'Claude' => ['claude.ai'],
         'Copilot' => ['copilot.microsoft.com', 'copilot.com', 'm365.cloud.microsoft'],
         'DeepSeek' => ['chat.deepseek.com'],
         'Duck.ai' => ['duck.ai'],
