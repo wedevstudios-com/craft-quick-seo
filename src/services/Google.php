@@ -28,7 +28,7 @@ class Google extends Component
     public const READ = 'https://www.googleapis.com/auth/webmasters.readonly';
     public const WRITE = 'https://www.googleapis.com/auth/webmasters';
 
-    private const STATE = 'google';
+    public const STATE = 'google';
     private const CACHE = 'quick-seo:google:';
 
     public function isConfigured(): bool

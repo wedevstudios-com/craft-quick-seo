@@ -71,8 +71,8 @@ class DefaultsController extends BaseCpController
                 ['label' => Craft::t('quick-seo', 'SEO'), 'url' => 'quick-seo'],
                 ['label' => Craft::t('quick-seo', 'Defaults'), 'url' => 'quick-seo/defaults'],
             ])
-            ->pageSidebarTemplate('quick-seo/defaults/_nav', ['lists' => $places, 'scope' => $scope, 'uid' => $uid])
-            ->contentTemplate('quick-seo/defaults/index', [
+            ->pageSidebarTemplate('quick-seo/_defaults/_nav', ['lists' => $places, 'scope' => $scope, 'uid' => $uid])
+            ->contentTemplate('quick-seo/_defaults/index', [
                 'form' => $form ?? Form::of($own),
                 'own' => $own,
                 'inherited' => $inherited,
@@ -159,7 +159,7 @@ class DefaultsController extends BaseCpController
         $inherited = $defaults->inherited($scope, $uid, $site?->uid);
         $type = $type !== '' ? $type : $inherited->text('schemaType');
 
-        return $this->asJson(['html' => Compat::view()->renderTemplate('quick-seo/defaults/_mapping', [
+        return $this->asJson(['html' => Compat::view()->renderTemplate('quick-seo/_defaults/_mapping', [
             'type' => $type,
             'mapping' => $this->mapping($type, $own['schemaMap'][$type] ?? [], $inherited->schemaMap($type), Mapping::fields($this->layouts($scope, $uid))),
             'readOnly' => !$this->allowsAdminChanges(),

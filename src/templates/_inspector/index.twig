@@ -1,0 +1,112 @@
+{# What the plugin says about a page, next to what the page really sends. #}
+{% extends 'quick-seo/_audit/_layout.twig' %}
+{% import '_includes/forms.twig' as forms %}
+{% import 'quick-seo/_ui.twig' as ui %}
+
+{% block content %}
+<div class="qs-card qs-inspector">
+<form method="get" action="{{ cpUrl('quick-seo/audit/inspector') }}">
+  {{ forms.textField({
+    label: 'Page URL'|t('quick-seo'),
+    instructions: 'The full address of a page of this site. It’s opened as a visitor would open it.'|t('quick-seo'),
+    id: 'url',
+    name: 'url',
+    value: url,
+    type: 'url',
+    class: 'ltr',
+    placeholder: siteUrl(),
+    required: true,
+  }) }}
+  <button type="submit" class="btn submit">{{ 'Inspect'|t('quick-seo') }}</button>
+</form>
+
+{% if result %}
+  <hr>
+  {% if result.error %}
+    <div role="alert">{{ ui.note('bad', result.error) }}</div>
+  {% endif %}
+
+  {% if result.redirect %}
+    {{ ui.note('info', 'Redirects to {url}'|t('quick-seo', {url: result.redirect})) }}
+  {% endif %}
+
+  {% if result.issues %}
+    <h2>{{ 'Findings'|t('quick-seo') }}</h2>
+    <ul class="qs-steps">
+      {% for issue in result.issues %}
+        {% set state = {error: 'bad', warning: 'warn'}[issue.level] ?? 'info' %}
+        <li data-state="{{ state }}">{{ ui.icon(state, 18) }} <span>{{ issue.message }}</span></li>
+      {% endfor %}
+    </ul>
+  {% elseif result.status %}
+    {{ ui.note('good', 'Nothing to fix: the page says what Quick SEO says.'|t('quick-seo')) }}
+  {% endif %}
+
+  {% if result.page %}
+    {% set page = result.page %}
+    <h2 id="says">{{ 'What Quick SEO says'|t('quick-seo') }}</h2>
+    <div class="qs-table-wrap" role="region" aria-labelledby="says" tabindex="0">
+    <table class="data fullwidth qs-values">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'Tag'|t('quick-seo') }}</th>
+          <th scope="col">{{ 'Value'|t('quick-seo') }}</th>
+          <th scope="col">{{ 'Comes from'|t('quick-seo') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in [
+          {label: 'Title'|t('quick-seo'), value: page.title, source: result.sources.title},
+          {label: 'Description'|t('quick-seo'), value: page.description, source: result.sources.description},
+          {label: 'Robots'|t('quick-seo'), value: page.robotsContent(), source: result.sources.robots},
+          {label: 'Canonical URL'|t('quick-seo'), value: page.canonical, source: result.sources.canonical},
+          {label: 'Breadcrumbs'|t('quick-seo'), value: page.breadcrumbs|map(crumb => crumb.title)|join(' › '), source: 'url'},
+          {label: 'Structured data'|t('quick-seo'), value: page.schema|map(node => node['@type']|join(', '))|join(' · '), source: result.sources.schemaType},
+          {label: 'Social image'|t('quick-seo'), value: page.social.image.url ?? null, source: result.sources.socialImage},
+        ] %}
+          <tr>
+            <th scope="row">{{ row.label }}</th>
+            <td>{{ row.value ?: '–' }}</td>
+            <td>{{ row.value ? sourceLabels[row.source] ?? row.source : '' }}</td>
+          </tr>
+        {% endfor %}
+        {% for alternate in page.alternates %}
+          <tr>
+            <th scope="row">{{ 'Language {code}'|t('quick-seo', {code: alternate.hreflang}) }}</th>
+            <td><span dir="ltr">{{ alternate.url }}</span></td>
+            <td>{{ 'The site’s language'|t('quick-seo') }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  {% endif %}
+
+  {% if result.tags %}
+    <h2 id="sends">{{ 'What the page sends'|t('quick-seo') }}</h2>
+    <div class="qs-table-wrap" role="region" aria-labelledby="sends" tabindex="0">
+    <table class="data fullwidth qs-values">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'Tag'|t('quick-seo') }}</th>
+          <th scope="col">{{ 'Value'|t('quick-seo') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tag in result.tags %}
+          {% set attributes = tag.attributes %}
+          <tr>
+            <th scope="row"><code>{{ tag.tag }}{{ attributes.name ?? attributes.property ?? attributes.rel ?? attributes.type ?? false ? ' ' ~ (attributes.name ?? attributes.property ?? attributes.rel ?? attributes.type) }}</code></th>
+            <td>
+              {%- if tag.content %}{{ tag.content|slice(0, 1000) }}
+              {%- else %}{{ attributes.content ?? attributes.href ?? attributes.src ?? attributes.charset ?? '' }}{{ attributes.hreflang ?? false ? ' (' ~ attributes.hreflang ~ ')' }}{% endif -%}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  {% endif %}
+{% endif %}
+</div>
+{% endblock %}

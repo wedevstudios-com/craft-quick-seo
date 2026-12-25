@@ -204,7 +204,7 @@ class IndexMonitor extends Component
             'redirect' => [Craft::t('quick-seo', 'Leads elsewhere'), Craft::t('quick-seo', 'Google was sent on to another address when it opened the page. Check the redirects for it.')],
             'noindex' => [Craft::t('quick-seo', 'Hidden from search'), Craft::t('quick-seo', 'The page told Google to leave it out when Google was last there. If that has changed, wait for the next visit.')],
             'robots' => [Craft::t('quick-seo', 'Closed off by robots.txt'), Craft::t('quick-seo', 'A rule in robots.txt keeps Google from opening the page.')],
-            'missing' => [Craft::t('quick-seo', 'Not found'), Craft::t('quick-seo', 'There was no page at this address when Google was last there. If there is one now, wait for the next visit.')],
+            'missing' => [Craft::t('quick-seo', 'Not found (404)'), Craft::t('quick-seo', 'There was no page at this address when Google was last there. If there is one now, wait for the next visit.')],
             'empty' => [Craft::t('quick-seo', 'Looks empty'), Craft::t('quick-seo', 'The page opens, but to Google it looks like one that says “not found”. Give it more to say.')],
             'server' => [Craft::t('quick-seo', 'Server error'), Craft::t('quick-seo', 'Your site gave an error when Google opened the page. Look for it in Craft’s log.')],
             'denied' => [Craft::t('quick-seo', 'No access'), Craft::t('quick-seo', 'Google wasn’t let in. A password, a firewall or a bot check can be the reason.')],

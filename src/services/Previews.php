@@ -29,6 +29,7 @@ class Previews extends Component
      *     url: string,
      *     place: string,
      *     host: string,
+     *     language: array{lang: string, dir: string},
      *     image: ?string,
      *     noindex: bool,
      *     isLiveSite: bool,
@@ -59,6 +60,7 @@ class Previews extends Component
             'url' => $url,
             'place' => self::place($url !== '' ? $url : Urls::page('', $siteId)),
             'host' => (string)parse_url($url !== '' ? $url : Urls::page('', $siteId), PHP_URL_HOST),
+            'language' => self::language($siteId),
             'image' => $image !== null ? $plugin->getPages()->picture($image, $siteId)['url'] ?? null : null,
             'noindex' => $defaults->flag('noindex'),
             'isLiveSite' => Indexing::isAllowed(),
@@ -85,6 +87,18 @@ class Previews extends Component
             ],
             'summary' => $plugin->getContent()->summary($element) !== '' ? $plugin->getPages()->contentDescription($element) : '',
         ];
+    }
+
+    /**
+     * The attributes of an element whose text is in a site's language, whatever the language of the control panel.
+     *
+     * @return array{lang: string, dir: string}
+     */
+    public static function language(int $siteId): array
+    {
+        $site = Craft::$app->getSites()->getSiteById($siteId, true);
+
+        return ['lang' => (string)$site?->language, 'dir' => $site?->getLocale()->getOrientation() ?? 'ltr'];
     }
 
     /**

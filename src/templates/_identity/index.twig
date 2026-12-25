@@ -1,0 +1,264 @@
+{# Who the site belongs to. Parts that only fit some kinds of owners are hidden for the others, not dropped. #}
+{% import '_includes/forms.twig' as forms %}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% import _self as self %}
+{% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
+
+{% macro text(config, key, form) %}
+  {%- import '_includes/forms.twig' as forms -%}
+  {{ forms.textField({
+    id: key,
+    name: "identity[#{key}]",
+    value: form.values[key] ?? null,
+    errors: form.getErrors(key),
+  }|merge(config)) }}
+{% endmacro %}
+
+{# Attributes for a part that's only for some kinds of owners. #}
+{% macro only(types, type) %}data-for="{{ types|join(' ') }}"{% if type not in types %} hidden{% endif %}{% endmacro %}
+
+{% macro image(config, key, asset) %}
+  {%- import '_includes/forms.twig' as forms -%}
+  {{ forms.elementSelectField({
+    id: key,
+    name: "identity[#{key}]",
+    elementType: 'craft\\elements\\Asset',
+    elements: asset ? [asset] : [],
+    criteria: {kind: 'image'},
+    limit: 1,
+    single: true,
+    selectionLabel: 'Choose an image'|t('quick-seo'),
+  }|merge(config)) }}
+{% endmacro %}
+
+<quick-seo-identity class="qs qs-screen qs-identity">
+  {{ hiddenInput('site', site.handle) }}
+
+  {{ ui.sites(sites, site, 'quick-seo/identity') }}
+  <p class="qs-intro">{{ 'Tells search engines and AI assistants whose site this is. It also fills in what pages don’t have themselves, such as an image.'|t('quick-seo') }}</p>
+
+  <section class="qs-panel" aria-labelledby="about-heading">
+    <h2 id="about-heading">{{ 'About the site'|t('quick-seo') }}</h2>
+    {{ forms.selectField({
+      label: 'The site belongs to'|t('quick-seo'),
+      id: 'type',
+      name: 'identity[type]',
+      value: type,
+      options: types|map((label, value) => {label: label, value: value}),
+      inputAttributes: {data: {'owner-type': true}},
+    }) }}
+    {{ self.text({label: 'Name'|t('quick-seo'), instructions: 'Shown above your pages in search results.'|t('quick-seo'), placeholder: site.name|t('site')}, 'name', form) }}
+    {{ self.text({label: 'Other name'|t('quick-seo'), instructions: 'A short form or abbreviation people also use.'|t('quick-seo')}, 'alternateName', form) }}
+    {{ forms.textareaField({
+      label: 'Description'|t('quick-seo'),
+      instructions: 'One or two sentences about what you do.'|t('quick-seo'),
+      id: 'description',
+      name: 'identity[description]',
+      value: values.description ?? null,
+      rows: 3,
+    }) }}
+    <div {{ self.only(['localBusiness'], type) }}>
+      {{ forms.selectField({
+        label: 'Kind of business'|t('quick-seo'),
+        id: 'businessType',
+        name: 'identity[businessType]',
+        value: values.businessType ?? 'LocalBusiness',
+        options: businesses|map((label, value) => {label: label, value: value}),
+      }) }}
+    </div>
+    <div {{ self.only(['organization', 'localBusiness'], type) }}>
+      {{ self.text({label: 'Legal name'|t('quick-seo'), instructions: 'If it differs from the name.'|t('quick-seo')}, 'legalName', form) }}
+      {{ self.text({label: 'Founded'|t('quick-seo'), instructions: 'A year or a date, such as “1998” or “1998-05-20”.'|t('quick-seo'), size: 12}, 'foundingDate', form) }}
+    </div>
+    <div {{ self.only(['person'], type) }}>
+      {{ self.text({label: 'Job title'|t('quick-seo')}, 'jobTitle', form) }}
+    </div>
+    <div class="qs-pair">
+      {{ self.image({label: 'Logo or portrait'|t('quick-seo'), instructions: 'At least 112 × 112 pixels.'|t('quick-seo')}, 'logo', logo) }}
+      {{ self.image({label: 'Social image'|t('quick-seo'), instructions: 'For pages without an image of their own. 1200 × 630 pixels fits best.'|t('quick-seo')}, 'socialImage', socialImage) }}
+    </div>
+  </section>
+
+  <hr>
+  <section class="qs-panel" aria-labelledby="contact-heading">
+    <h2 id="contact-heading">{{ 'Contact'|t('quick-seo') }}</h2>
+    {{ ui.note('info', 'What you enter here is public: it goes into the structured data of your pages.'|t('quick-seo')) }}
+    <div class="qs-pair">
+      {{ self.text({label: 'Email address'|t('quick-seo'), type: 'email', autocomplete: 'off'}, 'email', form) }}
+      {{ self.text({label: 'Phone number'|t('quick-seo'), instructions: null, type: 'tel', placeholder: '+1 555 010 0100', autocomplete: 'off'}, 'telephone', form) }}
+    </div>
+    <div class="qs-panel qs-inner" {{ self.only(['organization', 'localBusiness'], type) }}>
+      {{ self.text({label: 'Street and number'|t('quick-seo')}, 'street', form) }}
+      <div class="qs-pair">
+        {{ self.text({label: 'Postal code'|t('quick-seo')}, 'postalCode', form) }}
+        {{ self.text({label: 'Town or city'|t('quick-seo')}, 'locality', form) }}
+        {{ self.text({label: 'State or region'|t('quick-seo')}, 'region', form) }}
+        {{ forms.selectField({
+          label: 'Country'|t('quick-seo'),
+          id: 'country',
+          name: 'identity[country]',
+          value: values.country ?? '',
+          options: countries|map((label, value) => {label: label, value: value}),
+        }) }}
+      </div>
+    </div>
+  </section>
+
+  <div {{ self.only(['localBusiness'], type) }}>
+    <hr>
+    <section class="qs-panel" aria-labelledby="visit-heading">
+      <h2 id="visit-heading">{{ 'Visiting'|t('quick-seo') }}</h2>
+      <div class="qs-pair">
+        {{ self.text({label: 'Latitude'|t('quick-seo'), inputmode: 'decimal'}, 'latitude', form) }}
+        {{ self.text({label: 'Longitude'|t('quick-seo'), inputmode: 'decimal'}, 'longitude', form) }}
+      </div>
+      {{ self.text({label: 'Price range'|t('quick-seo'), instructions: 'Such as “€€” or “€10–€25”.'|t('quick-seo'), size: 20}, 'priceRange', form) }}
+      <div class="qs-group">
+        <h3 id="hours-heading">{{ 'Opening hours'|t('quick-seo') }}</h3>
+        <p class="qs-help">{{ 'Leave a day empty when you’re closed. The second pair is for after a break.'|t('quick-seo') }}</p>
+        <div class="qs-table-wrap" role="region" tabindex="0" aria-labelledby="hours-heading">
+          <table class="data fullwidth qs-hours">
+            <thead>
+              <tr>
+                <th scope="col">{{ 'Day'|t('quick-seo') }}</th>
+                {% for column in ['Opens'|t('quick-seo'), 'Closes'|t('quick-seo'), 'Opens again'|t('quick-seo'), 'Closes'|t('quick-seo')] %}<th scope="col">{{ column }}</th>{% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for day, rows in hours %}
+                <tr>
+                  <th scope="row">{{ days[day] }}</th>
+                  {% for i, row in rows|slice(0, 2) %}
+                    {% for key in ['opens', 'closes'] %}
+                      <td><input type="time" class="text" name="identity[hours][{{ day }}][{{ i }}][{{ key }}]" value="{{ row[key] }}" aria-label="{{ '{day}, {time}'|t('quick-seo', {day: days[day], time: key == 'closes' ? 'Closes'|t('quick-seo') : (i ? 'Opens again'|t('quick-seo') : 'Opens'|t('quick-seo'))}) }}"></td>
+                    {% endfor %}
+                  {% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {{ self.errors(form.getErrors('openingHours')) }}
+      </div>
+    </section>
+  </div>
+
+  <hr>
+  <section class="qs-panel" aria-labelledby="profiles-heading">
+    <h2 id="profiles-heading">{{ 'Profiles elsewhere'|t('quick-seo') }}</h2>
+    {{ forms.textareaField({
+      label: 'Profile URLs'|t('quick-seo'),
+      instructions: 'One per line: your pages on LinkedIn, Instagram, Wikipedia and so on.'|t('quick-seo'),
+      id: 'profiles',
+      name: 'identity[profiles]',
+      class: 'ltr',
+      value: values.profiles is defined ? (values.profiles is iterable ? values.profiles|join("\n") : values.profiles) : null,
+      rows: 4,
+      errors: form.getErrors('profiles'),
+      inputAttributes: {spellcheck: 'false'},
+    }) }}
+    <div class="qs-pair">
+      {{ self.text({label: 'Name on X'|t('quick-seo'), placeholder: '@name'}, 'xHandle', form) }}
+      {{ self.text({label: 'Name on Mastodon and the fediverse'|t('quick-seo'), placeholder: '@name@example.social'}, 'fediverseHandle', form) }}
+    </div>
+  </section>
+
+  <hr>
+  <section class="qs-panel" aria-labelledby="verification-heading">
+    <h2 id="verification-heading">{{ 'Proving the site is yours'|t('quick-seo') }}</h2>
+    <p class="qs-help">{{ 'Paste the code, or the whole tag, that a service gives you to verify the site.'|t('quick-seo') }}</p>
+    <div class="qs-pair">
+      {% for service, label in verification %}
+        {{ forms.textField({
+          label: label,
+          id: "verification-#{service}",
+          name: "identity[verification][#{service}]",
+          value: values.verification[service] ?? null,
+          errors: form.getErrors("verification.#{service}"),
+          inputAttributes: {spellcheck: 'false'},
+        }) }}
+      {% endfor %}
+    </div>
+  </section>
+
+  <div {{ self.only(['organization', 'localBusiness'], type) }}>
+    <hr>
+    {% set returns = values.returns ?? {} %}
+    <details class="qs-more"{% if values.shipping ?? false or returns.policy ?? false or form.hasErrors('shipping') or form.hasErrors('returns') %} open{% endif %}>
+      <summary>{{ 'Shipping and returns, for shops'|t('quick-seo') }}</summary>
+      <div class="qs-panel">
+        <p class="qs-help">{{ 'Google can show this next to your products.'|t('quick-seo') }}</p>
+        {{ forms.editableTableField({
+          label: 'Shipping'|t('quick-seo'),
+          instructions: 'What it costs and how many days it takes, by country. Leave the states empty when they’re all the same.'|t('quick-seo'),
+          id: 'shipping',
+          name: 'identity[shipping]',
+          errors: form.getErrors('shipping'),
+          allowAdd: true,
+          allowDelete: true,
+          allowReorder: false,
+          addRowLabel: 'Add a country'|t('quick-seo'),
+          cols: {
+            country: {type: 'select', heading: 'Country'|t('quick-seo'), options: countries|map((label, value) => {label: label, value: value})},
+            regions: {type: 'singleline', heading: 'States'|t('quick-seo'), placeholder: 'CA, NY'},
+            rate: {type: 'singleline', heading: 'Price'|t('quick-seo')},
+            currency: {type: 'singleline', heading: 'Currency'|t('quick-seo'), placeholder: 'EUR'},
+            freeFrom: {type: 'singleline', heading: 'Free from'|t('quick-seo')},
+            handlingMin: {type: 'number', heading: 'Packing, from days'|t('quick-seo')},
+            handlingMax: {type: 'number', heading: 'to days'|t('quick-seo')},
+            transitMin: {type: 'number', heading: 'Delivery, from days'|t('quick-seo')},
+            transitMax: {type: 'number', heading: 'to days'|t('quick-seo')},
+          },
+          rows: (values.shipping ?? [])|map(row => row|merge({regions: row.regions is iterable ? row.regions|join(', ') : row.regions})),
+        }) }}
+
+        {{ forms.selectField({
+          label: 'Returns'|t('quick-seo'),
+          id: 'returns-policy',
+          name: 'identity[returns][policy]',
+          value: returns.policy ?? '',
+          errors: form.getErrors('returns'),
+          options: [
+            {label: 'Don’t say anything'|t('quick-seo'), value: ''},
+            {label: 'Within a number of days'|t('quick-seo'), value: 'finite'},
+            {label: 'At any time'|t('quick-seo'), value: 'unlimited'},
+            {label: 'Not possible'|t('quick-seo'), value: 'none'},
+          ],
+        }) }}
+        <div class="qs-pair">
+          {{ forms.textField({label: 'Countries'|t('quick-seo'), instructions: 'Two-letter codes, such as “US, CA”.'|t('quick-seo'), id: 'returns-countries', name: 'identity[returns][countries]', value: returns.countries is defined ? (returns.countries is iterable ? returns.countries|join(', ') : returns.countries) : (values.country ?? null)}) }}
+          {{ forms.textField({label: 'Days'|t('quick-seo'), instructions: 'From delivery.'|t('quick-seo'), id: 'returns-days', name: 'identity[returns][days]', value: returns.days ?? null, inputmode: 'numeric'}) }}
+          {{ forms.selectField({
+            label: 'Who pays'|t('quick-seo'), id: 'returns-fees', name: 'identity[returns][fees]', value: returns.fees ?? '',
+            options: [
+              {label: '', value: ''},
+              {label: 'Returns are free'|t('quick-seo'), value: 'free'},
+              {label: 'The customer pays the postage'|t('quick-seo'), value: 'customer'},
+              {label: 'A fixed fee'|t('quick-seo'), value: 'fixed'},
+            ],
+          }) }}
+          {{ forms.selectField({
+            label: 'How'|t('quick-seo'), id: 'returns-method', name: 'identity[returns][method]', value: returns.method ?? '',
+            options: [
+              {label: '', value: ''},
+              {label: 'By mail'|t('quick-seo'), value: 'mail'},
+              {label: 'In a shop'|t('quick-seo'), value: 'store'},
+              {label: 'At a kiosk'|t('quick-seo'), value: 'kiosk'},
+            ],
+          }) }}
+          {{ forms.textField({label: 'Fixed fee'|t('quick-seo'), id: 'returns-amount', name: 'identity[returns][amount]', value: returns.amount ?? null, inputmode: 'decimal'}) }}
+          {{ forms.textField({label: 'Currency of the fee'|t('quick-seo'), id: 'returns-currency', name: 'identity[returns][currency]', value: returns.currency ?? null, placeholder: 'EUR'}) }}
+        </div>
+        {{ forms.textField({label: 'Page with your return policy'|t('quick-seo'), id: 'returns-url', name: 'identity[returns][url]', value: returns.url ?? null, placeholder: '/returns', class: 'ltr'}) }}
+      </div>
+    </details>
+  </div>
+</quick-seo-identity>
+
+{% macro errors(messages) %}
+  {% if messages %}
+    <ul class="errors">
+      {% for message in messages %}<li>{{ message }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+{% endmacro %}

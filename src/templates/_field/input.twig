@@ -25,10 +25,10 @@
   </span>
 {%- endmacro %}
 {# Where those texts appear. Nothing is saved until the entry is. #}
-{% macro suggestions(property, label) %}
+{% macro suggestions(property, label, language) %}
   <div class="qs-suggestions" data-suggestions="{{ property }}" role="group" aria-label="{{ 'Suggestions: {name}'|t('quick-seo', {name: label}) }}">
     <p role="status"></p>
-    <ul hidden></ul>
+    <ul{{ attr(language) }} hidden></ul>
     <div class="qs-later-ask" data-after hidden>
       <button type="button" class="qs-button" data-again>{{ 'Write others'|t('quick-seo') }}</button>
       <button type="button" class="qs-button" data-close>{{ 'Close'|t('quick-seo') }}</button>
@@ -74,10 +74,10 @@
           name: name ~ '[title]',
           value: value.title,
           describedBy: name ~ '-title-meter',
-          inputAttributes: {data: {seo: 'title'}},
+          inputAttributes: preview.language|merge({data: {seo: 'title'}}),
         }) }}
         {{ ui.meter(name ~ '-title-meter', 'title') }}
-        {% if canWrite %}{{ _self.suggestions('title', 'Search title'|t('quick-seo')) }}{% endif %}
+        {% if canWrite %}{{ _self.suggestions('title', 'Search title'|t('quick-seo'), preview.language) }}{% endif %}
       </div>
 
       <div class="qs-group">
@@ -89,10 +89,10 @@
           value: value.description,
           rows: 3,
           describedBy: name ~ '-description-meter',
-          inputAttributes: {data: {seo: 'description'}},
+          inputAttributes: preview.language|merge({data: {seo: 'description'}}),
         }) }}
         {{ ui.meter(name ~ '-description-meter', 'description') }}
-        {% if canWrite %}{{ _self.suggestions('description', 'Search description'|t('quick-seo')) }}{% endif %}
+        {% if canWrite %}{{ _self.suggestions('description', 'Search description'|t('quick-seo'), preview.language) }}{% endif %}
       </div>
 
       <div class="field qs-keywords">
@@ -100,8 +100,8 @@
         <div class="instructions" id="{{ name }}-keyword-help"><p>{{ 'Up to {max}. The checks look for them in this page.'|t('quick-seo', {max: maxKeywords}) }}</p></div>
         <div class="qs-chips" data-chips data-max="{{ maxKeywords }}">
           <input type="text" name="{{ name }}[keywords]" value="{{ value.keywords|join(', ') }}" hidden data-list aria-label="{{ 'Focus keywords'|t('quick-seo') }}">
-          <ul hidden></ul>
-          <input type="text" id="{{ name }}-keyword" data-typing autocomplete="off" aria-describedby="{{ name }}-keyword-help" placeholder="{{ 'Add a keyword'|t('quick-seo') }}">
+          <ul{{ attr(preview.language) }} hidden></ul>
+          <input type="text" id="{{ name }}-keyword"{{ attr(preview.language) }} data-typing autocomplete="off" aria-describedby="{{ name }}-keyword-help" placeholder="{{ 'Add a keyword'|t('quick-seo') }}">
           <template>{{ ui.icon('remove', 12) }}</template>
         </div>
       </div>
@@ -123,7 +123,7 @@
     <div class="qs-panel">
       <div class="qs-preview">
         <h2>{{ 'When someone shares this page'|t('quick-seo') }}</h2>
-        <div class="qs-share">
+        <div class="qs-share"{{ attr(preview.language) }}>
           <img data-show="image" alt="" hidden>
           <p class="qs-share-empty" data-no-image>{{ 'This page has no image to share.'|t('quick-seo') }}</p>
           <div class="qs-share-text">
@@ -140,9 +140,9 @@
         id: name ~ '-social-title',
         name: name ~ '[socialTitle]',
         value: value.socialTitle,
-        inputAttributes: {data: {seo: 'socialTitle'}},
+        inputAttributes: preview.language|merge({data: {seo: 'socialTitle'}}),
       }) }}
-      {% if canWrite %}{{ _self.suggestions('socialTitle', 'Social title'|t('quick-seo')) }}{% endif %}
+      {% if canWrite %}{{ _self.suggestions('socialTitle', 'Social title'|t('quick-seo'), preview.language) }}{% endif %}
       {{ forms.textareaField({
         label: 'Social description'|t('quick-seo'),
         headingSuffix: _self.beside('socialDescription', 'Social description'|t('quick-seo'), canWrite),
@@ -150,9 +150,9 @@
         name: name ~ '[socialDescription]',
         value: value.socialDescription,
         rows: 3,
-        inputAttributes: {data: {seo: 'socialDescription'}},
+        inputAttributes: preview.language|merge({data: {seo: 'socialDescription'}}),
       }) }}
-      {% if canWrite %}{{ _self.suggestions('socialDescription', 'Social description'|t('quick-seo')) }}{% endif %}
+      {% if canWrite %}{{ _self.suggestions('socialDescription', 'Social description'|t('quick-seo'), preview.language) }}{% endif %}
       <div data-image>
         {{ forms.elementSelectField({
           label: 'Social image'|t('quick-seo'),
@@ -229,7 +229,7 @@
         id: name ~ '-breadcrumb-title',
         name: name ~ '[breadcrumbTitle]',
         value: value.breadcrumbTitle,
-        inputAttributes: {data: {seo: 'breadcrumbTitle'}},
+        inputAttributes: preview.language|merge({data: {seo: 'breadcrumbTitle'}}),
       }) }}
       {% if canEditAdvanced %}
         <div class="qs-group">

@@ -67,7 +67,7 @@ class WriterController extends BaseCpController
                 ['label' => Craft::t('quick-seo', 'SEO'), 'url' => 'quick-seo'],
                 ['label' => Craft::t('quick-seo', 'Content'), 'url' => UrlHelper::cpUrl('quick-seo/content', ['site' => $site->handle])],
             ])
-            ->contentTemplate('quick-seo/content/suggestions', [
+            ->contentTemplate('quick-seo/_content/suggestions', [
                 'site' => $site,
                 'sites' => $this->editableSites(),
                 'counts' => $counts,

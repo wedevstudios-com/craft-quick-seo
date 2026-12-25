@@ -108,7 +108,7 @@ trait RunsImports
         $imports = Plugin::getInstance()->getImports();
 
         return ['isRunning' => $isRunning] + ($isRunning ? $imports->progress($run) : ['done' => 0, 'total' => 1, 'text' => $this->ending($run)]) + [
-            'html' => $run !== null && !$isRunning ? Compat::view()->renderTemplate('quick-seo/import/_result', ['run' => $run, 'parts' => $imports->importer($run['kind'])::parts()]) : '',
+            'html' => $run !== null && !$isRunning ? Compat::view()->renderTemplate('quick-seo/_import/_result', ['run' => $run, 'parts' => $imports->importer($run['kind'])::parts()]) : '',
         ];
     }
 }

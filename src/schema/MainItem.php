@@ -243,7 +243,7 @@ class MainItem
                 $value === null && !$this->applies($property, $values) => null,
                 $value === null && $property['level'] === 'required' => Craft::t('quick-seo', '{type}: “{property}” is missing. Google needs it.', ['type' => $type, 'property' => $label($name, $properties)]),
                 $value === null => Craft::t('quick-seo', '{type}: “{property}” is missing. Google recommends it.', ['type' => $type, 'property' => $label($name, $properties)]),
-                is_array($value) && count($value) < ($property['minimum'] ?? 0) => Craft::t('quick-seo', '{type}: “{property}” needs at least {number}.', ['type' => $type, 'property' => $label($name, $properties), 'number' => $property['minimum']]),
+                is_array($value) && count($value) < ($property['minimum'] ?? 0) => Craft::t('quick-seo', '{type}: “{property}” needs at least {number} entries.', ['type' => $type, 'property' => $label($name, $properties), 'number' => $property['minimum']]),
                 is_string($value) && mb_strlen($value) < ($property['minimumLength'] ?? 0) => Craft::t('quick-seo', '{type}: “{property}” needs at least {number} characters.', ['type' => $type, 'property' => $label($name, $properties), 'number' => $property['minimumLength']]),
                 default => null,
             };
@@ -253,7 +253,7 @@ class MainItem
         }
         foreach ($this->definition['oneOf'] ?? [] as $group) {
             if (array_intersect_key($values, array_flip($group['properties'])) === []) {
-                $names = implode(' / ', array_map(static fn(string $name): string => '“' . $label($name, $properties) . '”', $group['properties']));
+                $names = implode(' / ', array_map(static fn(string $name): string => Craft::t('quick-seo', '“{name}”', ['name' => $label($name, $properties)]), $group['properties']));
                 $problems[] = [
                     'level' => $group['level'],
                     'property' => $group['properties'][0],

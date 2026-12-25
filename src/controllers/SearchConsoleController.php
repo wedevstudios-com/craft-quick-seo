@@ -67,7 +67,7 @@ class SearchConsoleController extends BaseCpController
             ->title(Craft::t('quick-seo', 'Search Console'))
             ->selectedSubnavItem('search-console')
             ->crumbs([['label' => Craft::t('quick-seo', 'SEO'), 'url' => 'quick-seo']])
-            ->contentTemplate('quick-seo/search-console/index', [
+            ->contentTemplate('quick-seo/_search-console/index', [
                 'site' => $site,
                 'sites' => $this->editableSites(),
                 'days' => $days,

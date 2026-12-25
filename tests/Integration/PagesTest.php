@@ -316,3 +316,18 @@ it('describes categories and Commerce products', function() {
     expect(pageOf('shirt')->title)->toBe('Buy Cycling shirt')
         ->and(pageOf('topic')->title)->toBe('All news');
 })->skip(fn() => CraftApp::isCraft6(), 'Craft Commerce has no Craft 6 release');
+
+it('shows a site’s texts in its own language and direction', function() {
+    $page = SeedProject::element('about', 'qsDe');
+    $site = Craft::$app->getSites()->getSiteById($page->siteId);
+    $previews = Plugin::getInstance()->getPreviews();
+    expect($previews->forElement($page)['language'])->toBe(['lang' => 'de-DE', 'dir' => 'ltr']);
+
+    $before = $site->language;
+    try {
+        $site->language = 'ar';
+        expect($previews->forElement($page)['language'])->toBe(['lang' => 'ar', 'dir' => 'rtl']);
+    } finally {
+        $site->language = $before;
+    }
+});

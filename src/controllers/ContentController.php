@@ -63,7 +63,7 @@ class ContentController extends BaseCpController
             ->title(Craft::t('quick-seo', 'Content'))
             ->selectedSubnavItem('content')
             ->crumbs([['label' => Craft::t('quick-seo', 'SEO'), 'url' => 'quick-seo']])
-            ->contentTemplate('quick-seo/content/index', [
+            ->contentTemplate('quick-seo/_content/index', [
                 'site' => $site,
                 'sites' => $this->editableSites(),
                 'criteria' => $criteria,

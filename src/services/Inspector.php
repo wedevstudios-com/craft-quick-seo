@@ -177,7 +177,7 @@ class Inspector extends Component
             $issue('warning', Craft::t('quick-seo', 'The page shows another title than Quick SEO’s. Its template sets it, or a static cache still has an old copy.'));
         }
         if ($canonicals === []) {
-            $issue('error', Craft::t('quick-seo', 'Quick SEO’s tags aren’t in the page. Turn on “Add tags to pages automatically”, or print them in your template with craft.quickSeo.head().'));
+            $issue('error', Craft::t('quick-seo', 'Quick SEO’s tags aren’t in the page. Turn on “Add the tags to every page by itself”, or print them in your template with craft.quickSeo.head().'));
         } elseif ($page->canonical !== null && !Urls::same($canonicals[0], $page->canonical)) {
             $issue('warning', Craft::t('quick-seo', 'The page shows another canonical URL than Quick SEO’s.'));
         }

@@ -147,7 +147,7 @@ class Placeholders extends Component
             'page' => ($context['page'] ?? 1) > 1 ? $this->pageLabel($context['page'], $siteId) : '',
             'parent.title' => $element !== null ? $this->parentTitle($element) : '',
             'section.name' => $element !== null ? $this->groupName($element) : '',
-            'type.name' => $element instanceof Entry ? Craft::t('site', $element->getType()->name) : '',
+            'type.name' => $element instanceof Entry ? $this->inLanguage($siteId, 'site', (string)$element->getType()->name) : '',
             'author.name' => $element !== null ? implode(', ', Plugin::getInstance()->getContent()->authors($element)) : '',
             'date' => $element !== null ? $this->date($element->postDate ?? $element->dateCreated, $siteId) : '',
             'date.updated' => $element !== null ? $this->date($element->dateUpdated, $siteId) : '',
@@ -171,9 +171,19 @@ class Placeholders extends Component
 
     private function pageLabel(int $page, int $siteId): string
     {
+        return $this->inLanguage($siteId, 'quick-seo', 'Page {number}', ['number' => $page]);
+    }
+
+    /**
+     * A text in the site's language, whatever the user's is.
+     *
+     * @param array<string, mixed> $params
+     */
+    private function inLanguage(int $siteId, string $category, string $text, array $params = []): string
+    {
         return Compat::withLanguage(
             Craft::$app->getSites()->getSiteById($siteId)?->language,
-            static fn(): string => Craft::t('quick-seo', 'Page {number}', ['number' => $page]),
+            static fn(): string => Craft::t($category, $text, $params),
         );
     }
 
@@ -195,7 +205,7 @@ class Placeholders extends Component
             default => null,
         };
 
-        return $name !== null ? Craft::t('site', $name) : '';
+        return $name !== null ? $this->inLanguage((int)$element->siteId, 'site', $name) : '';
     }
 
     private function date(mixed $date, int $siteId): string

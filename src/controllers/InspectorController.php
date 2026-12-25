@@ -21,7 +21,7 @@ class InspectorController extends BaseCpController
             ->title(Craft::t('quick-seo', 'Audit'))
             ->selectedSubnavItem('audit')
             ->crumbs([['label' => Craft::t('quick-seo', 'SEO'), 'url' => 'quick-seo']])
-            ->contentTemplate('quick-seo/inspector/index', [
+            ->contentTemplate('quick-seo/_inspector/index', [
                 'tab' => 'inspector',
                 'site' => $this->requestedSite(),
                 'sites' => [],

@@ -111,6 +111,7 @@ class QuickSeoDefaults extends HTMLElement {
     const title = text('title') || values['site.name'];
     const description = text('description') || contentDescription;
 
+    Object.assign(this.querySelector('[data-serp]'), this.example.language);
     this.#show('place', this.example.place);
     this.#show('title', fit(title, TITLE_SIZE, limits.title));
     this.#show('description', fit(description, DESCRIPTION_SIZE, limits.description));

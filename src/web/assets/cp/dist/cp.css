@@ -26,6 +26,9 @@
   & svg { flex: none; }
   & h2, & h3 { margin: 0; font-size: 1em; font-weight: 700; line-height: 1.4; }
   & .light { color: var(--qs-muted); }
+  & code { direction: ltr; unicode-bidi: isolate; }
+  & :is(input, textarea):is(.ltr, .code, .ltr *, .code *, [type="email"], [type="tel"]) { direction: ltr; }
+  & .qs-arrow:dir(rtl) { display: inline-block; scale: -1 1; }
 }
 
 /* Colours for what the field's script puts next to the field's name. */
@@ -48,7 +51,8 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 9px 2px 7px;
+  padding-block: 2px;
+  padding-inline: 7px 9px;
   border-radius: 12px;
   background: var(--qs-state-bg);
   color: var(--qs-state);
@@ -162,7 +166,7 @@
   & > *, & .field, & craft-field { min-inline-size: 0; margin: 0 !important; }
 }
 
-.qs-group { display: grid; gap: 6px; }
+.qs-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .qs-preview { display: grid; gap: 8px; }
 
 .qs-field .heading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -581,13 +585,13 @@
   & tbody th { font-weight: 400; }
   & .qs-col-page { inline-size: 22%; }
   & .qs-col-title { inline-size: 34%; }
-  & .qs-col-score { inline-size: 130px; }
+  & .qs-col-score { inline-size: 150px; }
   & tbody th > a { display: inline-block; min-block-size: 24px; min-inline-size: 24px; }
   & textarea { inline-size: 100%; field-sizing: content; min-block-size: 34px; resize: vertical; }
   & textarea[data-edit="description"] { min-block-size: 54px; }
   & .error { display: block; margin-block-start: 4px; }
 }
-.qs-place { display: block; margin-block: 2px 4px; color: var(--qs-muted); font-size: .93em; }
+.qs-place { display: block; margin-block: 2px 4px; color: var(--qs-muted); font-size: .93em; overflow-wrap: anywhere; }
 .qs-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-block-size: 24px; font-size: .93em; }
 .qs-facts [data-state="warn"], .qs-missing { color: var(--qs-warn); }
 .qs-missing { display: inline-flex; align-items: center; gap: 5px; }
@@ -610,6 +614,7 @@
   /* Short values fit next to what they are. */
   .qs table.data.qs-rules {
     & td[data-heading] { display: grid; grid-template-columns: 110px minmax(0, 1fr); justify-items: start; padding-block: 2px; text-align: start !important; }
+    & td[data-heading][data-none] { display: none; }
     & .qs-actions { padding-block-start: 8px; text-align: start; }
   }
 }
@@ -913,12 +918,12 @@
   & thead a:hover { text-decoration: underline; }
   & [data-off] :is(th > a, th > span, td) { color: var(--qs-muted); }
   & .qs-col-kind { inline-size: 150px; }
-  & .qs-col-origin { inline-size: 140px; }
-  & .qs-col-number { inline-size: 80px; }
+  & .qs-col-origin { inline-size: 156px; }
+  & .qs-col-number { inline-size: 92px; }
   & .qs-col-date { inline-size: 110px; }
-  & .qs-col-switch { inline-size: 72px; }
+  & .qs-col-switch { inline-size: 80px; }
   & .qs-col-from { inline-size: 160px; }
-  & .qs-col-actions { inline-size: 180px; }
+  & .qs-col-actions { inline-size: 192px; }
   & .qs-actions { white-space: nowrap; text-align: end; }
 }
 .qs-switch {
@@ -964,7 +969,16 @@
 .qs-test-text svg { flex: none; margin-block-start: 2px; color: var(--qs-state); }
 .qs-answer ol { margin-block-start: 6px; padding-inline-start: 24px; color: var(--qs-muted); }
 .qs-under { margin-block-start: -14px; }
-.qs-plain-status { inline-size: fit-content; padding: 0; background: none; }
+.qs-plain-status {
+  align-items: flex-start;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  padding: 0;
+  background: none;
+  white-space: normal;
+
+  & svg { flex: none; margin-block-start: .2em; }
+}
 .qs-plain-status:not([data-state="good"]) [data-qs-icon="good"],
 .qs-plain-status:not([data-state="warn"]) [data-qs-icon="warn"],
 .qs-plain-status:not([data-state="info"]) [data-qs-icon="info"] { display: none; }
@@ -999,7 +1013,6 @@ quick-seo-import { display: block; }
 }
 @container (width < 640px) {
   .qs table.data.qs-counts {
-    & td[data-heading][data-none] { display: none; }
     & td[data-heading] { grid-template-columns: 170px minmax(0, 1fr); }
   }
 }
@@ -1165,6 +1178,7 @@ quick-seo-audit { display: block; }
 .qs table.qs-activity {
   & .qs-col-when { inline-size: 130px; }
   & .qs-col-who { inline-size: 190px; }
+  & td .qs-tag { white-space: normal; }
   & .qs-col-changes { inline-size: 42%; }
 }
 .qs-changes {

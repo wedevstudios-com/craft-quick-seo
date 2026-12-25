@@ -211,6 +211,17 @@ it('guards the SEO field where Craft’s own tools write it', function() {
     expect($isSaved)->toBeTrue();
 });
 
+it('names its own things in the language of whoever reads the log', function() {
+    $assistants = Plugin::getInstance()->getAssistants();
+    Compat::withLanguage('de', static fn() => $assistants->setPaused(true));
+    Actor::as(Actor::IMPORT, static fn() => Plugin::getInstance()->getActivity()->log(Activity::IMPORTS, Activity::IMPORTED, 'A CSV file'), 'A CSV file');
+
+    $named = static fn(string $language): array => Compat::withLanguage($language, static fn(): array => array_map(static fn(array $row): array => [$row['subject'], $row['agent']], array_slice(logged(), 0, 2)));
+    expect($named('en'))->toBe([['A CSV file', 'A CSV file'], ['Everything AI does', null]])
+        ->and($named('de')[0])->toBe([translations('de')['A CSV file'], translations('de')['A CSV file']])
+        ->and($named('fr')[1][0])->toBe(translations('fr')['Everything AI does']);
+});
+
 it('stops everything AI does while it’s paused', function() {
     $id = SeedProject::element('launch')->id;
     $user = actAs([...Permissions::all(), ...mayEditSection('qsNews')]);

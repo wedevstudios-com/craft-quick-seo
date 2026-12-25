@@ -40,4 +40,13 @@ Long work, such as an audit, only gets started by these commands and then runs i
 | `quick-seo/import/seomatic` | Takes over SEOmatic's data. `--dry-run` only shows what would change. |
 | `quick-seo/import/retour` | Takes over Retour's data, with the same options. |
 
+## Privacy
+
+| Command | What it does |
+|---|---|
+| `quick-seo/privacy/export <who>` | Shows everything stored about a user, or about an address that gets alerts, as JSON. |
+| `quick-seo/privacy/forget <who>` | Takes the person out of it. What they did stays, without who did it. |
+
+`<who>` is a user's email address or username. `forget` asks first, unless you add `--interactive=0`.
+
 A command ends with a status other than 0 when something failed, so a script can stop there.

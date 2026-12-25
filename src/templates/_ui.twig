@@ -46,15 +46,18 @@
 
 {# A search result. The scripts fill in its title and description. #}
 {% macro serp(preview) %}
-  <div class="qs-serp" data-serp data-view="desktop">
+  <div class="qs-serp" data-serp data-view="desktop"{{ attr(preview.language) }}>
     <div class="qs-serp-site">
       <span class="qs-serp-icon" aria-hidden="true">{{ preview.values['site.name']|slice(0, 1)|upper }}</span>
-      <span><span class="qs-serp-name">{{ preview.values['site.name'] }}</span><span class="qs-serp-place" data-show="place">{{ preview.place }}</span></span>
+      <span><span class="qs-serp-name">{{ preview.values['site.name'] }}</span><span class="qs-serp-place"><bdi dir="ltr" data-show="place">{{ preview.place }}</bdi></span></span>
     </div>
     <div class="qs-serp-title" data-show="title"></div>
     <div class="qs-serp-text" data-show="description"></div>
   </div>
 {% endmacro %}
+
+{# For what's in a site's language: its texts, wherever the control panel shows them. #}
+{% macro language(site) %}{{ attr({lang: site.language, dir: site.getLocale().getOrientation()}) }}{% endmacro %}
 
 {# Links between a screen's sites, when there are several. `all` is the label of a first link to none of them. #}
 {% macro sites(sites, current, path, param = 'site', all = null) %}

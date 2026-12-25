@@ -1,0 +1,119 @@
+{# The findings by kind, and the site's health. After a change, the script puts new content in each part; the filter stays. #}
+{% import '_includes/forms.twig' as forms %}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% set params = {site: site.handle, source: source, ignored: isIgnored ? 1 : null} %}
+<div class="qs-cards">
+  <section class="qs-card" aria-labelledby="findings-heading">
+    <div class="qs-card-head">
+      <h2 id="findings-heading" data-part="heading">
+        {%- if isIgnored -%}
+          {{ 'Ignored findings'|t('quick-seo') }}
+        {%- elseif counts -%}
+          {{ '{number, plural, =1{One kind of finding} other{# kinds of findings}}'|t('quick-seo', {number: counts|length}) }}
+        {%- else -%}
+          {{ 'Findings'|t('quick-seo') }}
+        {%- endif -%}
+      </h2>
+      <div class="qs-bar">
+        {% if last and places|length > 1 %}
+          {{ forms.select({
+            id: 'source',
+            name: 'source',
+            value: source ?? '',
+            options: [{label: 'All sections'|t('quick-seo'), value: ''}]|merge(places|map((label, value) => {label: label, value: value})|values),
+            inputAttributes: {aria: {label: 'Section'|t('quick-seo')}, data: {filter: 'source'}},
+          }) }}
+        {% endif %}
+        <span data-part="ignored">
+          {% if isIgnored %}
+            <a class="btn" href="{{ cpUrl('quick-seo/audit', params|merge({ignored: null})|filter) }}">{{ 'Show open findings'|t('quick-seo') }}</a>
+          {% elseif ignored %}
+            <a class="btn" href="{{ cpUrl('quick-seo/audit', params|merge({ignored: 1})|filter) }}">{{ 'Ignored ({number, number})'|t('quick-seo', {number: ignored}) }}</a>
+          {% endif %}
+        </span>
+      </div>
+    </div>
+    <div class="qs-stack" data-part="list">
+    {% if problem %}{{ ui.note('warn', problem) }}{% endif %}
+
+    {% for level, kinds in levels %}
+      <div class="qs-findings">
+        <h3>{{ level == 'bad' ? 'Important'|t('quick-seo') : 'Worth fixing'|t('quick-seo') }}</h3>
+        {% for kind in kinds %}
+          <details data-kind="{{ kind }}"{% if rows[kind] is defined %} open{% endif %}>
+            <summary>
+              <span class="qs-finding-icon" data-state="{{ level }}">{{ ui.icon(level, 20) }}</span>
+              <span class="qs-finding-name"><strong>{{ words[kind].title }}</strong> <span class="light">{{ words[kind].text }}</span></span>
+              <span class="qs-finding-count">{{ words[kind].count }}</span>
+              <span class="qs-chevron">{{ ui.icon('down', 16) }}</span>
+            </summary>
+            <div data-kind-rows>
+              {%- if rows[kind] is defined -%}
+                {% include 'quick-seo/_audit/_rows.twig' with {rows: rows[kind], total: counts[kind].rows} %}
+              {%- else -%}
+                <p class="light">{{ 'Loading…'|t('quick-seo') }}</p>
+              {%- endif -%}
+            </div>
+          </details>
+        {% endfor %}
+      </div>
+    {% else %}
+      {% if isIgnored or source %}
+        <p>{{ 'Nothing here.'|t('quick-seo') }} <a class="qs-inline" href="{{ cpUrl('quick-seo/audit', {site: site.handle}) }}">{{ 'Show all findings'|t('quick-seo') }}</a></p>
+      {% elseif last %}
+        {{ ui.note('good', 'Nothing to fix. The audit found no problems.'|t('quick-seo')) }}
+      {% elseif running %}
+        <p>{{ 'What the audit finds appears here once it’s done.'|t('quick-seo') }}</p>
+      {% elseif not problem %}
+        <p>{{ 'No audit has run yet. An audit opens every page as a visitor would. It finds broken links, missing or double tags, pages that are hidden by mistake, images without alternative text and more.'|t('quick-seo') }}</p>
+        {% if canRun %}<p>{{ 'Choose “Check now” to start the first one.'|t('quick-seo') }}</p>{% endif %}
+      {% endif %}
+    {% endfor %}
+    </div>
+  </section>
+
+  <div class="qs-stack" data-part="side">
+    {% if last and last.score is not null %}
+      <section class="qs-card" aria-labelledby="health-heading">
+        <h2 id="health-heading">{{ 'Health'|t('quick-seo') }}</h2>
+        <div class="qs-health" data-state="{{ last.score >= 70 ? 'good' : (last.score >= 40 ? 'warn' : 'bad') }}">
+          <p class="qs-ring" style="--value: {{ last.score }}"><strong>{{ last.score }}</strong><span class="visually-hidden"> {{ 'out of 100'|t('quick-seo') }}</span></p>
+          <div>
+            {{ ui.score(last.score, false) }}
+            {% if before %}
+              {% set change = last.score - before.score %}
+              {% set day = before.day|date('medium') %}
+              <p class="light">
+                {%- if change > 0 -%}
+                  {{ '{number, plural, one{# point} other{# points}} up since {date}'|t('quick-seo', {number: change, date: day}) }}
+                {%- elseif change < 0 -%}
+                  {{ '{number, plural, one{# point} other{# points}} down since {date}'|t('quick-seo', {number: change|abs, date: day}) }}
+                {%- else -%}
+                  {{ 'As it was on {date}'|t('quick-seo', {date: day}) }}
+                {%- endif -%}
+              </p>
+            {% endif %}
+          </div>
+        </div>
+        <p class="light">
+          {{ 'Checked {number, plural, one{# page} other{# pages}} on {date} at {time}.'|t('quick-seo', {number: last.done, date: date|date('medium'), time: date|time('short')}) }}
+          {{ 'Pages hidden from search are left out.'|t('quick-seo') }}
+          {% if not last.isComplete %}{{ 'This site has more pages than one audit opens, so it can’t tell which ones nobody links to.'|t('quick-seo') }}{% endif %}
+        </p>
+      </section>
+    {% endif %}
+    <section class="qs-card" aria-labelledby="next-heading">
+      <h2 id="next-heading">{{ 'Next check'|t('quick-seo') }}</h2>
+      <p>
+        {%- if not next -%}
+          {{ 'Only when somebody starts one'|t('quick-seo') }}
+        {%- elseif next < now -%}
+          {{ 'Soon'|t('quick-seo') }}
+        {%- else -%}
+          {{ '{date} at {time}'|t('quick-seo', {date: next|date('medium'), time: next|time('short')}) }}
+        {%- endif -%}
+      </p>
+      {% if canSetUp %}<p><a href="{{ cpUrl('quick-seo/settings/audit') }}">{{ 'Change the schedule'|t('quick-seo') }}</a></p>{% endif %}
+    </section>
+  </div>
+</div>

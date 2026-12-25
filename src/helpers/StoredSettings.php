@@ -42,7 +42,7 @@ final class StoredSettings
         }
         $after = clone $before;
         $after->setAttributes($values);
-        $plugin->getActivity()->logDifference(Activity::SETTINGS, Craft::t('quick-seo', 'Settings'), $before->getAttributes(), $after->getAttributes());
+        $plugin->getActivity()->logDifference(Activity::SETTINGS, Compat::withLanguage('en', static fn(): string => Craft::t('quick-seo', 'Settings')), $before->getAttributes(), $after->getAttributes());
 
         return true;
     }

@@ -1,0 +1,211 @@
+{# The defaults of one place. An empty value takes what the place above it says, shown as a placeholder. #}
+{% import '_includes/forms.twig' as forms %}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% import _self as self %}
+{% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
+{% set values = form.values %}
+{% set forAllSites = site is null %}
+
+{% macro flag(value) %}{{ value is same as(null) or value is same as('') ? '' : (value ? '1' : '0') }}{% endmacro %}
+
+{# `hides`: what's stored keeps something out, but people are asked whether to show it. #}
+{% macro flagField(label, key, values, inherited, readOnly, hides = true) %}
+  {%- import '_includes/forms.twig' as forms -%}
+  {%- import _self as self -%}
+  {%- set yes = 'Yes'|t('quick-seo') -%}
+  {%- set no = 'No'|t('quick-seo') -%}
+  {{ forms.selectField({
+    label: label,
+    id: key,
+    name: "defaults[#{key}]",
+    disabled: readOnly,
+    options: [
+      {label: 'Default: {value}'|t('quick-seo', {value: inherited.flag(key) != hides ? yes : no}), value: ''},
+      {label: yes, value: hides ? '0' : '1'},
+      {label: no, value: hides ? '1' : '0'},
+    ],
+    value: self.flag(values[key] ?? null),
+  }) }}
+{% endmacro %}
+
+{# A text with placeholders, and buttons to put them in. #}
+{% macro templateField(config, key, form, inherited, placeholders, readOnly) %}
+  {%- import '_includes/forms.twig' as forms -%}
+  {%- set field = config|merge({
+    id: key,
+    name: "defaults[#{key}]",
+    value: form.values[key] ?? null,
+    placeholder: inherited.text(key) ?: (config.empty ?? null),
+    errors: form.getErrors(key),
+    disabled: readOnly,
+    inputAttributes: {data: {seo: key}, spellcheck: 'false'},
+  }) -%}
+  <div class="qs-group" data-insert-group>
+    {{ config.rows is defined ? forms.textareaField(field) : forms.textField(field) }}
+    {% if not readOnly %}
+      <div class="qs-insert" role="group" aria-label="{{ 'Insert into “{field}”'|t('quick-seo', {field: config.label}) }}">
+        <span aria-hidden="true">{{ 'Insert:'|t('quick-seo') }}</span>
+        {% for name, item in placeholders|slice(0, 4) %}
+          <button type="button" data-insert="{{ name }}" title="{{ item.help }}">{{ item.label }}</button>
+        {% endfor %}
+        <details class="qs-menu">
+          <summary>{{ 'More'|t('quick-seo') }}</summary>
+          <div class="qs-menu-list">
+            {% for name, item in placeholders|slice(4) %}
+              <button type="button" data-insert="{{ name }}">{{ item.label }}{% if item.help != item.label %}<span class="light">{{ item.help }}</span>{% endif %}</button>
+            {% endfor %}
+          </div>
+        </details>
+      </div>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+<quick-seo-defaults class="qs qs-screen qs-defaults" data-config="{{ preview|json_encode }}" data-inherited="{{ {title: inherited.text('title'), description: inherited.text('description')}|json_encode }}" data-example-url="{{ exampleUrl }}" data-mapping-url="{{ mappingUrl }}">
+  {{ hiddenInput('scope', scope) }}
+  {{ hiddenInput('uid', uid) }}
+  {{ hiddenInput('for', site.handle ?? '') }}
+
+  {% if readOnly %}
+    {{ ui.note('info', 'Administrative changes are off in this environment, so the defaults can only be read. Change them where you develop, and deploy them with project config.'|t('quick-seo')) }}
+  {% endif %}
+
+  {{ ui.sites(sites, site, path, 'for', 'All sites'|t('quick-seo')) }}
+  <p class="qs-intro">
+    {% if scope == 'site' %}
+      {{ 'What every page gets, until its section or the page itself says otherwise.'|t('quick-seo') }}
+    {% else %}
+      {{ 'What these pages get, until a page itself says otherwise. Leave a value empty to use the default above it.'|t('quick-seo') }}
+    {% endif %}
+  </p>
+
+  <div class="qs-columns">
+    <section class="qs-panel" aria-labelledby="search-heading">
+      <h2 id="search-heading">{{ 'Search results'|t('quick-seo') }}</h2>
+      {{ self.templateField({label: 'Search title'|t('quick-seo')}, 'title', form, inherited, placeholders, readOnly) }}
+      {{ self.templateField({label: 'Search description'|t('quick-seo'), rows: 2, empty: 'The start of the page’s text'|t('quick-seo')}, 'description', form, inherited, placeholders, readOnly) }}
+      {% if scope == 'site' %}
+        {{ forms.textField({
+          label: 'Separator'|t('quick-seo'),
+          instructions: 'Stands between the parts of a title.'|t('quick-seo'),
+          id: 'separator',
+          name: 'defaults[separator]',
+          value: values.separator ?? null,
+          placeholder: inherited.text('separator'),
+          size: 5,
+          maxlength: 5,
+          disabled: readOnly,
+          inputAttributes: {data: {seo: 'separator'}},
+        }) }}
+      {% endif %}
+      {{ self.flagField('Show in search results'|t('quick-seo'), 'noindex', values, inherited, readOnly) }}
+      {{ self.flagField('List in the sitemap'|t('quick-seo'), 'sitemap', values, inherited, readOnly, false) }}
+      {{ self.flagField('Redirect old addresses of pages'|t('quick-seo'), 'redirects', values, inherited, readOnly, false) }}
+      {% if scope in ['section', 'entryType'] %}
+        {{ self.flagField('News articles, for Google News'|t('quick-seo'), 'news', values, inherited, readOnly, false) }}
+      {% endif %}
+    </section>
+
+    <aside class="qs-example" aria-labelledby="example-heading">
+      <h2 id="example-heading">{{ 'Live example'|t('quick-seo') }}</h2>
+      {% if preview %}
+        {{ forms.select({
+          id: 'example',
+          options: examples|map(example => {label: example.title ?: example.uri, value: "#{example.id}:#{example.siteId}"}),
+          class: 'fullwidth',
+          labelledBy: 'example-heading',
+          inputAttributes: {data: {example: true}},
+        }) }}
+        {{ ui.serp(preview) }}
+        {{ ui.meter('example-title-meter', 'title', 'Title'|t('quick-seo')) }}
+        {{ ui.meter('example-description-meter', 'description', 'Description'|t('quick-seo')) }}
+        {{ ui.note('info', 'This page has a title or description of its own, so the defaults don’t change what it shows.'|t('quick-seo'), {'data-written-note': true, hidden: true}) }}
+      {% else %}
+        <p class="light">{{ 'There’s no page here yet. The example appears with the first one.'|t('quick-seo') }}</p>
+      {% endif %}
+    </aside>
+  </div>
+
+  <hr>
+  <section class="qs-panel" aria-labelledby="social-heading">
+    <h2 id="social-heading">{{ 'Social media'|t('quick-seo') }}</h2>
+    {{ self.templateField({label: 'Social title'|t('quick-seo'), empty: 'The page’s title'|t('quick-seo')}, 'socialTitle', form, inherited, placeholders, readOnly) }}
+    {{ self.templateField({label: 'Social description'|t('quick-seo'), rows: 2, empty: 'The search description'|t('quick-seo')}, 'socialDescription', form, inherited, placeholders, readOnly) }}
+    {% set imageLabels = {auto: 'The page’s first image'|t('quick-seo'), none: 'The site’s own image'|t('quick-seo')}|merge(imageFields|map(option => option.label)) %}
+    {{ forms.selectField({
+      label: 'Social image'|t('quick-seo'),
+      instructions: 'Pages without an image show the one from the site’s identity.'|t('quick-seo'),
+      id: 'socialImage',
+      name: 'defaults[socialImage]',
+      value: values.socialImage ?? '',
+      disabled: readOnly,
+      options: [{label: 'Default: {value}'|t('quick-seo', {value: imageLabels[inherited.text('socialImage')] ?? inherited.text('socialImage')}), value: ''}]|merge(imageLabels|map((label, source) => {label: label, value: source})),
+    }) }}
+  </section>
+
+  <hr>
+  <section class="qs-panel" aria-labelledby="schema-heading">
+    <h2 id="schema-heading">{{ 'Structured data'|t('quick-seo') }}</h2>
+    {{ forms.selectField({
+      label: 'What these pages are about'|t('quick-seo'),
+      instructions: 'Google can show more than a title for some types, such as the date of an event or the price of a product.'|t('quick-seo'),
+      id: 'schemaType',
+      name: 'defaults[schemaType]',
+      value: values.schemaType ?? '',
+      disabled: readOnly,
+      inputAttributes: {data: {'schema-type': true}},
+      options: [
+        {label: 'Default: {value}'|t('quick-seo', {value: schemaTypes[inherited.text('schemaType')] ?? (scope == 'productType' ? schemaTypes.Product : 'None'|t('quick-seo'))}), value: ''},
+        {label: 'None'|t('quick-seo'), value: 'none'},
+      ]|merge(schemaTypes|map((label, type) => {label: label, value: type})),
+    }) }}
+    <div data-mapping aria-live="polite">
+      {% include 'quick-seo/_defaults/_mapping.twig' with {type: values.schemaType ?? inherited.text('schemaType')} %}
+    </div>
+  </section>
+
+  <hr>
+  <details class="qs-more">
+    <summary>{{ 'More options for search engines'|t('quick-seo') }}</summary>
+    <div class="qs-panel">
+      {{ self.flagField('Follow the links on these pages'|t('quick-seo'), 'nofollow', values, inherited, readOnly) }}
+      {{ self.flagField('Show text from these pages in search results'|t('quick-seo'), 'nosnippet', values, inherited, readOnly) }}
+      {{ self.flagField('Show the images of these pages in image search'|t('quick-seo'), 'noimageindex', values, inherited, readOnly) }}
+      {% set previews = {large: 'Large'|t('quick-seo'), standard: 'Standard'|t('quick-seo'), none: 'None'|t('quick-seo')} %}
+      {{ forms.selectField({
+        label: 'Largest image preview'|t('quick-seo'),
+        id: 'maxImagePreview',
+        name: 'defaults[maxImagePreview]',
+        value: values.maxImagePreview ?? '',
+        disabled: readOnly,
+        options: [{label: 'Default: {value}'|t('quick-seo', {value: previews[inherited.text('maxImagePreview')]}), value: ''}]|merge(previews|map((label, value) => {label: label, value: value})),
+      }) }}
+      {{ forms.textField({
+        label: 'Longest text preview'|t('quick-seo'),
+        instructions: 'In characters. -1 lets search engines decide.'|t('quick-seo'),
+        id: 'maxSnippet', name: 'defaults[maxSnippet]', value: values.maxSnippet ?? null, placeholder: inherited.text('maxSnippet'), size: 6, inputmode: 'numeric', disabled: readOnly,
+      }) }}
+      {{ forms.textField({
+        label: 'Longest video preview'|t('quick-seo'),
+        instructions: 'In seconds. -1 lets search engines decide.'|t('quick-seo'),
+        id: 'maxVideoPreview', name: 'defaults[maxVideoPreview]', value: values.maxVideoPreview ?? null, placeholder: inherited.text('maxVideoPreview'), size: 6, inputmode: 'numeric', disabled: readOnly,
+      }) }}
+      {% set cards = {summary_large_image: 'Large image'|t('quick-seo'), summary: 'Small image'|t('quick-seo')} %}
+      {{ forms.selectField({
+        label: 'Card on X'|t('quick-seo'),
+        id: 'xCard',
+        name: 'defaults[xCard]',
+        value: values.xCard ?? '',
+        disabled: readOnly,
+        options: [{label: 'Default: {value}'|t('quick-seo', {value: cards[inherited.text('xCard')]}), value: ''}]|merge(cards|map((label, value) => {label: label, value: value})),
+      }) }}
+      {% if scope == 'site' and site %}
+        {{ forms.textField({
+          label: 'Language for search engines (hreflang)'|t('quick-seo'),
+          instructions: 'Only when it differs from the site’s language, such as “en” for a site in “en-US” that’s for everyone.'|t('quick-seo'),
+          id: 'hreflang', name: 'defaults[hreflang]', value: values.hreflang ?? null, placeholder: site.language, size: 12, errors: form.getErrors('hreflang'), disabled: readOnly,
+        }) }}
+      {% endif %}
+    </div>
+  </details>
+</quick-seo-defaults>

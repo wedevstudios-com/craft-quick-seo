@@ -45,7 +45,7 @@ class PageFilesController extends BaseCpController
                 ['label' => Craft::t('quick-seo', 'SEO'), 'url' => 'quick-seo'],
                 ['label' => Craft::t('quick-seo', 'Content'), 'url' => 'quick-seo/content'],
             ])
-            ->contentTemplate('quick-seo/content/files', [
+            ->contentTemplate('quick-seo/_content/files', [
                 'site' => $site,
                 'sites' => $this->editableSites(),
                 'counts' => Permissions::can(Permissions::USE_AI) ? $writer->counts($site->id, $sources) : null,

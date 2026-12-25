@@ -1,0 +1,68 @@
+{# What sitemaps there are, and what goes into them. #}
+{% import '_includes/forms.twig' as forms %}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% import 'quick-seo/_settings/_flag.twig' as set %}
+{% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
+
+<div class="qs qs-screen qs-settings">
+  {{ hiddenInput('section', section) }}
+  {% if readOnly %}{{ set.readOnly() }}{% endif %}
+
+  <section class="qs-panel" aria-label="{{ 'Sitemaps'|t('quick-seo') }}">
+    <p class="qs-help">{{ 'A sitemap tells search engines which pages there are and when they changed. Pages that are hidden from search, or that point to another page as the original, are never in it.'|t('quick-seo') }}</p>
+    {{ set.flag('sitemap', 'Offer sitemaps'|t('quick-seo'), 'To leave out a section or an entry type, look at its {link}.'|t('quick-seo', {link: '[' ~ 'defaults'|t('quick-seo') ~ '](' ~ cpUrl('quick-seo/defaults') ~ ')'}), settings, fromFile, readOnly) }}
+    {{ set.flag('sitemapImages', 'List the images on pages'|t('quick-seo'), 'Those in asset fields, so that Google Images finds them too.'|t('quick-seo'), settings, fromFile, readOnly) }}
+    {{ forms.editableTableField({
+      label: 'More pages'|t('quick-seo'),
+      instructions: 'Pages that only your templates make, such as an archive. Pages of entries, categories and products are in the sitemap by themselves.'|t('quick-seo'),
+      id: 'sitemapPages',
+      name: 'settings[sitemapPages]',
+      allowAdd: not readOnly,
+      allowDelete: not readOnly,
+      allowReorder: false,
+      static: readOnly or 'sitemapPages' in fromFile,
+      addRowLabel: 'Add a page'|t('quick-seo'),
+      cols: {
+        site: {type: 'select', heading: 'Site'|t('quick-seo'), options: sites},
+        path: {type: 'singleline', heading: 'Path'|t('quick-seo'), placeholder: 'news/archive'},
+      }|filter((column, key) => key != 'site' or sites|length > 2),
+      rows: settings.sitemapPages,
+      warning: 'sitemapPages' in fromFile ? 'This is set in config/quick-seo.php.'|t('quick-seo') : null,
+    }) }}
+  </section>
+
+  {% if settings.sitemap %}
+    <hr>
+    {% for url, files in hosts %}
+      <section class="qs-panel">
+        <h2 id="files-{{ loop.index }}"><a href="{{ url }}" target="_blank" rel="noopener" dir="ltr">{{ url }}</a></h2>
+        {% if files is empty %}
+          <p>{{ 'There are no pages to list yet.'|t('quick-seo') }}</p>
+        {% else %}
+          <div class="qs-table-wrap" tabindex="0" role="region" aria-labelledby="files-{{ loop.index }}">
+            <table class="data fullwidth">
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'File'|t('quick-seo') }}</th>
+                  {% if sites|length > 2 %}<th scope="col">{{ 'Site'|t('quick-seo') }}</th>{% endif %}
+                  <th scope="col" class="qs-number">{{ 'Pages'|t('quick-seo') }}</th>
+                  <th scope="col">{{ 'Last change'|t('quick-seo') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for file in files %}
+                  <tr>
+                    <th scope="row"><a href="{{ file.url }}" target="_blank" rel="noopener">{{ file.label }}</a></th>
+                    {% if sites|length > 2 %}<td>{{ file.site }}</td>{% endif %}
+                    <td class="qs-number">{{ file.count|number }}</td>
+                    <td>{{ file.lastmod ? file.lastmod|datetime('short') : '–' }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+      </section>
+    {% endfor %}
+  {% endif %}
+</div>

@@ -52,7 +52,7 @@ class AiSearchController extends BaseCpController
             ->title(Craft::t('quick-seo', 'AI search'))
             ->selectedSubnavItem('ai-search')
             ->crumbs([['label' => Craft::t('quick-seo', 'SEO'), 'url' => 'quick-seo']])
-            ->contentTemplate('quick-seo/ai-search/index', [
+            ->contentTemplate('quick-seo/_ai-search/index', [
                 'site' => $site,
                 'sites' => $this->editableSites(),
                 'days' => $days,

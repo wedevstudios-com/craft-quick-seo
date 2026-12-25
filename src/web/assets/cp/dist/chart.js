@@ -171,8 +171,9 @@ class QuickSeoChart extends HTMLElement {
       return row;
     }));
     const isRight = x > this.inner / 2;
-    this.tip.style.insetInlineStart = isRight ? 'auto' : `${this.left + x + 10}px`;
-    this.tip.style.insetInlineEnd = isRight ? `${this.inner - x + this.right + 10}px` : 'auto';
+    // Time runs from left to right in every language here, so these are sides and not start and end.
+    this.tip.style.left = isRight ? 'auto' : `${this.left + x + 10}px`;
+    this.tip.style.right = isRight ? `${this.inner - x + this.right + 10}px` : 'auto';
   }
 }
 

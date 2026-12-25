@@ -8,7 +8,7 @@
     <h3>{{ 'Links to correct'|t('quick-seo') }}</h3>
     <ul class="qs-checks">
       {% for problem in problems %}
-        <li data-state="{{ problem.level }}">{{ ui.icon(problem.level) }}<div>{{ problem.url }}<span>{{ problem.detail }}</span></div></li>
+        <li data-state="{{ problem.level }}">{{ ui.icon(problem.level) }}<div><bdi dir="ltr">{{ problem.url }}</bdi><span>{{ problem.detail }}</span></div></li>
       {% endfor %}
     </ul>
     <p class="light">{{ 'From the last audit.'|t('quick-seo') }}</p>

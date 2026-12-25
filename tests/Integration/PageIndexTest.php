@@ -178,3 +178,10 @@ it('saves only what somebody may change', function() {
         ->and(SeedProject::element('about')->getFieldValue('qsSeo')->noindex)->toBeTrue()
         ->and($editor->save($entry, ['title' => '{nope}'], userWith(...$peer)))->toContain('{nope}');
 });
+
+it('has pages right after the install, before the queue has run', function() {
+    Db::delete(Table::PAGES);
+    pageIndex()->headStart();
+
+    expect(found(['filter' => 'all']))->toContain('About us');
+});

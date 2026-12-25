@@ -10,13 +10,16 @@ every run drops everything in them). Then:
 - `composer test:pgsql`, `composer test:mysql`, `composer test:craft6` run one of them. Add
   `-- --filter=…` for some of the tests. `QS_TEST_FRESH=0` reuses the last install, which is quicker while
   working on one test.
-
+- `tests/quick` does what `composer check` does, with each suite in two halves (`QS_TEST_PART=1` and `2`) side by side.
+  The second halves need databases of their own, named like the first with `_2` at the end.
 - `node tests/a11y/cp-axe.mjs <siteUrl> <username>` opens the control panel screens of a running site and checks
   them with axe-core, at a desktop and a phone width. The file's first lines say what it needs.
 
 - `tests/schemas` gets the sitemap schemas of sitemaps.org and Google, once. Without them, the test that checks
   every file against them is skipped.
 - `php tests/benchmark-sitemaps craft5|craft6` makes the sitemaps of 100,000 pages and says how long it took.
+  `php tests/benchmark-pages craft5|craft6` measures what a page costs, also with 50 sites and 10,000 redirects. The
+  numbers in `docs/performance.md` come from these two.
 
 No test may reach another server: `Compat::$httpHandler` refuses every request that has no recorded answer.
 
@@ -88,6 +91,8 @@ three sites in two languages, sections, nested entries with and without URLs, im
 - `tests/Integration/PermissionsTest.php` lists every action with its permission. A new action has to be added there.
 - Everything with a schedule is a step in `services/Scheduler`: safe to repeat, and one failing step doesn't
   stop the others.
+- Every template's name, or its folder's, starts with an underscore. Craft shows any other template of a plugin at its
+  own address, without a controller that checks permissions.
 - The control panel's scripts are ES modules without a build step. `text.js` fills in placeholders like
   `services/Placeholders` does; `tests/fixtures/placeholders.json` holds both to the same cases.
 - `_chart.twig` puts the numbers in a table, and `chart.js` draws from that table, so there is one source for both.
@@ -102,6 +107,30 @@ three sites in two languages, sections, nested entries with and without URLs, im
 - Search results cut titles off by width, so letters are measured with `src/data/letter-widths.json` (and the same table
   in `letter-widths.js`), not with the fonts a computer happens to have.
 - The plugin registers no element types and never evaluates Twig from stored data.
+
+## Translations
+
+Texts are in English in the code, as `Craft::t('quick-seo', '…')` or `'…'|t('quick-seo')`, and scripts get theirs from the
+template. `src/translations` has a file for each language. `tests/Integration/TranslationsTest.php` reads every text from
+the source, with `tests/Support/Strings.php`, and fails when one is missing or no longer used, when a placeholder or plural
+doesn't match, when a language's own quotation marks aren't used, or when a template or script has a text of its own.
+
+- Address people formally: “Sie”, “vous”, “usted”, and “u” in Dutch.
+- When an English text changes, change its key in all four files.
+- What's cached or written down for everybody can't be in the language of whoever came first:
+  `Compat::withLanguage()` makes it in the site's, and the activity log keeps the English name and translates it on
+  display.
+- A text that's put together from parts, or handed on in a variable, has to be known to `Strings::PASSED_ON`.
+
+## Decided after the security review
+
+Every action, route, GraphQL field, MCP tool, importer, upload and outgoing request was checked before 1.0. Two things were
+left as they are, on purpose:
+
+- With a proxy in `config/guzzle.php`, the proxy looks up addresses, so the connection isn't tied to the IP address that was
+  checked. Whoever sets up a proxy decides what it may reach.
+- The button that writes a title or description works on a page that isn't public yet, because its editor asks for it, there,
+  and may see the page. Writing for many pages at once, in the background or through an assistant never sends such a page.
 
 ## Things to know
 

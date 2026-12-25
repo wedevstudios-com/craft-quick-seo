@@ -66,7 +66,7 @@ class SetupController extends BaseCpController
                 ['label' => Craft::t('quick-seo', 'SEO'), 'url' => 'quick-seo'],
                 ['label' => Craft::t('quick-seo', 'Setup'), 'url' => 'quick-seo/setup'],
             ])
-            ->contentTemplate("quick-seo/setup/$step", [
+            ->contentTemplate("quick-seo/_setup/$step", [
                 'site' => $site,
                 'steps' => $steps,
                 'step' => $step,

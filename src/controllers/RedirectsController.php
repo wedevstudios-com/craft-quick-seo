@@ -97,7 +97,7 @@ class RedirectsController extends BaseCpController
             ])
             ->action('quick-seo/redirects/save')
             ->redirectUrl('quick-seo/redirects')
-            ->contentTemplate('quick-seo/redirects/edit', [
+            ->contentTemplate('quick-seo/_redirects/edit', [
                 'redirect' => $redirect,
                 'title' => $title,
                 'isSlideout' => $this->request->getHeaders()->has('X-Craft-Container-Id'),
@@ -268,7 +268,7 @@ class RedirectsController extends BaseCpController
         }
         $result = Plugin::getInstance()->getRedirectFiles()->import((string)file_get_contents($file->tempName), $site, (bool)$this->request->getBodyParam('replace'), $this->siteIds());
 
-        return $this->asJson(['html' => Compat::view()->renderTemplate('quick-seo/redirects/_imported', ['result' => $result], View::TEMPLATE_MODE_CP)]);
+        return $this->asJson(['html' => Compat::view()->renderTemplate('quick-seo/_redirects/_imported', ['result' => $result], View::TEMPLATE_MODE_CP)]);
     }
 
     /**
@@ -298,7 +298,7 @@ class RedirectsController extends BaseCpController
             ->title(Craft::t('quick-seo', 'Redirects'))
             ->selectedSubnavItem('redirects')
             ->crumbs([['label' => Craft::t('quick-seo', 'SEO'), 'url' => 'quick-seo']])
-            ->contentTemplate("quick-seo/redirects/$template", $variables + [
+            ->contentTemplate("quick-seo/_redirects/$template", $variables + [
                 'tab' => $tab,
                 'missingCount' => $this->notFound()->count($siteIds),
                 'sites' => $this->editableSites(),
@@ -312,7 +312,7 @@ class RedirectsController extends BaseCpController
                 ]],
             ]);
         if ($canEdit) {
-            $screen->additionalButtonsHtml(Compat::view()->renderTemplate('quick-seo/redirects/_new', [], View::TEMPLATE_MODE_CP));
+            $screen->additionalButtonsHtml(Compat::view()->renderTemplate('quick-seo/_redirects/_new', [], View::TEMPLATE_MODE_CP));
         }
 
         return $screen;
@@ -324,7 +324,7 @@ class RedirectsController extends BaseCpController
     private function rows(string $template, array $variables): Response
     {
         return $this->asJson([
-            'html' => Compat::view()->renderTemplate("quick-seo/redirects/$template", $variables + [
+            'html' => Compat::view()->renderTemplate("quick-seo/_redirects/$template", $variables + [
                 'canEdit' => Permissions::can(Permissions::MANAGE_REDIRECTS),
                 'sites' => $this->editableSites(),
             ], View::TEMPLATE_MODE_CP),

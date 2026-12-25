@@ -56,7 +56,7 @@ class AuditController extends BaseCpController
         // The first kind is open from the start.
         $counts = $this->findings()['counts'];
 
-        return $this->tab('findings', $site, 'quick-seo/audit/index', $this->findings(array_slice(array_keys($counts), 0, 1)), $this->buttons($site, $counts !== []));
+        return $this->tab('findings', $site, 'quick-seo/_audit/index', $this->findings(array_slice(array_keys($counts), 0, 1)), $this->buttons($site, $counts !== []));
     }
 
     /**
@@ -67,7 +67,7 @@ class AuditController extends BaseCpController
         $this->requireAcceptsJson();
         $open = $this->request->getParam('open');
 
-        return $this->asJson(['html' => Compat::view()->renderTemplate('quick-seo/audit/_findings', $this->findings(is_array($open) ? array_map(strval(...), $open) : []))]);
+        return $this->asJson(['html' => Compat::view()->renderTemplate('quick-seo/_audit/_findings', $this->findings(is_array($open) ? array_map(strval(...), $open) : []))]);
     }
 
     public function actionRun(): Response
@@ -180,7 +180,7 @@ class AuditController extends BaseCpController
         $from = $plugin->getLinks()->pagesWith(array_column($rows, 'id'), (int)$site->id, $this->sources());
         $names = ElementRows::describe(array_merge(...array_values($from)), (int)$site->id);
 
-        return $this->tab('links', $site, 'quick-seo/audit/links', [
+        return $this->tab('links', $site, 'quick-seo/_audit/links', [
             'counts' => $counts,
             'state' => $state,
             'rows' => array_map(static fn(array $row): array => $row + [
@@ -209,7 +209,7 @@ class AuditController extends BaseCpController
             ? Html::button(Craft::t('quick-seo', 'Measure now'), ['type' => 'button', 'class' => 'btn submit', 'aria' => ['disabled' => $isMeasuring ? 'true' : null], 'data' => ['audit-act' => 'quick-seo/audit/measure', 'site' => $site->handle]])
             : '';
 
-        return $this->tab('pagespeed', $site, 'quick-seo/audit/pagespeed', [
+        return $this->tab('pagespeed', $site, 'quick-seo/_audit/pagespeed', [
             'isSetUp' => $isSetUp,
             'isMeasuring' => $isMeasuring,
             'isPublic' => (PublicHosts::resolve(Urls::page(Element::HOMEPAGE_URI, (int)$site->id)) ?? []) !== [],

@@ -113,7 +113,15 @@ class Pages extends Component
         return $problems + ($schema !== [] ? ['customSchema' => implode(' ', $schema)] : []);
     }
 
+    /**
+     * In the site's language, whoever asks: what an editor's preview works out is kept for visitors.
+     */
     private function build(ElementInterface $element, int $page): PageSeo
+    {
+        return Compat::withLanguage((string)$element->getSite()->language, fn(): PageSeo => $this->make($element, $page));
+    }
+
+    private function make(ElementInterface $element, int $page): PageSeo
     {
         $subject = $this->subject($element, $page);
         if ($subject->page->url === '') {

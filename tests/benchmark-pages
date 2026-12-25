@@ -1,0 +1,88 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Measures what the plugin adds to a page view, to a request for an address that doesn't exist, and to saving a long page.
+ * The numbers in docs/performance.md come from here.
+ *
+ * Usage: QS_TEST_DB=pgsql|mysql php tests/benchmark-pages craft5|craft6
+ * It uses the install that the last test run left; run the tests first.
+ */
+
+declare(strict_types=1);
+
+use craft\helpers\Db;
+use wedevstudios\quickseo\db\Table;
+use wedevstudios\quickseo\helpers\Addresses;
+use wedevstudios\quickseo\Plugin;
+use wedevstudios\quickseo\tests\Support\IntegrationTestCase;
+use wedevstudios\quickseo\tests\Support\SeedProject;
+
+require __DIR__ . '/benchmark.php';
+require __DIR__ . '/Support/users.php';
+require __DIR__ . '/Support/sites.php';
+
+/** Times each of these, and says what's in the middle: a single run says little. */
+$measure = static function(string $what, callable $do, ?callable $before = null, int $runs = 60): void {
+    $times = [];
+    for ($i = 0; $i < $runs + 5; $i++) {
+        $before !== null && $before();
+        $start = hrtime(true);
+        $do();
+        $times[] = (hrtime(true) - $start) / 1e6;
+    }
+    // The first ones also load classes.
+    $times = array_slice($times, 5);
+    sort($times);
+    $before !== null && $before();
+    $queries = queriesDuring($do);
+    printf("%-52s %7.2f ms %4d queries   (slowest of 20: %.2f ms)\n", $what, $times[intdiv($runs, 2)], $queries, $times[(int)($runs * .95)]);
+};
+$forget = static function(): void {
+    Craft::$app->getCache()->flush();
+    IntegrationTestCase::settleCaches();
+    IntegrationTestCase::resetPluginServices();
+};
+
+$transaction = Craft::$app->getDb()->beginTransaction();
+try {
+    Plugin::getInstance()->getSettings()->productionEnvironments = ['test'];
+    $page = SeedProject::element('about');
+    $head = static function() use (&$page): string {
+        Plugin::getInstance()->getCurrentPage()->set(['element' => $page]);
+
+        return Plugin::getInstance()->getHead()->inject('<head><title>x</title></head>');
+    };
+    $sites = count(Craft::$app->getSites()->getAllSites());
+    $measure("Head of a page, first visit, $sites sites", $head, $forget);
+    $measure("Head of a page, from the cache, $sites sites", $head, IntegrationTestCase::resetPluginServices(...));
+    $html = $head();
+    printf("%-52s %7.1f KB, %.1f KB compressed\n", 'What it adds to the page', strlen($html) / 1024, strlen((string)gzencode($html)) / 1024);
+    growTo(50);
+    $page = SeedProject::element('about');
+    $measure('Head of a page, first visit, 50 sites', $head, $forget);
+    $measure('Head of a page, from the cache, 50 sites', $head, IntegrationTestCase::resetPluginServices(...));
+
+    $site = Craft::$app->getSites()->getSiteById(SeedProject::siteId('default'));
+    $rows = [];
+    foreach (range(1, 10000) as $i) {
+        $rows[] = ['exact', "/old-shop/item-$i", Addresses::hash("/old-shop/item-$i"), "/shop/item-$i", 301, 'import', true];
+    }
+    foreach (array_chunk($rows, 1000) as $some) {
+        Db::batchInsert(Table::REDIRECTS, ['matchType', 'source', 'sourceHash', 'target', 'statusCode', 'origin', 'enabled'], $some);
+    }
+    $redirects = static fn() => Plugin::getInstance()->getRedirects();
+    if (($redirects()->find($site, '/old-shop/item-5000')['target'] ?? null) !== '/shop/item-5000') {
+        throw new RuntimeException('The redirects don’t work, so there’s nothing to measure.');
+    }
+    $measure('A redirect among 10,000', static fn() => $redirects()->find($site, '/old-shop/item-5000'));
+    $measure('An address with no redirect among 10,000', static fn() => $redirects()->find($site, '/nothing/here'));
+
+    $words = explode(' ', 'we paint bicycles in every colour that people ask for and the frames dry in our own workshop near the river');
+    $sentences = array_map(static fn(int $i): string => ucfirst(implode(' ', array_map(static fn(int $j): string => $words[($i * 7 + $j * 3) % count($words)], range(0, 13)))) . '.', range(1, 357));
+    $page->setFieldValue('qsBody', implode("\n\n", array_map(static fn(array $some): string => implode(' ', $some), array_chunk($sentences, 6))));
+    $measure('Checking a text of 5,000 words', static fn() => Plugin::getInstance()->getAnalysis()->forElement($page), null, 20);
+} finally {
+    $transaction->rollBack();
+    $forget();
+}

@@ -125,7 +125,7 @@ final class Kinds
             'hidden' => [Craft::t('quick-seo', 'Pages are hidden from search by something else'), Craft::t('quick-seo', 'They say “noindex”, but not because of Quick SEO. Look in your templates and the web server’s settings.')],
             'blocked' => [Craft::t('quick-seo', 'robots.txt closes off pages'), Craft::t('quick-seo', 'They’re open to search, but Google may not read them.')],
             'no-title' => [Craft::t('quick-seo', 'Pages have no title'), Craft::t('quick-seo', 'Search results need one.')],
-            'no-tags' => [Craft::t('quick-seo', 'Quick SEO’s tags are missing'), Craft::t('quick-seo', 'What you enter doesn’t reach these pages. Turn on “Add tags to pages automatically”, or print them in your template.')],
+            'no-tags' => [Craft::t('quick-seo', 'Quick SEO’s tags are missing'), Craft::t('quick-seo', 'What you enter doesn’t reach these pages. Turn on “Add the tags to every page by itself”, or print them in your template.')],
             'double-tags' => [Craft::t('quick-seo', 'Pages have tags twice'), Craft::t('quick-seo', 'Search engines may take the wrong one. Remove those in your template.')],
             'other-canonical' => [Craft::t('quick-seo', 'Pages show another canonical URL'), Craft::t('quick-seo', 'A template sets its own, so search engines may list the wrong address.')],
             'lost-canonical' => [Craft::t('quick-seo', 'Pages say they’re copies of one that can’t be found'), Craft::t('quick-seo', 'Their canonical URL leads to a page that’s missing, hidden from search or a copy itself.')],

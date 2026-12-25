@@ -204,7 +204,7 @@ class Overview extends Component
             default => [
                 'state' => 'good',
                 'title' => Craft::t('quick-seo', 'Search engines can read this site'),
-                'text' => Craft::t('quick-seo', '{number, plural, one{# page} other{# pages}}, {open, number} of them open to search.', ['number' => $counts['all'], 'open' => $open]),
+                'text' => Craft::t('quick-seo', '{number, plural, one{# page} other{# pages}}, {open, number} open to search.', ['number' => $counts['all'], 'open' => $open]),
             ],
         };
     }

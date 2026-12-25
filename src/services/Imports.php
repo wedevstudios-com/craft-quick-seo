@@ -140,12 +140,13 @@ class Imports extends Component
             $userId = $row['userId'] !== null ? (int)$row['userId'] : null;
             $importer = new $class($report, $isDryRun, (bool)$row['isReplacing'], (array)Json::decodeIfJson($row['data'] ?? '[]'), $userId);
             $parts = array_keys($class::parts());
+            $name = Compat::withLanguage('en', static fn(): string => $class::label());
             $part = in_array($row['part'], $parts, true) ? (string)$row['part'] : $parts[0];
             $cursor = (int)$row['cursor'];
             $end = microtime(true) + self::STEP_SECONDS;
             do {
                 try {
-                    $next = Actor::as(Actor::IMPORT, static fn(): ?int => $importer->step($part, $cursor), $class::label(), $userId);
+                    $next = Actor::as(Actor::IMPORT, static fn(): ?int => $importer->step($part, $cursor), $name, $userId);
                 } catch (Throwable $exception) {
                     Craft::error("The import from $row[kind] stopped: $exception", 'quick-seo');
                     $report->note($part, Craft::t('quick-seo', 'The import stopped at an error. Craft’s log says more. What’s done so far stays, and you can start again.'));
@@ -166,7 +167,7 @@ class Imports extends Component
             if ($part === null) {
                 $this->finish($id, self::DONE, $report);
                 if (!$isDryRun && $report->hasChanges()) {
-                    Actor::as(Actor::IMPORT, static fn() => Plugin::getInstance()->getActivity()->log(Activity::IMPORTS, Activity::IMPORTED, $class::label()), $class::label(), $userId);
+                    Actor::as(Actor::IMPORT, static fn() => Plugin::getInstance()->getActivity()->log(Activity::IMPORTS, Activity::IMPORTED, $name), $name, $userId);
                 }
 
                 return false;

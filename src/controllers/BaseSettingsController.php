@@ -64,8 +64,8 @@ abstract class BaseSettingsController extends BaseCpController
             ->title($section === 'general' ? Craft::t('quick-seo', 'Settings') : $sections[$section])
             ->selectedSubnavItem('settings')
             ->crumbs($crumbs)
-            ->pageSidebarTemplate('quick-seo/settings/_nav', ['sections' => $sections, 'section' => $section])
-            ->contentTemplate("quick-seo/settings/$section", $variables + [
+            ->pageSidebarTemplate('quick-seo/_settings/_nav', ['sections' => $sections, 'section' => $section])
+            ->contentTemplate("quick-seo/_settings/$section", $variables + [
                 'section' => $section,
                 'readOnly' => $readOnly,
                 'fromFile' => array_keys(Craft::$app->getConfig()->getConfigFromFile(Plugin::HANDLE)),

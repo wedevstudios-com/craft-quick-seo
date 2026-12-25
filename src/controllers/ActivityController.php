@@ -44,7 +44,7 @@ class ActivityController extends BaseCpController
             ->title(Craft::t('quick-seo', 'Activity'))
             ->selectedSubnavItem('activity')
             ->crumbs([['label' => Craft::t('quick-seo', 'SEO'), 'url' => 'quick-seo']])
-            ->contentTemplate('quick-seo/activity/index', [
+            ->contentTemplate('quick-seo/_activity/index', [
                 'criteria' => $criteria,
                 'kinds' => Activity::kinds(),
                 'sources' => Actor::labels(),

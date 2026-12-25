@@ -18,24 +18,10 @@ use craft\helpers\Json;
 use craft\helpers\StringHelper;
 use wedevstudios\quickseo\db\Table;
 use wedevstudios\quickseo\Plugin;
-use wedevstudios\quickseo\tests\Support\CraftApp;
 use wedevstudios\quickseo\tests\Support\IntegrationTestCase;
 use wedevstudios\quickseo\tests\Support\SeedProject;
 
-$version = $_SERVER['argv'][1] ?? '';
-if (!in_array($version, ['craft5', 'craft6'], true)) {
-    fwrite(STDERR, "Usage: QS_TEST_DB=pgsql|mysql php tests/benchmark-sitemaps craft5|craft6 [number of pages]\n");
-    exit(1);
-}
-error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
-ini_set('display_errors', '0');
-$craft6 = getenv('QS_CRAFT6_ROOT') ?: dirname(__DIR__, 3) . '/craft6';
-require $version === 'craft6' ? "$craft6/vendor/autoload.php" : dirname(__DIR__) . '/vendor/autoload.php';
-require __DIR__ . '/bootstrap-craft6.php';
-ini_set('memory_limit', '256M');
-putenv('QS_TEST_FRESH=0');
-CraftApp::boot();
-IntegrationTestCase::stayOffline();
+require __DIR__ . '/benchmark.php';
 
 $sites = Craft::$app->getSites()->getAllSites();
 $perSite = (int)ceil((int)($_SERVER['argv'][2] ?? 100000) / count($sites));

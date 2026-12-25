@@ -17,6 +17,7 @@ use craft\helpers\ElementHelper;
 use craft\helpers\Json;
 use craft\helpers\StringHelper;
 use DateTime;
+use Throwable;
 use wedevstudios\quickseo\analysis\Report;
 use wedevstudios\quickseo\db\Table;
 use wedevstudios\quickseo\elements\Asset;
@@ -374,6 +375,22 @@ class PageIndex extends Component
         } while ($count === self::STEP);
 
         return $done;
+    }
+
+    /**
+     * Writes the first rows right away, for some seconds. The queue goes through all of them later.
+     */
+    public function headStart(float $seconds = 5): void
+    {
+        $until = microtime(true) + $seconds;
+        $after = 0;
+        try {
+            do {
+                [$after, $count] = $this->updateAfter(null, $after);
+            } while ($count === self::STEP && microtime(true) < $until);
+        } catch (Throwable $exception) {
+            Craft::warning("The first pages couldn't be indexed: {$exception->getMessage()}", 'quick-seo');
+        }
     }
 
     /**

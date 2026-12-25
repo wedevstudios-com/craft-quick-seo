@@ -1,0 +1,66 @@
+{# The findings of one kind. What a row says depends on what was looked at: a page, a link, a redirect or a file. #}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% set isLink = kind in ['broken-link', 'detour'] %}
+{% set isRedirect = kind in ['broken-redirect', 'redirect-chain'] %}
+{% set isFile = kind in ['robots', 'sitemap'] %}
+{% set hasDetails = rows|filter(row => row.detail != '')|length > 0 %}
+<div class="qs-table-wrap" tabindex="0" role="region" aria-label="{{ words[kind].title }}">
+  <table class="data fullwidth">
+    <thead>
+      <tr>
+        {% if isFile %}
+          <th scope="col">{{ 'What’s wrong'|t('quick-seo') }}</th>
+        {% else %}
+          <th scope="col">{{ isRedirect ? 'Redirect'|t('quick-seo') : (isLink ? 'On page'|t('quick-seo') : 'Page'|t('quick-seo')) }}</th>
+          {% if isLink %}<th scope="col">{{ 'Link'|t('quick-seo') }}</th>{% endif %}
+          {% if kind == 'broken-redirect' %}<th scope="col">{{ 'Leads to'|t('quick-seo') }}</th>{% endif %}
+          {% if hasDetails and kind != 'redirect-chain' %}<th scope="col">{{ isLink or isRedirect ? 'Answer'|t('quick-seo') : 'Details'|t('quick-seo') }}</th>{% endif %}
+        {% endif %}
+        {% if canRun %}<th scope="col" class="qs-col-ignore"><span class="visually-hidden">{{ 'Actions'|t('quick-seo') }}</span></th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr data-row="{{ row.id }}">
+          <th scope="row" class="qs-break">
+            <span id="finding-{{ row.id }}">
+              {%- if isFile -%}
+                {{ row.detail }}
+              {%- elseif isRedirect -%}
+                {% set name = kind == 'redirect-chain' ? row.detail : row.data.source ?? '' %}
+                {% if canRedirect and row.data.redirectId ?? false %}<a href="{{ cpUrl('quick-seo/redirects/' ~ row.data.redirectId) }}" dir="ltr">{{ name }}</a>{% else %}<span dir="ltr">{{ name }}</span>{% endif %}
+              {%- elseif row.title and row.elementId -%}
+                {% if row.editUrl %}<a href="{{ row.editUrl }}">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}
+              {%- elseif row.data.from ?? false -%}
+                <a href="{{ row.data.from }}" target="_blank" rel="noopener" dir="ltr">{{ row.data.from }}</a>
+              {%- else -%}
+                <span dir="ltr">{{ row.url }}</span>
+              {%- endif -%}
+            </span>
+            {% if row.isNew and before %} {{ ui.tag('New'|t('quick-seo')) }}{% endif %}
+            {% if row.data.inTemplate ?? false %}
+              <span class="qs-place">{{ row.data.others ?? 0
+                ? 'In a template, on {number, plural, one{# more page} other{# more pages}}'|t('quick-seo', {number: row.data.others})
+                : 'In a template'|t('quick-seo') }}</span>
+            {% elseif row.url and row.title %}
+              <span class="qs-place"><a href="{{ row.url }}" target="_blank" rel="noopener" dir="ltr">{{ row.url }}</a></span>
+            {% endif %}
+          </th>
+          {% if isLink or kind == 'broken-redirect' %}<td class="qs-break"><span dir="ltr">{{ row.data.url ?? '' }}</span></td>{% endif %}
+          {% if hasDetails and not isFile and kind != 'redirect-chain' %}<td class="qs-break">{{ row.detail }}</td>{% endif %}
+          {% if canRun %}
+            <td class="qs-col-ignore">
+              <button type="button" class="btn small" data-ignore="{{ isIgnored ? 0 : 1 }}" id="ignore-{{ row.id }}" aria-labelledby="ignore-{{ row.id }} finding-{{ row.id }}">{{ isIgnored ? 'Take back'|t('quick-seo') : 'Ignore'|t('quick-seo') }}</button>
+            </td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% set left = total - rows|length %}
+{% if left > 0 and rows|length < most %}
+  <p><button type="button" class="qs-link" data-more="{{ min(most, rows|length + 50) }}">{{ 'Show {number, number} more'|t('quick-seo', {number: min(left, 50)}) }}</button></p>
+{% elseif left > 0 %}
+  <p class="light">{{ 'There are {number, number} more. The export has them all.'|t('quick-seo', {number: left}) }}</p>
+{% endif %}

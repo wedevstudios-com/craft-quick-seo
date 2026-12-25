@@ -518,9 +518,11 @@ class Alerts extends Component
     }
 
     /**
+     * Who gets alerts by email.
+     *
      * @return string[]
      */
-    private function emails(): array
+    public function emails(): array
     {
         $setting = Plugin::getInstance()->getSettings()->alertEmails;
 

@@ -79,6 +79,7 @@ use wedevstudios\quickseo\services\PageIndex;
 use wedevstudios\quickseo\services\PageMoves;
 use wedevstudios\quickseo\services\Pages;
 use wedevstudios\quickseo\services\PageSpeed;
+use wedevstudios\quickseo\services\PersonalData;
 use wedevstudios\quickseo\services\Placeholders;
 use wedevstudios\quickseo\services\Previews;
 use wedevstudios\quickseo\services\RedirectFiles;
@@ -133,6 +134,7 @@ class Plugin extends BasePlugin
                 'audits' => Audits::class,
                 'imports' => Imports::class,
                 'pageFiles' => PageFiles::class,
+                'personalData' => PersonalData::class,
                 'breadcrumbs' => Breadcrumbs::class,
                 'caches' => Caches::class,
                 'content' => Content::class,
@@ -387,6 +389,11 @@ class Plugin extends BasePlugin
         return $this->get('pageFiles');
     }
 
+    public function getPersonalData(): PersonalData
+    {
+        return $this->get('personalData');
+    }
+
     public function getWriter(): Writer
     {
         return $this->get('writer');
@@ -614,6 +621,8 @@ class Plugin extends BasePlugin
     {
         parent::afterInstall();
         $this->getPageIndex()->rebuild();
+        // The queue may not run for a while, and a sitemap shouldn't be empty until then.
+        Craft::$app->onAfterRequest(static fn() => self::getInstance()?->getPageIndex()->headStart());
     }
 
     protected function afterUninstall(): void

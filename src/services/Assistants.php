@@ -7,6 +7,7 @@ use craft\base\Component;
 use craft\base\ElementInterface;
 use DateTime;
 use wedevstudios\quickseo\fields\SeoField;
+use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\Permissions;
 use wedevstudios\quickseo\helpers\State;
 use wedevstudios\quickseo\models\SeoValue;
@@ -18,7 +19,7 @@ use wedevstudios\quickseo\Plugin;
  */
 class Assistants extends Component
 {
-    private const STATE = 'assistantsPaused';
+    public const STATE = 'assistantsPaused';
 
     /**
      * Whether assistants can't use the plugin's tools or change SEO values for now, and no texts are written by AI.
@@ -50,7 +51,7 @@ class Assistants extends Component
             return;
         }
         State::set(self::STATE, $isPaused ? ['date' => time(), 'userId' => Craft::$app->getUser()->getId()] : null);
-        Plugin::getInstance()->getActivity()->log(Activity::ASSISTANTS, $isPaused ? Activity::DISABLED : Activity::ENABLED, Craft::t('quick-seo', 'Everything AI does'));
+        Plugin::getInstance()->getActivity()->log(Activity::ASSISTANTS, $isPaused ? Activity::DISABLED : Activity::ENABLED, Compat::withLanguage('en', static fn(): string => Craft::t('quick-seo', 'Everything AI does')));
     }
 
     /**

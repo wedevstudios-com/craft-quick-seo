@@ -1,0 +1,55 @@
+{# The table of missing addresses. The script asks for it again after a change. #}
+{% import 'quick-seo/_redirects/_parts.twig' as parts %}
+{% set path = 'quick-seo/redirects/not-found' %}
+{% set params = {
+  search: criteria.search ?: null,
+  ignored: criteria.ignored ? 1 : null,
+  for: criteria.site.handle ?? null,
+  sort: criteria.sort == 'hits' ? null : criteria.sort,
+} %}
+
+{% if rows %}
+  <table class="data fullwidth qs-pages qs-rules">
+    <caption class="visually-hidden">{{ 'Addresses without a page'|t('quick-seo') }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ 'Address'|t('quick-seo') }}</th>
+        {{ parts.heading('Visits'|t('quick-seo'), 'hits', criteria, path, params, 'descending', 'qs-number qs-col-number') }}
+        {{ parts.heading('Last visit'|t('quick-seo'), 'recent', criteria, path, params, 'descending', 'qs-col-date') }}
+        <th scope="col" class="qs-col-from">{{ 'Came from'|t('quick-seo') }}</th>
+        <th scope="col">{{ 'Closest page'|t('quick-seo') }}</th>
+        {% if canEdit %}<th scope="col" class="qs-col-actions"><span class="visually-hidden">{{ 'Actions'|t('quick-seo') }}</span></th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        {% set values = {source: row.path, target: row.closest.path ?? null, siteId: row.siteId}|filter %}
+        <tr data-row="{{ row.id }}">
+          <th scope="row"><span id="missing-{{ row.id }}" dir="ltr">{{ row.path }}</span>{% if sites|length > 1 %}<span class="light qs-place">{{ row.site }}</span>{% endif %}</th>
+          <td data-heading="{{ 'Visits'|t('quick-seo') }}" class="qs-number">{{ row.hits|number }}</td>
+          <td data-heading="{{ 'Last visit'|t('quick-seo') }}">{{ row.lastVisit }}</td>
+          <td data-heading="{{ 'Came from'|t('quick-seo') }}">{{ row.referrer ?? 'Direct'|t('quick-seo') }}</td>
+          <td data-heading="{{ 'Closest page'|t('quick-seo') }}">{% if row.closest %}<span dir="ltr">{{ row.closest.path }}</span>{% else %}<span class="light">{{ 'None close enough'|t('quick-seo') }}</span>{% endif %}</td>
+          {% if canEdit %}
+            <td class="qs-actions">
+              {% if criteria.ignored %}
+                <button type="button" class="btn small" data-act="{{ actionUrl('quick-seo/redirects/ignore') }}" data-values="{{ {ignored: 0}|json_encode }}" id="restore-{{ row.id }}" aria-labelledby="restore-{{ row.id }} missing-{{ row.id }}">{{ 'Show again'|t('quick-seo') }}</button>
+              {% else %}
+                <a class="btn small" href="{{ cpUrl('quick-seo/redirects/new', values) }}" data-edit-redirect="{{ values|json_encode }}" id="answer-{{ row.id }}" aria-labelledby="answer-{{ row.id }} missing-{{ row.id }}">{{ 'Redirect'|t('quick-seo') }}</a>
+                <button type="button" class="btn small" data-act="{{ actionUrl('quick-seo/redirects/ignore') }}" data-values="{{ {ignored: 1}|json_encode }}" id="ignore-{{ row.id }}" aria-labelledby="ignore-{{ row.id }} missing-{{ row.id }}">{{ 'Ignore'|t('quick-seo') }}</button>
+              {% endif %}
+            </td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {{ parts.pagination(path, params, page, pages, perPage, total, '{first} to {last} of {total} addresses') }}
+  {% if canEdit and not criteria.ignored and not criteria.search %}
+    <p><button type="button" class="btn" data-act="{{ actionUrl('quick-seo/redirects/clear') }}" data-values="{{ {site: criteria.site.handle ?? ''}|json_encode }}" data-confirm="clear">{{ 'Empty this list'|t('quick-seo') }}</button></p>
+  {% endif %}
+{% elseif criteria.search or criteria.site or criteria.ignored %}
+  <p>{{ 'No address matches.'|t('quick-seo') }} <a href="{{ cpUrl(path) }}">{{ 'Show all open addresses'|t('quick-seo') }}</a></p>
+{% else %}
+  <p>{{ 'Nothing here: everything people asked for was found.'|t('quick-seo') }}</p>
+{% endif %}

@@ -45,7 +45,7 @@ class IdentityController extends BaseCpController
             ->crumbs([['label' => Craft::t('quick-seo', 'SEO'), 'url' => 'quick-seo']])
             ->action('quick-seo/identity/save')
             ->redirectUrl("quick-seo/identity?site=$site->handle")
-            ->contentTemplate('quick-seo/identity/index', [
+            ->contentTemplate('quick-seo/_identity/index', [
                 'form' => $form ?? Form::of($values),
                 'values' => $values,
                 'type' => $values['type'] ?? 'organization',

@@ -142,7 +142,11 @@ class QuickSeoRedirects extends HTMLElement {
       text.append(form.querySelector(`[data-icon-for="${data.state}"]`).content.cloneNode(true), data.text);
       const steps = document.createElement('ol');
       steps.className = 'qs-plain';
-      steps.append(...data.steps.map(step => Object.assign(document.createElement('li'), { textContent: step })));
+      steps.append(...data.steps.map(step => {
+        const item = document.createElement('li');
+        item.append(Object.assign(document.createElement('bdi'), { dir: 'ltr', textContent: step }));
+        return item;
+      }));
       answer.querySelectorAll(':scope > :not(template)').forEach(old => old.remove());
       answer.append(text, ...(data.steps.length > 1 ? [steps] : []));
     } catch (error) {

@@ -1,0 +1,60 @@
+{# The redirects of all sites somebody may edit. #}
+{% extends 'quick-seo/_redirects/_layout.twig' %}
+{% import '_includes/forms.twig' as forms %}
+{% import 'quick-seo/_redirects/_parts.twig' as parts %}
+{% set rowsUrl = actionUrl('quick-seo/redirects/rows') %}
+
+{% block content %}
+  <search>
+    <form method="get" action="{{ cpUrl('quick-seo/redirects') }}" class="qs-search">
+      <span class="qs-grow">{{ forms.text({
+        id: 'search',
+        name: 'search',
+        type: 'search',
+        value: criteria.search,
+        placeholder: 'Search addresses'|t('quick-seo'),
+        inputAttributes: {aria: {label: 'Search addresses'|t('quick-seo')}},
+      }) }}</span>
+      {{ forms.select({
+        id: 'kind',
+        name: 'kind',
+        value: criteria.kind,
+        options: kinds,
+        inputAttributes: {aria: {label: 'Kind or origin'|t('quick-seo')}},
+      }) }}
+      {{ parts.siteSelect(sites, criteria.site) }}
+      <button type="submit" class="btn">{{ 'Search'|t('quick-seo') }}</button>
+      <button type="button" class="btn" aria-expanded="false" aria-controls="test-address" data-test-toggle>{{ 'Test an address'|t('quick-seo') }}</button>
+    </form>
+  </search>
+
+  <form class="qs-bulk qs-test" id="test-address" data-test="{{ actionUrl('quick-seo/redirects/test') }}" hidden>
+    <span class="qs-grow">{{ forms.text({
+      id: 'address',
+      name: 'address',
+      placeholder: '/old-page',
+      class: 'ltr',
+      inputAttributes: {aria: {label: 'Address to test'|t('quick-seo')}},
+    }) }}</span>
+    {% if sites|length > 1 %}
+      {{ forms.select({
+        id: 'test-site',
+        name: 'site',
+        value: (criteria.site ?? sites|first).handle,
+        options: sites|map(site => {label: site.name|t('site'), value: site.handle}),
+        inputAttributes: {aria: {label: 'Site'|t('quick-seo')}},
+      }) }}
+    {% endif %}
+    <button type="submit" class="btn">{{ 'Test'|t('quick-seo') }}</button>
+    <div class="qs-answer" role="status" data-answer>
+      {% for state in ['good', 'warn', 'info'] %}<template data-icon-for="{{ state }}">{{ _self.stateIcon(state) }}</template>{% endfor %}
+    </div>
+  </form>
+
+  <div data-rows>{% include 'quick-seo/_redirects/_rules.twig' %}</div>
+{% endblock %}
+
+{% macro stateIcon(state) %}
+  {%- import 'quick-seo/_ui.twig' as ui -%}
+  {{ ui.icon(state) }}
+{%- endmacro %}

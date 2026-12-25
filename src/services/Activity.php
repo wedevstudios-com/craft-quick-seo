@@ -59,7 +59,8 @@ class Activity extends Component
     private ?WeakMap $before = null;
 
     /**
-     * Writes something down.
+     * Writes something down. What the plugin itself has a name for, such as its settings, goes in under the English
+     * name, so that everybody reads it in their own language.
      *
      * @param array<string, array{0: mixed, 1: mixed}|null> $changes What it was and what it is, by name; null where only
      * the fact counts
@@ -200,10 +201,10 @@ class Activity extends Component
                 'elementType' => $row['elementType'],
                 'userId' => $row['userId'] !== null ? (int)$row['userId'] : null,
                 'source' => (string)$row['source'],
-                'agent' => $row['agent'],
+                'agent' => $row['agent'] !== null && $row['source'] === Actor::IMPORT ? Craft::t('quick-seo', (string)$row['agent']) : $row['agent'],
                 'kind' => (string)$row['kind'],
                 'action' => (string)$row['action'],
-                'subject' => (string)$row['subject'],
+                'subject' => in_array($row['kind'], [self::SETTINGS, self::ASSISTANTS, self::IMPORTS], true) ? Craft::t('quick-seo', (string)$row['subject']) : (string)$row['subject'],
                 'changes' => is_array($changes) ? $changes : [],
                 'date' => new DateTime("$row[dateCreated] UTC"),
             ];

@@ -47,7 +47,7 @@ class OverviewController extends BaseCpController
             ->title(Craft::t('quick-seo', 'Overview'))
             ->selectedSubnavItem('overview')
             ->crumbs([['label' => Craft::t('quick-seo', 'SEO'), 'url' => 'quick-seo']])
-            ->contentTemplate('quick-seo/overview/index', [
+            ->contentTemplate('quick-seo/_overview/index', [
                 'site' => $site,
                 'sites' => $this->editableSites(),
                 'verdict' => $overview->verdict($site),

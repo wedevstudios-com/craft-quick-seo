@@ -73,7 +73,14 @@ class Sitemaps extends Component
      */
     public function files(Site $site): array
     {
-        return array_merge(...array_map($this->siteFiles(...), Hosts::sites($site)));
+        $sources = $this->sources();
+
+        // Names are in the language of whoever looks, so they can't be in the cache.
+        return array_map(static fn(array $file): array => ['label' => match ($file['kind']) {
+            'pages' => Craft::t('quick-seo', 'Single pages'),
+            'news' => Craft::t('quick-seo', 'News of the last two days'),
+            default => $sources[$file['sources'][0]][2] ?? explode(':', $file['sources'][0], 2)[1],
+        }] + $file, array_merge(...array_map($this->siteFiles(...), Hosts::sites($site))));
     }
 
     /**
@@ -86,7 +93,7 @@ class Sitemaps extends Component
 
     public function index(Site $site): string
     {
-        return Xml::index($this->files($site), $this->stylesUrl($site));
+        return Xml::index(array_merge(...array_map($this->siteFiles(...), Hosts::sites($site))), $this->stylesUrl($site));
     }
 
     /**
@@ -301,36 +308,36 @@ class Sitemaps extends Component
     {
         $root = Hosts::root($site);
         $files = ['pages' => [], 'entries' => [], 'categories' => [], 'products' => [], 'others' => [], 'news' => []];
-        $add = static function(string $kind, string $handle, string $label, array $sources, array $range) use (&$files, $site, $root): void {
+        $add = static function(string $kind, string $handle, array $sources, array $range) use (&$files, $site, $root): void {
             $name = "sitemap-$site->handle-$kind" . ($handle !== '' ? "-$handle" : '') . ($kind !== 'news' ? "-$range[number]" : '');
             unset($range['number']);
-            $files[$kind][] = ['name' => $name, 'url' => "$root$name.xml", 'siteId' => (int)$site->id, 'kind' => $kind, 'label' => $label, 'sources' => $sources] + $range;
+            $files[$kind][] = ['name' => $name, 'url' => "$root$name.xml", 'siteId' => (int)$site->id, 'kind' => $kind, 'label' => $handle, 'sources' => $sources] + $range;
         };
 
         $sources = $this->sources();
         $ranges = $this->ranges((int)$site->id);
         $singles = [];
-        foreach ($sources as $source => [$kind, $handle, $label]) {
+        foreach ($sources as $source => [$kind, $handle]) {
             if ($kind === 'pages') {
                 $singles[] = $source;
                 continue;
             }
             foreach ($ranges[$source] ?? [] as $range) {
-                $add($kind, $handle, $label, [$source], $range);
+                $add($kind, $handle, [$source], $range);
             }
         }
         // Element types of other plugins.
         foreach (array_diff_key($ranges, $sources) as $source => $list) {
             [$kind, $handle] = explode(':', (string)$source, 2);
             foreach ($kind === 'other' ? $list : [] as $range) {
-                $add('others', (string)preg_replace('/\W/', '', $handle), $handle, [(string)$source], $range);
+                $add('others', (string)preg_replace('/\W/', '', $handle), [(string)$source], $range);
             }
         }
 
         $own = array_merge([], ...array_values(array_intersect_key($ranges, array_flip($singles))));
         $count = array_sum(array_column($own, 'count')) + count($this->otherPages($site));
         for ($number = 1; ($number - 1) * self::PER_FILE < $count; $number++) {
-            $add('pages', '', Craft::t('quick-seo', 'Single pages'), $singles, [
+            $add('pages', '', $singles, [
                 'number' => $number,
                 'from' => ($number - 1) * self::PER_FILE,
                 'to' => $number * self::PER_FILE,
@@ -341,7 +348,7 @@ class Sitemaps extends Component
 
         $news = $this->news($site);
         if ($news !== []) {
-            $add('news', '', Craft::t('quick-seo', 'News of the last two days'), array_values(array_unique(array_column($news, 'source'))), [
+            $add('news', '', array_values(array_unique(array_column($news, 'source'))), [
                 'from' => 0,
                 'to' => 0,
                 'count' => count($news),

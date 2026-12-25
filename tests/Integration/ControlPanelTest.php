@@ -67,6 +67,13 @@ it('opens each screen only with its permission', function(array $permissions, ar
     'changing redirects without seeing them' => [[Permissions::MANAGE_REDIRECTS], []],
 ]);
 
+// Craft shows a plugin's template to anyone who may open the plugin, unless its name starts with an underscore.
+it('shows no template without its controller', function() {
+    $open = array_filter(scandir(Plugin::getInstance()->getBasePath() . '/templates'), static fn(string $name): bool => !str_starts_with($name, '_') && !str_starts_with($name, '.'));
+
+    expect($open)->toBe([]);
+});
+
 it('saves pages in bulk, each with the permissions for it', function() {
     $this->withoutTransaction();
     [$launch, $about] = [SeedProject::element('launch')->id, SeedProject::element('about')->id];

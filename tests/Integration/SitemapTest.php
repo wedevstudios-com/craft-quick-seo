@@ -3,6 +3,7 @@
 use craft\elements\Entry;
 use craft\helpers\Db;
 use wedevstudios\quickseo\db\Table;
+use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\models\Settings;
 use wedevstudios\quickseo\Plugin;
 use wedevstudios\quickseo\services\Sitemaps;
@@ -369,4 +370,13 @@ it('serves the files at the root of each host', function() {
         ->and(Web::get('https://test.example.test/sitemap-qsUk-entries-qsPages-1.xml')->getStatusCode())->toBe(404)
         ->and(Web::get('https://uk.example.test/sitemap-qsUk-entries-qsPages-1.xml')->getStatusCode())->toBe(200)
         ->and(Web::get('https://test.example.test/sitemap-default-nope-1.xml')->getStatusCode())->toBe(404);
+});
+
+it('names its files in the language of whoever looks', function() {
+    $labels = static fn(string $language): array => Compat::withLanguage($language, static fn(): array => array_column(sitemaps()->files(siteOf()), 'label', 'name'));
+    $name = 'sitemap-default-pages-1';
+
+    expect($labels('en-US')[$name])->toBe('Single pages')
+        ->and($labels('de')[$name])->toBe('Einzelne Seiten')
+        ->and($labels('en-US')[$name])->toBe('Single pages');
 });

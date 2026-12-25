@@ -25,7 +25,7 @@ afterEach(function() {
 
 it('says in one sentence how the site is doing', function() {
     expect(overviewOf('verdict')['state'])->toBe('good')
-        ->and(overviewOf('verdict')['text'])->toContain('of them open to search');
+        ->and(overviewOf('verdict')['text'])->toContain('open to search');
 
     setSeo('home', ['noindex' => true]);
     expect(overviewOf('verdict')['title'])->toBe('The home page is hidden from search');

@@ -91,3 +91,30 @@ it('lists every console command', function() {
     preg_match_all('~^\| `(quick-seo/[\w/-]+)~m', docs('console'), $listed);
     expect(array_values(array_unique($listed[1])))->toEqualCanonicalizing($commands);
 });
+
+it('has links that lead somewhere', function() {
+    $anchors = static function(string $text): array {
+        preg_match_all('/^#+ (.+)$/m', $text, $headings);
+
+        return array_map(static fn(string $heading): string => str_replace(' ', '-', trim((string)preg_replace('/[^\w\- ]/u', '', mb_strtolower($heading)))), $headings[1]);
+    };
+    $root = dirname(__DIR__, 2);
+    $broken = [];
+    foreach ([...glob("$root/docs/*.md"), "$root/README.md", "$root/DEVELOPMENT.md"] as $file) {
+        preg_match_all('/\[[^\]]+\]\((?!https?:|mailto:)([^)#]*)(?:#([^)]+))?\)/', (string)file_get_contents($file), $links, PREG_SET_ORDER);
+        foreach ($links as $link) {
+            $target = $link[1] !== '' ? dirname($file) . "/$link[1]" : $file;
+            if (!file_exists($target) || (isset($link[2]) && !in_array($link[2], $anchors((string)file_get_contents($target)), true))) {
+                $broken[] = basename($file) . ": $link[0]";
+            }
+        }
+    }
+
+    expect($broken)->toBe([]);
+});
+
+it('describes every setting for config files', function() {
+    preg_match_all('/`(\w+)`/', (string)file_get_contents(dirname(__DIR__, 2) . '/docs/configuration.md'), $named);
+
+    expect(array_values(array_diff(array_keys((new wedevstudios\quickseo\models\Settings())->getAttributes()), $named[1])))->toBe([]);
+});

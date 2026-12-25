@@ -204,3 +204,16 @@ it('does single steps of the scheduled work from the console', function() {
         ->and(command(SchedulerController::class, 'Run', ['nothing'])[0])->not->toBe(0)
         ->and(command(SchedulerController::class, 'Steps')[1])->toContain('alerts');
 });
+
+it('works out a page in its site’s language, whatever the user’s is', function() {
+    $words = [];
+    listen(Pages::class, Pages::EVENT_DEFINE_PAGE, function(DefinePageEvent $event) use (&$words) {
+        $words[$event->page->siteId] = Craft::t('quick-seo', 'Title');
+    });
+    Compat::withLanguage('nl', function() {
+        pageOf('about');
+        pageOf('about', SeedProject::SITE_DE);
+    });
+
+    expect($words)->toBe([SeedProject::siteId('default') => 'Title', SeedProject::siteId(SeedProject::SITE_DE) => 'Titel']);
+});

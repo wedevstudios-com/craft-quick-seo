@@ -1,0 +1,149 @@
+{# The connection with Search Console: how to set it up, then which property belongs to which site. #}
+{% import '_includes/forms.twig' as forms %}
+{% import 'quick-seo/_ui.twig' as ui %}
+{% import 'quick-seo/_settings/_flag.twig' as set %}
+{% do view.registerAssetBundle('wedevstudios\\quickseo\\web\\assets\\cp\\CpAsset') %}
+
+{% macro link(url, label) %}<a class="qs-inline" href="{{ url }}" target="_blank" rel="noopener">{{ label }}</a>{% endmacro %}
+
+{% set steps %}
+  <ol class="qs-guide">
+    <li>
+      <h3>{{ 'Make a project in Google Cloud'|t('quick-seo') }}</h3>
+      <p>{{ 'It’s free. One project does for all your sites.'|t('quick-seo') }} {{ _self.link('https://console.cloud.google.com/projectcreate', 'New project'|t('quick-seo')) }}</p>
+    </li>
+    <li>
+      <h3>{{ 'Switch on the Search Console API'|t('quick-seo') }}</h3>
+      <p>{{ _self.link('https://console.cloud.google.com/apis/library/searchconsole.googleapis.com', 'Open the API'|t('quick-seo')) }}</p>
+    </li>
+    <li>
+      <h3>{{ 'Say who the app is for'|t('quick-seo') }}</h3>
+      <p>{{ 'With Google Workspace, choose “Internal”. Otherwise choose “External” and then publish the app: while it’s set to “Testing”, Google ends the connection every week.'|t('quick-seo') }} {{ _self.link('https://console.cloud.google.com/auth/overview', 'Set up the app'|t('quick-seo')) }}</p>
+    </li>
+    <li>
+      <h3>{{ 'Create an OAuth client'|t('quick-seo') }}</h3>
+      <p>{{ 'Choose “Web application” and add this as an authorized redirect URI:'|t('quick-seo') }} {{ _self.link('https://console.cloud.google.com/auth/clients', 'Create the client'|t('quick-seo')) }}</p>
+      <div class="qs-copy">
+        <code id="qs-callback">{{ callback }}</code>
+        <button type="button" class="btn" command="--copy" commandfor="qs-callback" data-done="{{ 'Copied'|t('quick-seo') }}" data-failed="{{ 'Couldn’t copy'|t('quick-seo') }}">{{ 'Copy the address'|t('quick-seo') }}</button>
+        <span role="status"></span>
+      </div>
+    </li>
+    <li>
+      <h3>{{ 'Put the client’s ID and secret in your environment'|t('quick-seo') }}</h3>
+      <p>{{ 'Such as in the .env file, under these names. They’re never stored in project config or the database.'|t('quick-seo') }}</p>
+      <ul class="qs-setup">
+        {% for key, name in names %}
+          <li data-state="{{ isSet[key] ? 'good' : 'none' }}">
+            {{ isSet[key] ? ui.icon('good', 18, 'Set'|t('quick-seo')) : ui.icon('open', 18, 'Not set'|t('quick-seo')) }}
+            <code>{{ name }}</code>
+          </li>
+        {% endfor %}
+      </ul>
+    </li>
+  </ol>
+{% endset %}
+
+<div class="qs qs-screen qs-settings">
+  {% if isConnected %}
+    <section class="qs-panel" aria-labelledby="connection-heading">
+      <header class="qs-card-head">
+        <h2 id="connection-heading">{{ 'Connection'|t('quick-seo') }}</h2>
+        {{ ui.status('good', 'Connected'|t('quick-seo')) }}
+      </header>
+      <p>{{ user
+        ? '{name} connected it on {date}.'|t('quick-seo', {name: user.friendlyName ?? user.username, date: connection.date|date('medium')})
+        : 'Connected on {date}.'|t('quick-seo', {date: connection.date|date('medium')}) }}
+        {{ canWrite ? 'Quick SEO can read Search Console and submit sitemaps.'|t('quick-seo') : 'Quick SEO can only read Search Console.'|t('quick-seo') }}</p>
+      {% if problem %}{{ ui.note('bad', problem) }}{% endif %}
+
+      <form method="post" accept-charset="UTF-8" class="qs-panel qs-inner">
+        {{ csrfInput() }}
+        {{ actionInput('quick-seo/google/save') }}
+        {% for row in rows %}
+          {% set options = [{label: 'None'|t('quick-seo'), value: ''}] %}
+          {% for property in row.fits %}{% set options = options|merge([{label: property|replace({'sc-domain:': ''}) ~ (property starts with 'sc-domain:' ? ' (' ~ 'whole domain'|t('quick-seo') ~ ')' : ''), value: property}]) %}{% endfor %}
+          <div class="qs-group">
+            {{ forms.selectField({
+              label: 'Property of {site}'|t('quick-seo', {site: row.site.name|t('site')}),
+              id: "property-#{row.site.handle}",
+              name: "properties[#{row.site.handle}]",
+              value: row.state.property ?? '',
+              options: options,
+              disabled: problem is not null,
+              instructions: not row.fits ? 'The connected Google account has no property for {url}.'|t('quick-seo', {url: row.site.baseUrl}) : null,
+            }) }}
+            {% if row.state %}
+              {% if row.state.problem %}
+                {{ ui.note('warn', explain[row.state.problem]) }}
+              {% elseif row.state.newestDay %}
+                <p class="light">{{ 'Figures from {from} to {to}.'|t('quick-seo', {from: row.state.oldestDay|date('medium'), to: row.state.newestDay|date('medium')}) }}
+                  <a class="qs-inline" href="{{ cpUrl('quick-seo/search-console', {site: row.site.handle}) }}">{{ 'See them'|t('quick-seo') }}<span class="qs-hidden">: {{ row.site.name|t('site') }}</span></a></p>
+              {% else %}
+                <p class="light">{{ 'The first figures are being fetched.'|t('quick-seo') }}</p>
+              {% endif %}
+            {% endif %}
+          </div>
+        {% endfor %}
+        <p class="light">{{ 'With another property, the site’s old figures are deleted and fetched anew.'|t('quick-seo') }}</p>
+        {{ set.flag('indexMonitor', 'Ask Google every day which pages it has'|t('quick-seo'), 'Google allows 2,000 questions a day for each property, and Quick SEO uses up to 1,800. Only the live site asks.'|t('quick-seo'), settings, fromFile, readOnly) }}
+        <div><button type="submit" class="btn submit">{{ 'Save'|t('quick-seo') }}</button></div>
+      </form>
+    </section>
+
+    <hr>
+    <section class="qs-panel" aria-labelledby="more-heading">
+      <h2 id="more-heading">{{ 'Fetch now'|t('quick-seo') }}</h2>
+      <p>{{ 'New figures are fetched once a day.'|t('quick-seo') }}</p>
+      <form method="post" accept-charset="UTF-8">
+        {{ csrfInput() }}
+        {{ actionInput('quick-seo/google/fetch') }}
+        <button type="submit" class="btn">{{ 'Fetch now'|t('quick-seo') }}</button>
+      </form>
+    </section>
+
+    <hr>
+    <section class="qs-panel" aria-labelledby="end-heading">
+      <h2 id="end-heading">{{ 'Disconnect'|t('quick-seo') }}</h2>
+      <p>{{ 'Quick SEO gives its access back to Google. The figures stay unless you delete them too.'|t('quick-seo') }}</p>
+      <form method="post" accept-charset="UTF-8" class="qs-panel qs-inner">
+        {{ csrfInput() }}
+        {{ actionInput('quick-seo/google/disconnect') }}
+        {{ forms.checkbox({label: 'Also delete the figures stored here'|t('quick-seo'), name: 'forget', value: 1, id: 'forget'}) }}
+        <div><button type="submit" class="btn">{{ 'Disconnect'|t('quick-seo') }}</button></div>
+      </form>
+    </section>
+  {% else %}
+    <section class="qs-panel" aria-labelledby="connection-heading">
+      <h2 id="connection-heading">{{ 'Connect Search Console'|t('quick-seo') }}</h2>
+      {% if connection and connection.ended %}
+        {{ ui.note('bad', explain.ended) }}
+      {% endif %}
+      <p>{{ 'See in the control panel how people find your pages in Google, and which pages Google doesn’t have. The connection goes straight from this site to Google, through an app of your own in Google Cloud. Nobody else gets your figures.'|t('quick-seo') }}</p>
+      {% if isSet.id and isSet.secret %}
+        <form method="post" accept-charset="UTF-8" class="qs-panel qs-inner">
+          {{ csrfInput() }}
+          {{ actionInput('quick-seo/google/connect') }}
+          {{ forms.checkbox({label: 'Also let Quick SEO submit sitemaps'|t('quick-seo'), name: 'canWrite', value: 1, id: 'can-write', checked: canWrite}) }}
+          <p class="light">{{ 'For that, Google asks you to allow managing Search Console. Without it, Quick SEO can only read.'|t('quick-seo') }}</p>
+          <div><button type="submit" class="btn submit">{{ 'Connect with Google'|t('quick-seo') }}</button></div>
+          <p class="light">{{ 'Google may say that it hasn’t verified the app. That’s your own app from Google Cloud, so you can go on.'|t('quick-seo') }}</p>
+        </form>
+        <details class="qs-more">
+          <summary>{{ 'How to set up the app in Google Cloud'|t('quick-seo') }}</summary>
+          {{ steps }}
+        </details>
+      {% else %}
+        <p>{{ 'Do this once:'|t('quick-seo') }}</p>
+        {{ steps }}
+        <p>{{ 'Then load this page again. The button to connect appears here.'|t('quick-seo') }}</p>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  <hr>
+  <section class="qs-panel" aria-labelledby="sent-heading">
+    <h2 id="sent-heading">{{ 'What is sent'|t('quick-seo') }}</h2>
+    <p>{{ 'The addresses of your public pages and the days to report on, to Google. Nothing about visitors or users. The figures are kept in this site’s database for 16 months.'|t('quick-seo') }}</p>
+  </section>
+</div>
