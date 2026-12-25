@@ -1,6 +1,6 @@
 # Release Notes for Quick SEO
 
-## Unreleased
+## 1.0.0 - 2026-12-26
 
 ### Added
 - Titles, descriptions, canonical URLs, robots rules, social cards and `hreflang` links on every page, without a change to templates.
