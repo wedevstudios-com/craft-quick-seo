@@ -18,7 +18,7 @@ use yii\web\Response;
  */
 class GoogleController extends BaseSettingsController
 {
-    /** Where Google sends people back to, and what's remembered about them until then. */
+    /** Where people come back to, and what's remembered about them until then. The connection service only knows this path. */
     private const CALLBACK = 'quick-seo/settings/google/callback';
     private const SESSION = 'quick-seo:google';
 
@@ -51,19 +51,20 @@ class GoogleController extends BaseSettingsController
                     'site' => $site,
                     'state' => $state = $plugin->getSearchConsole()->stateOf((int)$site->id),
                     'fits' => array_values(array_filter($properties, static fn(string $property): bool => $property === ($state['property'] ?? null) || $plugin->getSearchConsole()::covers($property, $site))),
+                    // The figures stay when another account is connected that doesn't have their property.
+                    'isLost' => $problem === null && $state !== null && !in_array($state['property'], $properties, true),
                 ];
             }
         }
-        $settings = $plugin->getSettings();
 
         return $this->screen('google', [
-            'names' => ['id' => ltrim($settings->googleClientId, '$'), 'secret' => ltrim($settings->googleClientSecret, '$')],
-            'isSet' => $google->whatIsSet(),
-            'settings' => $settings,
-            'callback' => self::callback(),
+            'settings' => $plugin->getSettings(),
             'isConnected' => $google->isConnected(),
-            'canWrite' => $google->canWrite(),
             'connection' => $connection,
+            'ended' => $google->whyEnded(),
+            'isCopy' => $google->isCopy(),
+            'isSecure' => $google::takesBack(self::callback()),
+            'account' => $google::ACCOUNT,
             'user' => isset($connection['userId']) ? Craft::$app->getUsers()->getUserById((int)$connection['userId']) : null,
             'problem' => $problem,
             'rows' => $sites,
@@ -73,48 +74,52 @@ class GoogleController extends BaseSettingsController
     }
 
     /**
-     * Sends somebody to Google to let Quick SEO in.
+     * Sends somebody to the connection service, and from there to Google, to let Quick SEO in.
      */
     public function actionConnect(): Response
     {
         $this->requirePostRequest();
         $google = Plugin::getInstance()->getGoogle();
-        if (!$google->isConfigured()) {
-            return $this->back(Craft::t('quick-seo', 'The client ID or secret is missing.'));
+        if (!$google::takesBack(self::callback())) {
+            return $this->back(self::insecure());
         }
-        $canWrite = (bool)$this->request->getBodyParam('canWrite');
-        $proof = Craft::$app->getSecurity()->generateRandomString(40);
-        Craft::$app->getSession()->set(self::SESSION, ['proof' => $proof, 'until' => time() + self::MINUTES * 60]);
+        $state = Craft::$app->getSecurity()->generateRandomString(40);
+        $proof = bin2hex(random_bytes(32));
+        Craft::$app->getSession()->set(self::SESSION, ['state' => $state, 'proof' => $proof, 'until' => time() + self::MINUTES * 60]);
 
-        return $this->redirect($google->authUrl(self::callback(), $proof, $canWrite));
+        return $this->redirect($google->connectUrl(self::callback(), $state, $proof));
     }
 
     /**
-     * Where Google sends people back to. It's a plain link, so what it does depends on the proof that this
-     * session asked for it, which is good for one time.
+     * Where people come back to. It's a plain link, so it only does something for the session that asked for it, and
+     * one time.
      */
     public function actionCallback(): Response
     {
         $session = Craft::$app->getSession();
         $asked = $session->get(self::SESSION);
         $session->remove(self::SESSION);
-        $proof = (string)$this->request->getQueryParam('state', '');
-        if (!is_array($asked) || $proof === '' || !hash_equals((string)$asked['proof'], $proof) || $asked['until'] < time()) {
+        $state = $this->request->getQueryParam('state');
+        if (!is_array($asked) || !is_string($state) || !hash_equals((string)($asked['state'] ?? ''), $state) || $asked['until'] < time()) {
             throw new BadRequestHttpException(Craft::t('quick-seo', 'This answer from Google doesn’t belong to a question of yours. Start again from the settings.'));
         }
-        $code = (string)$this->request->getQueryParam('code', '');
-        if ($code === '') {
-            return $this->back(Craft::t('quick-seo', 'Access wasn’t given at Google, so nothing was connected.'));
+        $code = $this->request->getQueryParam('code');
+        if (!is_string($code) || $code === '') {
+            return $this->back(match ($this->request->getQueryParam('error')) {
+                'scope' => GoogleException::explain(GoogleException::SCOPE),
+                'busy' => Craft::t('quick-seo', 'Google or the connection service had a problem, so nothing was connected. Try again later.'),
+                default => Craft::t('quick-seo', 'Access wasn’t given at Google, so nothing was connected.'),
+            });
         }
         $plugin = Plugin::getInstance();
         try {
-            $plugin->getGoogle()->connect($code, self::callback(), (int)Craft::$app->getUser()->getId());
+            $plugin->getGoogle()->connect($code, (string)$asked['proof'], (int)Craft::$app->getUser()->getId());
             $this->forgetProperties();
             $properties = $plugin->getSearchConsole()->properties();
         } catch (GoogleException $e) {
             return $this->back(GoogleException::explain($e->reason));
         }
-        $found = 0;
+        $found = $lost = 0;
         foreach (Craft::$app->getSites()->getAllSites() as $site) {
             $state = $site->hasUrls ? $plugin->getSearchConsole()->stateOf((int)$site->id) : null;
             if ($state !== null && in_array($state['property'], $properties, true)) {
@@ -123,31 +128,38 @@ class GoogleController extends BaseSettingsController
             } elseif ($site->hasUrls && $state === null && ($best = $plugin->getSearchConsole()->bestFor($site, $properties)) !== null) {
                 $plugin->getSearchConsole()->setProperty($site, $best);
                 $found++;
+            } elseif ($state !== null) {
+                $lost++;
             }
         }
-        $this->setSuccessFlash($found > 0
-            ? Craft::t('quick-seo', 'Connected. The figures are being fetched, which can take a while the first time.')
-            : Craft::t('quick-seo', 'Connected, but this Google account has no property for your sites.'));
+        $this->setSuccessFlash(match (true) {
+            $lost > 0 => Craft::t('quick-seo', 'Connected, but this Google account doesn’t have a property used so far. Look at your sites below.'),
+            $found > 0 => Craft::t('quick-seo', 'Connected. The figures are being fetched, which can take a while the first time.'),
+            default => Craft::t('quick-seo', 'Connected, but this Google account has no property for your sites.'),
+        });
 
         return $this->redirect(self::home());
     }
 
     /**
-     * Gives the access back to Google.
+     * Ends the connection, of this site or of all that use the same Google account.
      */
     public function actionDisconnect(): Response
     {
         $this->requirePostRequest();
         $plugin = Plugin::getInstance();
-        $isRevoked = $plugin->getGoogle()->disconnect();
+        $isEverywhere = (bool)$this->request->getBodyParam('everywhere');
+        $isDone = $plugin->getGoogle()->disconnect($isEverywhere);
         $this->forgetProperties();
         if ($this->request->getBodyParam('forget')) {
             $plugin->getSearchConsole()->forget();
         }
-        if ($isRevoked) {
-            $this->setSuccessFlash(Craft::t('quick-seo', 'Disconnected.'));
+        if (!$isDone) {
+            $this->setFailFlash($isEverywhere
+                ? Craft::t('quick-seo', 'Disconnected here, but Google didn’t confirm it for the other sites. Remove Quick SEO in your Google account.')
+                : Craft::t('quick-seo', 'Disconnected here, but the connection service didn’t confirm it. To be sure, remove Quick SEO in your Google account. That ends it for all your sites.'));
         } else {
-            $this->setFailFlash(Craft::t('quick-seo', 'Disconnected here, but Google didn’t confirm it. Remove the app in your Google account too.'));
+            $this->setSuccessFlash($isEverywhere ? Craft::t('quick-seo', 'Disconnected, for all sites that use this Google account.') : Craft::t('quick-seo', 'Disconnected.'));
         }
 
         return $this->redirect(self::home());
@@ -167,7 +179,8 @@ class GoogleController extends BaseSettingsController
         foreach ((array)$this->request->getBodyParam('properties', []) as $handle => $property) {
             $site = Craft::$app->getSites()->getSiteByHandle((string)$handle);
             $property = is_string($property) && $property !== '' ? $property : null;
-            if ($site === null || ($property !== null && !in_array($property, $properties, true))) {
+            $current = $site !== null ? $searchConsole->stateOf((int)$site->id)['property'] ?? null : null;
+            if ($site === null || ($property !== null && $property !== $current && !in_array($property, $properties, true))) {
                 throw new BadRequestHttpException('Unknown site or property.');
             }
             $searchConsole->setProperty($site, $property);
@@ -231,13 +244,18 @@ class GoogleController extends BaseSettingsController
         return $this->redirect(self::home());
     }
 
+    private static function insecure(): string
+    {
+        return Craft::t('quick-seo', 'To connect, the control panel needs an address with https.');
+    }
+
     private static function home(): string
     {
         return UrlHelper::cpUrl('quick-seo/settings/google');
     }
 
     /**
-     * It has to be the same each time, so without the site that Craft adds to addresses in the control panel.
+     * Without the site that Craft adds to addresses in the control panel: the service takes nothing but the path.
      */
     private static function callback(): string
     {

@@ -34,20 +34,12 @@
   <section class="qs-panel" aria-labelledby="pagespeed" >
     <header class="qs-card-head">
       <h2 id="pagespeed">PageSpeed</h2>
-      {{ hasKey ? ui.status('good', 'The key is set'|t('quick-seo')) : ui.status('info', 'No key yet'|t('quick-seo')) }}
+      {{ isConnected ? ui.status('good', 'On'|t('quick-seo')) : ui.status('info', 'Off'|t('quick-seo')) }}
     </header>
-    <p>{{ 'Google PageSpeed Insights measures the home page and a page of each large section, once a month after an audit or whenever somebody asks. The addresses of those pages and your key are sent to Google.'|t('quick-seo') }}</p>
-    <p>{{ 'The key is free: make one in Google Cloud, limited to the PageSpeed Insights API, and put it in your environment, such as in the .env file.'|t('quick-seo') }}
-      <a class="qs-inline" href="https://developers.google.com/speed/docs/insights/v5/get-started" target="_blank" rel="noopener">{{ 'Get a key'|t('quick-seo') }}</a></p>
-    {{ forms.textField({
-      label: 'Environment variable with the key'|t('quick-seo'),
-      id: 'pageSpeedKey',
-      name: 'settings[pageSpeedKey]',
-      class: 'code',
-      value: settings.pageSpeedKey,
-      disabled: readOnly or 'pageSpeedKey' in fromFile,
-      warning: 'pageSpeedKey' in fromFile ? 'This is set in config/quick-seo.php.'|t('quick-seo') : null,
-      errors: settings.getErrors('pageSpeedKey'),
-    }) }}
+    <p>{{ 'Google PageSpeed Insights measures the home page and a page of each large section, once a month after an audit or whenever somebody asks. The addresses of those pages go to Google through the connection service of WeDevStudios.'|t('quick-seo') }}</p>
+    {% if not isConnected %}
+      <p>{{ 'It works as soon as Search Console is connected.'|t('quick-seo') }}
+        {% if canConnect %}<a class="qs-inline" href="{{ cpUrl('quick-seo/settings/google') }}">{{ 'Connect Search Console'|t('quick-seo') }}</a>{% endif %}</p>
+    {% endif %}
   </section>
 </div>

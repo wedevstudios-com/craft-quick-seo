@@ -45,8 +45,9 @@ final class Web
      *
      * @param array<string, mixed>|null $form
      * @param array<string, mixed>|null $json
+     * @param array<string, string> $headers
      */
-    public static function cp(string $username, string $path, ?array $form = null, ?array $json = null, string $environment = 'production'): ResponseInterface
+    public static function cp(string $username, string $path, ?array $form = null, ?array $json = null, string $environment = 'production', array $headers = []): ResponseInterface
     {
         Craft::$app->getProjectConfig()->saveModifiedConfigData();
 
@@ -54,7 +55,7 @@ final class Web
             'form_params' => $form,
             'json' => $json,
         ], is_array(...)) + [
-            'headers' => [
+            'headers' => $headers + [
                 'Host' => 'test.example.test',
                 'X-Forwarded-Proto' => 'https',
                 'X-Test-User' => $username,
@@ -123,6 +124,7 @@ final class Web
                 'QS_TEST_AUTOLOAD' => CraftApp::isCraft6() ? getenv('QS_CRAFT6_ROOT') . '/vendor/autoload.php' : dirname(__DIR__, 2) . '/vendor/autoload.php',
                 // The tests have no session to keep a token in.
                 'CRAFT_ENABLE_CSRF_PROTECTION' => 'false',
+                'SESSION_DRIVER' => 'file',
                 'CRAFT_ALLOW_ADMIN_CHANGES' => $environment === 'locked' ? 'false' : 'true',
             ] + ($environment === 'visitors' ? ['CRAFT_DEV_MODE' => 'false', 'APP_DEBUG' => 'false', 'CACHE_STORE' => 'file'] : []) + getenv(),
         );

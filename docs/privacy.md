@@ -49,16 +49,31 @@ Nothing, until you switch one of these on. Links to other websites are the one e
 | Websites you link to | A visit from your server, with its IP address | During audits, unless **Check links to other websites** is off |
 | IndexNow | Addresses of public pages that changed, your host name, a key | When it's on |
 | Google Search Console | Addresses of your public pages, the days to report on | When it's connected |
-| Google PageSpeed Insights | Addresses of a few public pages, your key | When there's a key |
+| Google PageSpeed Insights | Addresses of a few public pages, through the connection service | When Search Console is connected |
+| The connection service of WeDevStudios | See below | When Search Console is connected |
 | Your AI provider | The name and text of the page, your notes on style | When somebody asks for a text |
 | Your webhook | The site's name and address, what's wrong, a few examples | When there's an alert |
 
-WeDevStudios gets nothing.
+### The connection service
 
-Keys and secrets are in your environment, never in project config. The access to Google is stored encrypted with your site's
-security key.
+It's at `connect.wedevstudios.com` and lets Quick SEO in at Google. WeDevStudios gets nothing else.
+
+- **When you connect,** your browser opens a page there. The service gets the address of your control panel, your language and, from
+  Google, the access. It locks the access with a key of its own and gives it to your site. It doesn't learn your name or email address.
+- **About once an hour while Quick SEO asks Google something,** your site sends the locked access and the version of Quick SEO, and
+  gets access for an hour. What Quick SEO then asks Google, and the figures, don't go through the service.
+- **For PageSpeed,** the address of the page goes through the service, and so does Google's answer. The service first asks Google
+  whether the connected account has that page in Search Console.
+
+The service keeps neither the access nor any figures. Its log says for seven days what kind of request came and how it went, with
+a fingerprint of the connection. Like any website, its web host also logs which addresses were opened, and from where.
+
+Neither half is of use alone: your site can't open the access, and the service doesn't have it. Your site stores its half encrypted
+with its security key.
+
+Keys and secrets of other services are in your environment, never in project config.
 
 ## Uninstalling
 
-The data stays in the database unless **Delete all SEO data when the plugin is uninstalled** is on. The access to Google is given
-back either way.
+The data stays in the database unless **Delete all SEO data when the plugin is uninstalled** is on. The connection
+with Google ends either way.

@@ -13,6 +13,7 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
 use wedevstudios\quickseo\db\Table;
+use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\Plugin;
 
 /**
@@ -85,6 +86,7 @@ final class CraftApp
             $app = Craft6Site::application((string)getenv('QS_CRAFT6_ROOT'), $runPath);
             $app->booted(static function(): void {
                 IntegrationTestCase::stayOffline();
+                Compat::$httpHandler = new FakeGoogle();
                 Plugin::getInstance()->getWriter()->generator = new FakeGenerator();
                 $user = self::webUser();
                 if ($user !== null) {
@@ -100,6 +102,7 @@ final class CraftApp
         }
         self::definePaths($runPath);
         IntegrationTestCase::stayOffline();
+        Compat::$httpHandler = new FakeGoogle();
         $app = require self::pluginRoot() . '/vendor/craftcms/cms/bootstrap/web.php';
         Plugin::getInstance()->getWriter()->generator = new FakeGenerator();
         $user = self::webUser();

@@ -33,7 +33,7 @@ class IndexMonitor extends Component
 
     /** Google allows 2,000 a day for each property. Some are left for people who ask themselves. */
     private const A_DAY = 1800;
-    private const A_DAY_BY_HAND = 1980;
+    private const BY_HAND = 180;
 
     /** Days until a page is asked about again: soon when it wasn't in the index, later when it was. */
     private const AGAIN = 21;
@@ -63,8 +63,8 @@ class IndexMonitor extends Component
         $queued = 0;
         foreach ($this->sites() as $property => $sites) {
             // One chain of jobs a day for each property.
-            if ($this->left($property, self::A_DAY) > 0 && $this->dueIn($sites, 1) !== [] && Craft::$app->getCache()->add(self::LOCK . sha1($property), true, 20 * 3600)) {
-                $this->queueStep($property);
+            if ($this->left($property) > 0 && $this->dueIn($sites, 1) !== [] && Craft::$app->getCache()->add(self::LOCK . sha1($property), true, 20 * 3600)) {
+                $this->queueStep($property, 1, Plugin::getInstance()->getGoogle()->delay());
                 $queued++;
             }
         }
@@ -84,7 +84,7 @@ class IndexMonitor extends Component
             return false;
         }
         $start = microtime(true);
-        $due = $this->dueIn($sites, min(self::STEP, $this->left($property, self::A_DAY)));
+        $due = $this->dueIn($sites, min(self::STEP, $this->left($property)));
         try {
             foreach ($due as $row) {
                 $this->ask($property, (int)$row['siteId'], (int)$row['elementId'], Urls::page((string)$row['uri'], (int)$row['siteId']));
@@ -93,7 +93,7 @@ class IndexMonitor extends Component
                 }
             }
         } catch (GoogleException $e) {
-            if ($queuesMore && $try < 3 && $e->reason === GoogleException::BUSY) {
+            if ($queuesMore && $try < 3 && $e->isShort()) {
                 $this->queueStep($property, $try + 1, 600);
             } elseif (!$queuesMore) {
                 throw $e;
@@ -101,7 +101,7 @@ class IndexMonitor extends Component
 
             return false;
         }
-        $hasMore = $due !== [] && $this->left($property, self::A_DAY) > 0 && $this->dueIn($sites, 1) !== [];
+        $hasMore = $due !== [] && $this->left($property) > 0 && $this->dueIn($sites, 1) !== [];
         if ($hasMore && $queuesMore) {
             $this->queueStep($property);
         }
@@ -121,7 +121,7 @@ class IndexMonitor extends Component
         if ($property === null || $element->uri === null) {
             throw new GoogleException(GoogleException::FORBIDDEN);
         }
-        if ($this->left($property, self::A_DAY_BY_HAND) < 1) {
+        if ($this->left($property, self::BY_HAND) < 1) {
             throw new GoogleException(GoogleException::QUOTA);
         }
         $this->ask($property, (int)$element->siteId, (int)$element->getCanonicalId(), Urls::page($element->uri, (int)$element->siteId));
@@ -334,11 +334,19 @@ class IndexMonitor extends Component
     }
 
     /**
+     * How many pages Google is asked about in a day by itself.
+     */
+    public function aDay(): int
+    {
+        return min(self::A_DAY, Plugin::getInstance()->getGoogle()->inspections());
+    }
+
+    /**
      * How many pages can still be asked about today.
      */
-    private function left(string $property, int $most): int
+    private function left(string $property, int $more = 0): int
     {
-        return max(0, $most - ($this->used()[sha1($property)] ?? 0));
+        return max(0, $this->aDay() + $more - ($this->used()[sha1($property)] ?? 0));
     }
 
     /**

@@ -6,14 +6,11 @@ use Craft;
 use craft\base\Component;
 use craft\base\Element;
 use craft\db\Query;
-use craft\helpers\App;
 use craft\helpers\Db;
-use craft\helpers\Json;
 use craft\models\Site;
 use DateTime;
-use GuzzleHttp\Exception\GuzzleException;
-use GuzzleHttp\RequestOptions;
 use wedevstudios\quickseo\db\Table;
+use wedevstudios\quickseo\errors\GoogleException;
 use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\PublicHosts;
 use wedevstudios\quickseo\helpers\State;
@@ -22,27 +19,24 @@ use wedevstudios\quickseo\helpers\Urls;
 use wedevstudios\quickseo\Plugin;
 
 /**
- * How fast the pages are for people on a phone, measured by Google's PageSpeed Insights with the site's own key.
+ * How fast the pages are for people on a phone, measured by Google's PageSpeed Insights. It works once the site is
+ * connected with Google: see {@see Google::speed()}.
  *
  * Pages of one section share a template, so one of each is enough. Google gets their addresses and opens them.
  */
 class PageSpeed extends Component
 {
-    /** Why there's no result. */
-    public const KEY = 'key';
-    public const DISABLED = 'disabled';
-    public const QUOTA = 'quota';
+    /** Why there's no result, apart from what {@see GoogleException} has: nobody else can open the page. */
     public const PRIVATE = 'private';
-    public const PAGE = 'page';
-    public const BUSY = 'busy';
 
-    private const API = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed';
+    /** Reasons that aren't about the page, so the next one would fail too. */
+    private const FOR_ALL = [GoogleException::ENDED, GoogleException::BLOCKED, GoogleException::VERSION, GoogleException::QUOTA];
+
     private const PAGES = 6;
-    private const TIMEOUT = 100;
     private const TIPS = 4;
 
     /** Days after which an audit has the pages measured again. */
-    private const AGAIN = 6;
+    private const AGAIN = 27;
 
     /** Seconds without a step after which a run counts as over. */
     private const STALE = 1800;
@@ -52,7 +46,7 @@ class PageSpeed extends Component
 
     public function isSetUp(): bool
     {
-        return $this->key() !== '';
+        return Plugin::getInstance()->getGoogle()->isConnected();
     }
 
     /**
@@ -98,7 +92,7 @@ class PageSpeed extends Component
             return;
         }
         $result = $this->measure((string)$page['url'], (string)(Craft::$app->getSites()->getSiteById($siteId)->language ?? 'en'));
-        if (($result['problem'] ?? null) === self::BUSY && $try < 3 && $queuesMore) {
+        if (in_array($result['problem'] ?? null, [GoogleException::BUSY, GoogleException::SERVICE], true) && $try < 3 && $queuesMore) {
             State::set(self::name($siteId), ['step' => time()] + $state);
             $this->queueStep($siteId, $from, $try + 1, 120);
 
@@ -110,7 +104,7 @@ class PageSpeed extends Component
             return;
         }
         $state['pages'][$from]['now'] = $result;
-        $hasMore = isset($state['pages'][$from + 1]) && !in_array($result['problem'] ?? null, [self::KEY, self::DISABLED, self::QUOTA], true);
+        $hasMore = isset($state['pages'][$from + 1]) && !in_array($result['problem'] ?? null, self::FOR_ALL, true);
         $state['step'] = $hasMore ? time() : null;
         State::set(self::name($siteId), $state);
         if ($hasMore && $queuesMore) {
@@ -158,12 +152,11 @@ class PageSpeed extends Component
     public static function explain(string $problem): string
     {
         return match ($problem) {
-            self::KEY => Craft::t('quick-seo', 'Google doesn’t accept the API key. Check the environment variable, and whether the key is limited to other servers.'),
-            self::DISABLED => Craft::t('quick-seo', 'The key’s Google Cloud project doesn’t have the PageSpeed Insights API switched on.'),
-            self::QUOTA => Craft::t('quick-seo', 'Google’s limit for this key is used up for today. Try again tomorrow.'),
+            GoogleException::QUOTA => Craft::t('quick-seo', 'No more pages can be measured today. Try again tomorrow.'),
+            GoogleException::FORBIDDEN => Craft::t('quick-seo', 'The connected Google account doesn’t have this page in Search Console, so it can’t be measured.'),
+            GoogleException::BUSY, GoogleException::SERVICE => Craft::t('quick-seo', 'Google gave no answer. Try again later.'),
             self::PRIVATE => Craft::t('quick-seo', 'Google can’t open this copy of the site: it isn’t on the public internet.'),
-            self::PAGE => Craft::t('quick-seo', 'Google couldn’t load this page. Check that visitors can open it without signing in.'),
-            default => Craft::t('quick-seo', 'Google gave no answer. Try again later.'),
+            default => GoogleException::explain($problem),
         };
     }
 
@@ -177,43 +170,10 @@ class PageSpeed extends Component
             return $date + ['problem' => self::PRIVATE];
         }
         try {
-            $response = Compat::httpClient()->request('GET', self::API, [
-                RequestOptions::QUERY => ['url' => Urls::encode($url), 'strategy' => 'mobile', 'category' => 'performance', 'locale' => $language],
-                // In the address, the key could end up in a log.
-                RequestOptions::HEADERS => ['X-Goog-Api-Key' => $this->key(), 'Accept' => 'application/json'],
-                RequestOptions::HTTP_ERRORS => false,
-                RequestOptions::ALLOW_REDIRECTS => false,
-                RequestOptions::TIMEOUT => self::TIMEOUT,
-                RequestOptions::CONNECT_TIMEOUT => 10,
-            ]);
-        } catch (GuzzleException) {
-            return $date + ['problem' => self::BUSY];
+            return $date + self::read(Plugin::getInstance()->getGoogle()->speed(Urls::encode($url), $language));
+        } catch (GoogleException $e) {
+            return $date + ['problem' => $e->reason];
         }
-        $answer = Json::decodeIfJson((string)$response->getBody());
-        $answer = is_array($answer) ? $answer : [];
-        if ($response->getStatusCode() !== 200) {
-            return $date + ['problem' => self::problemOf($response->getStatusCode(), $answer)];
-        }
-
-        return $date + self::read($answer);
-    }
-
-    /**
-     * @param array<string, mixed> $answer
-     */
-    private static function problemOf(int $status, array $answer): string
-    {
-        $reasons = array_column((array)($answer['error']['details'] ?? []), 'reason');
-        $message = (string)($answer['error']['message'] ?? '');
-
-        return match (true) {
-            in_array('SERVICE_DISABLED', $reasons, true) => self::DISABLED,
-            array_filter($reasons, static fn(mixed $reason): bool => str_starts_with((string)$reason, 'API_KEY_')) !== [], $status === 401, $status === 403 => self::KEY,
-            $status === 429 => self::QUOTA,
-            // What Lighthouse says about the page comes as an error of Google's server.
-            str_contains($message, 'Lighthouse') || $status === 400 => self::PAGE,
-            default => self::BUSY,
-        };
     }
 
     /**
@@ -225,7 +185,7 @@ class PageSpeed extends Component
         $result = (array)($answer['lighthouseResult'] ?? []);
         $score = $result['categories']['performance']['score'] ?? null;
         if (!is_numeric($score) || isset($result['runtimeError']['code']) && $result['runtimeError']['code'] !== 'NO_ERROR') {
-            return ['problem' => self::PAGE];
+            return ['problem' => GoogleException::PAGE];
         }
         $audits = (array)($result['audits'] ?? []);
         $number = static fn(string $id): ?float => is_numeric($audits[$id]['numericValue'] ?? null) ? round((float)$audits[$id]['numericValue'], 3) : null;
@@ -316,15 +276,6 @@ class PageSpeed extends Component
             'elementType' => (string)$row['elementType'],
             'source' => (string)$row['source'],
         ], $rows);
-    }
-
-    private function key(): string
-    {
-        $setting = Plugin::getInstance()->getSettings()->pageSpeedKey;
-        $value = trim((string)App::parseEnv($setting));
-
-        // A variable that isn't set comes back as its name.
-        return $value === $setting ? '' : $value;
     }
 
     private function queueStep(int $siteId, int $from, int $try = 1, int $delay = 0): void

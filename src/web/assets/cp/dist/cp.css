@@ -767,11 +767,8 @@
 }
 .qs-reason { min-inline-size: 220px; }
 
-.qs-guide { display: grid; gap: 16px; margin: 0; padding-inline-start: 22px; list-style: decimal; }
-.qs-guide p { margin-block: 2px 6px; }
 /* Links within a sentence need more than a colour. */
 .qs .qs-inline { text-decoration: underline; text-underline-offset: 2px; }
-.qs-more[open] > .qs-guide { margin-block-start: 12px; }
 .qs-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .qs-copy code { padding: 6px 10px; border-radius: var(--qs-radius); background: var(--qs-soft); overflow-wrap: anywhere; user-select: all; }
 

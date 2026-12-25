@@ -160,7 +160,7 @@ class Overview extends Component
             return;
         }
         $url = UrlHelper::cpUrl('quick-seo/search-console', ['site' => $site->handle]);
-        if (($plugin->getGoogle()->connection()['ended'] ?? null) !== null) {
+        if ($plugin->getGoogle()->whyEnded() !== null) {
             $canConnect = Permissions::can(Permissions::MANAGE_CONNECTIONS);
             $add('warn', Craft::t('quick-seo', 'Search Console is no longer connected'), Craft::t('quick-seo', 'There are no new figures until somebody connects it again.'), Craft::t('quick-seo', 'Connect again'), $canConnect ? UrlHelper::cpUrl('quick-seo/settings/google') : null);
         }

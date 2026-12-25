@@ -2,32 +2,20 @@
 
 Connected to Google Search Console, Quick SEO shows which searches lead to which pages, which pages lose visitors, and which
 ones Google doesn't have. You see it on **SEO → Search Console**, on the overview, in a widget, and on each page's SEO field.
+The same connection lets audits measure pages with [PageSpeed](audit.md#pagespeed).
 
-The connection goes straight from your site to Google, through an app of your own in Google Cloud. Nobody else gets your
-figures, WeDevStudios included.
+## Connect
 
-## Set up the app
+1. Go to **SEO → Settings → Search Console** and choose **Connect with Google**.
+2. A page of WeDevStudios shows the address of your site. Check it and go on to Google.
+3. Choose a Google account that sees your sites in Search Console, and tick the box for Search Console.
 
-Do this once. One project does for all your sites, and it's free. **SEO → Settings → Search Console** has the links and the
-address to copy.
+You come back to the settings, and Quick SEO finds the property of each site by itself. You can choose another one.
 
-1. **Make a project** in Google Cloud.
-2. **Switch on the Search Console API** for it.
-3. **Say who the app is for.** With Google Workspace, choose “Internal”. Otherwise choose “External”, and then **publish** the
-   app: while it's set to “Testing”, Google ends the connection every week.
-4. **Create an OAuth client** of the type “Web application”, and add the address that the settings show as an authorized
-   redirect URI. Each environment that connects needs its own address there.
-5. **Put its ID and secret in your environment**, such as in `.env`:
+Quick SEO can only read. But it can read all sites of the Google account you choose, so take one that sees no more than needed.
+Google lets a Search Console user with restricted access see most data.
 
-   ```
-   QUICK_SEO_GOOGLE_CLIENT_ID="…"
-   QUICK_SEO_GOOGLE_CLIENT_SECRET="…"
-   ```
-
-Load the settings again and choose **Connect with Google**. Google may say that it hasn't verified the app. That's your own app,
-so you can go on. Sign in with an account that can see the site in Search Console.
-
-Quick SEO then finds the property of each site by itself. You can choose another one.
+The control panel needs an address with https, and the server has to reach `connect.wedevstudios.com` and `googleapis.com`.
 
 ## What happens then
 
@@ -35,14 +23,37 @@ Quick SEO then finds the property of each site by itself. You can choose another
   figures. They're stored on your site for 16 months.
 - **Google's index:** on the live site, Google is asked about each page every one to three weeks, up to 1,800 a day. This shows
   which pages it doesn't have and why.
-- **The sitemap** can be submitted from the control panel if you allowed it when you connected. Otherwise Quick SEO can only
-  read.
+- **The sitemap:** once you've submitted it in Search Console, you see when Google last read it.
 
 Google leaves out searches that only a few people made, so the searches add up to less than all clicks.
 
+The figures come straight from Google to your site. A small service of WeDevStudios only opens the door: Quick SEO's app at Google
+needs a secret that can't be in a plugin. [What the service gets](privacy.md#the-connection-service) is little, and it keeps
+neither your figures nor your access.
+
+## Copies of a site
+
+A copy of the database, such as on a staging site, takes the connection along and says so in the settings. **Disconnect** there only
+makes the copy forget it, and the live site stays connected. Quick SEO recognises a copy by its address.
+
+A copy can also have a connection of its own: disconnect it there first, then connect.
+
+## Disconnect
+
+**Disconnect** ends the connection of this site. Other sites with the same Google account go on. The figures stay unless you delete
+them too.
+
+**Also end the access of all other sites that use this Google account** is for when somebody could have got hold of the access,
+such as after a break-in. You can do the same in your [Google account](https://myaccount.google.com/connections): remove Quick SEO
+there.
+
 ## If the connection ends
 
-The screens say so, with the reason. The usual ones are that the app is still set to “Testing”, that somebody took back the
-access in their Google account, or that the site's security key changed. Connect again; the figures are still there.
+The screens say so, with the reason. Connect again; the figures are still there. It ends when
 
-**Disconnect** gives the access back to Google. The figures stay unless you delete them too.
+- somebody takes back the access in the Google account,
+- more than 100 sites use the same Google account: Google then ends the oldest connection. Use another account for some of them,
+- nothing was fetched for six months,
+- the site's security key changed.
+
+When the connected account doesn't have a site's property, the old figures stay, and the settings say that no new ones come in.

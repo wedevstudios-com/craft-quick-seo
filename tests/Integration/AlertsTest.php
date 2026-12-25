@@ -306,10 +306,10 @@ it('queues a message for each way to send it', function() {
 
 it('takes only names of environment variables for secrets, and real addresses', function() {
     $settings = new Settings();
-    $settings->setAttributes(['alertWebhook' => HOOK, 'pageSpeedKey' => 'abc', 'alertEmails' => 'a@example.test, nobody'], false);
+    $settings->setAttributes(['alertWebhook' => HOOK, 'alertEmails' => 'a@example.test, nobody'], false);
     expect($settings->validate())->toBeFalse()
-        ->and(array_keys($settings->getErrors()))->toEqualCanonicalizing(['alertWebhook', 'pageSpeedKey', 'alertEmails']);
-    $settings->setAttributes(['alertWebhook' => '$HOOK', 'pageSpeedKey' => '$KEY', 'alertEmails' => '$EMAILS', 'mutedAlerts' => ['home', 'nonsense']], false);
+        ->and(array_keys($settings->getErrors()))->toEqualCanonicalizing(['alertWebhook', 'alertEmails']);
+    $settings->setAttributes(['alertWebhook' => '$HOOK', 'alertEmails' => '$EMAILS', 'mutedAlerts' => ['home', 'nonsense']], false);
     expect($settings->validate())->toBeTrue()
         ->and($settings->mutedAlerts)->toBe(['home']);
 });

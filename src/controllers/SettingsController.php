@@ -47,7 +47,7 @@ class SettingsController extends BaseSettingsController
             'sitemaps' => ['hosts' => $this->sitemaps(), 'sites' => $this->siteOptions()],
             'indexnow' => ['log' => $plugin->getIndexNow()->log(), 'isLive' => Indexing::isAllowed(), 'keyUrls' => $this->keyUrls()],
             'redirects' => [],
-            'audit' => ['hasKey' => $plugin->getPageSpeed()->isSetUp()],
+            'audit' => ['isConnected' => $plugin->getGoogle()->isConnected(), 'canConnect' => Permissions::can(Permissions::MANAGE_CONNECTIONS)],
             'assistants' => $this->assistants(),
             'alerts' => ['kinds' => Alerts::kinds(), 'channels' => $plugin->getAlerts()->channels(), 'lastRun' => $plugin->getScheduler()->lastRun()],
             default => [

@@ -161,7 +161,8 @@ class SearchConsole extends Component
      */
     public function syncDue(): int
     {
-        if (!Plugin::getInstance()->getGoogle()->isConnected()) {
+        $google = Plugin::getInstance()->getGoogle();
+        if (!$google->isConnected()) {
             return 0;
         }
         $sites = (new Query())
@@ -170,17 +171,17 @@ class SearchConsole extends Component
             ->where(['or', ['dateSynced' => null], ['<', 'dateSynced', Db::prepareDateForDb(new DateTime('-' . self::EVERY . ' hours'))]])
             ->column();
         foreach ($sites as $siteId) {
-            $this->queueSync((int)$siteId);
+            $this->queueSync((int)$siteId, $google->delay());
         }
 
         return count($sites);
     }
 
-    public function queueSync(int $siteId): void
+    public function queueSync(int $siteId, int $delay = 0): void
     {
         // So the next run of the scheduler doesn't queue the same again.
         Db::update(Table::GSC_SITES, ['dateSynced' => Db::prepareDateForDb(new DateTime())], ['siteId' => $siteId]);
-        $this->queueStep($siteId, true);
+        $this->queueStep($siteId, true, 1, $delay);
     }
 
     /**
@@ -214,8 +215,7 @@ class SearchConsole extends Component
             $this->update($siteId, ['problem' => null]);
         } catch (GoogleException $e) {
             $this->update($siteId, ['problem' => $e->reason]);
-            $isPassing = in_array($e->reason, [GoogleException::QUOTA, GoogleException::BUSY], true);
-            if ($isPassing && $queuesMore && $try < self::TRIES) {
+            if (($e->isShort() || $e->reason === GoogleException::QUOTA) && $queuesMore && $try < self::TRIES) {
                 $this->queueStep($siteId, $isStart, $try + 1, $e->reason === GoogleException::QUOTA ? 900 : 300);
             }
             if (!$queuesMore) {
@@ -244,17 +244,6 @@ class SearchConsole extends Component
         }
 
         return $number;
-    }
-
-    /**
-     * Gives a site's sitemap to Google.
-     *
-     * @throws GoogleException
-     */
-    public function submitSitemap(Site $site): void
-    {
-        $property = $this->stateOf($site->id)['property'] ?? throw new GoogleException(GoogleException::FORBIDDEN);
-        Plugin::getInstance()->getGoogle()->request('PUT', $this->address($property, 'sitemaps/' . rawurlencode(Plugin::getInstance()->getSitemaps()->indexUrl($site))));
     }
 
     /**

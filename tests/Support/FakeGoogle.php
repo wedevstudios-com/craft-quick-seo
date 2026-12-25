@@ -8,13 +8,16 @@ use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Psr7\Response;
 use Psr\Http\Message\RequestInterface;
+use RuntimeException;
 
 /**
- * Stands in for Google's APIs, with answers in the formats of their documentation.
+ * Stands in for Google's APIs, with answers in the formats of their documentation, and for the connection service of
+ * WeDevStudios. That one checks signatures as the real one does.
  */
 final class FakeGoogle
 {
     public const PROPERTY = 'https://test.example.test/';
+    public const SERVICE = 'https://connect.wedevstudios.com';
 
     /** @var string[] */
     public array $log = [];
@@ -28,9 +31,24 @@ final class FakeGoogle
     /** @var string[] */
     public array $properties = [self::PROPERTY, 'sc-domain:example.test', 'http://other.example.test/'];
 
-    public string $scope = 'https://www.googleapis.com/auth/webmasters.readonly';
+    /** Whether somebody took back the access in the Google account */
     public bool $isRevoked = false;
+
+    /** How often the service gave access. */
     public int $tokens = 0;
+
+    /** @var array<string, array<Response|callable(): Response>> Answers of the service for the next requests of a kind, instead of the usual ones */
+    public array $service = [];
+
+    /** Seconds the site's clock is behind. */
+    public int $isBehind = 0;
+
+    /** Whether the service has a new seal, and so gives each site a new key. */
+    public bool $hasNewSeal = false;
+    public int $inspections = 1800;
+
+    /** @var bool[] The connections that were ended, and whether that was for all sites of the Google account */
+    public array $ended = [];
 
     /** @var array<string, array{int, int, float}> Each page's clicks, times shown and position a day */
     public array $pages = [
@@ -76,14 +94,14 @@ final class FakeGoogle
         $url = (string)$request->getUri();
         $body = (string)$request->getBody();
         $this->log[] = $request->getMethod() . ' ' . $url;
-        if (str_starts_with($url, 'https://oauth2.googleapis.com/')) {
-            parse_str($body, $values);
-            $this->requests[] = ['url' => $url, 'body' => $values];
-
-            return str_ends_with($url, '/revoke') ? new Response(200, [], '{}') : $this->token($values);
-        }
         $json = json_decode($body, true) ?? [];
         $this->requests[] = ['url' => $url, 'body' => $json];
+        if (str_starts_with($url, self::SERVICE . '/v1/')) {
+            return $this->serve($request, substr($url, strlen(self::SERVICE . '/v1/')), $json);
+        }
+        if (!str_ends_with($request->getUri()->getHost(), '.googleapis.com')) {
+            throw new RuntimeException("A test tried to open $url.");
+        }
         if ($this->next !== []) {
             return array_shift($this->next);
         }
@@ -107,27 +125,67 @@ final class FakeGoogle
         if (str_ends_with($url, '/sitemaps')) {
             return self::json(['sitemap' => [['path' => 'https://test.example.test/sitemap.xml', 'lastSubmitted' => '2026-12-01T10:00:00.123Z', 'isPending' => false, 'isSitemapsIndex' => true, 'lastDownloaded' => '2026-12-20T10:00:00.123Z', 'warnings' => '1', 'errors' => '0']]]);
         }
-        if ($request->getMethod() === 'PUT') {
-            return new Response(204);
-        }
-
         return $this->figures($json);
     }
 
     /**
-     * @param array<string, string> $values
+     * The connection service. A key has the site's secret in it, as the real one does, only that anybody could read it.
+     *
+     * @param array<string, mixed> $values
      */
-    private function token(array $values): Response
+    private function serve(RequestInterface $request, string $what, array $values): Response
     {
-        if ($values['client_secret'] !== 'fake-secret') {
-            return self::json(['error' => 'invalid_client', 'error_description' => 'Unauthorized'], 401);
+        if (!preg_match('/^\d+\./', $request->getHeaderLine('X-Quick-SEO-Version'))) {
+            return self::refuse('version', 426);
         }
-        if ($this->isRevoked || ($values['code'] ?? 'good') !== 'good') {
-            return self::json(['error' => 'invalid_grant', 'error_description' => 'Token has been expired or revoked.'], 400);
+        if (($this->service[$what] ?? []) !== []) {
+            $answer = array_shift($this->service[$what]);
+
+            return $answer instanceof Response ? $answer : $answer();
+        }
+        $isHex = static fn(mixed $value): bool => is_string($value) && preg_match('/^[0-9a-f]{64}$/', $value) === 1;
+        if ($what === 'redeem') {
+            return $values['code'] === 'good' && $isHex($values['proof']) && $isHex($values['secret'])
+                ? self::json(['key' => self::seal($values['secret'], 1)])
+                : self::refuse('code', 400);
+        }
+        [, $seal, $secret] = explode('-', $values['key']);
+        $time = $request->getHeaderLine('X-Quick-SEO-Time');
+        $signature = hash_hmac('sha256', "POST\n/v1/$what\n$time\n" . hash('sha256', (string)$request->getBody()), (string)hex2bin($secret));
+        if (!hash_equals($signature, $request->getHeaderLine('X-Quick-SEO-Signature'))) {
+            return self::refuse('signature', 401);
+        }
+        if (abs(time() + $this->isBehind - (int)$time) > 300) {
+            return self::json(['error' => 'clock', 'time' => time() + $this->isBehind], 401);
+        }
+        if ($what === 'disconnect') {
+            $this->ended[] = $values['everywhere'];
+
+            return self::json(['revoked' => $values['everywhere'] ? true : null]);
+        }
+        if ($this->ended !== []) {
+            return self::refuse('blocked', 403);
+        }
+        if ($this->isRevoked) {
+            return self::refuse('ended', 403);
+        }
+        if ($what === 'speed') {
+            return self::json(['lighthouseResult' => ['categories' => ['performance' => ['score' => 0.9]]]]);
         }
         $this->tokens++;
 
-        return self::json(['access_token' => "access-$this->tokens", 'expires_in' => 3599, 'scope' => $this->scope, 'token_type' => 'Bearer'] + ($values['grant_type'] === 'authorization_code' ? ['refresh_token' => 'refresh-secret'] : []));
+        return self::json(['access' => "access-$this->tokens", 'seconds' => 3599, 'inspections' => $this->inspections] + ($this->hasNewSeal && $seal === '1' ? ['key' => self::seal($secret, 2)] : []));
+    }
+
+    private static function seal(string $secret, int $seal): string
+    {
+        return "sealed-$seal-$secret";
+    }
+
+    /** What the service says when it doesn't do something. */
+    public static function refuse(string $reason, int $status): Response
+    {
+        return self::json(['error' => $reason], $status);
     }
 
     /**
@@ -208,7 +266,7 @@ final class FakeGoogle
     /**
      * @param array<string, mixed> $data
      */
-    private static function json(array $data, int $status = 200): Response
+    public static function json(array $data, int $status = 200): Response
     {
         return new Response($status, ['Content-Type' => 'application/json'], (string)json_encode($data));
     }

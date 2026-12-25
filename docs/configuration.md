@@ -28,11 +28,9 @@ return [
 | `logNotFound`, `notFoundDays` | `true`, `90` | Lists missing addresses, and for how long |
 | `llmsTxt`, `markdownViews`, `apiCatalog` | `false` | Serves these for AI tools |
 | `aiTraffic` | `true` | Counts visits from AI assistants and crawlers |
-| `googleClientId`, `googleClientSecret` | `'$QUICK_SEO_GOOGLE_CLIENT_ID'`, `'$QUICK_SEO_GOOGLE_CLIENT_SECRET'` | Environment variables with the app in Google Cloud |
 | `indexMonitor` | `true` | Asks Google about each page, once connected |
 | `auditSchedule` | `'weekly'` | `never`, `daily`, `weekly` or `monthly` |
 | `checkLinks` | `true` | Audits open links to other websites |
-| `pageSpeedKey` | `'$QUICK_SEO_PAGESPEED_KEY'` | Environment variable with the key |
 | `alertEmails`, `alertWebhook` | `''` | Who gets alerts. The webhook has to be an environment variable. |
 | `mutedAlerts` | `[]` | Kinds of alerts nobody gets |
 | `aiText` | `false` | Lets AI write texts |

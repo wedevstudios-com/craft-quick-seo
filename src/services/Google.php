@@ -6,6 +6,7 @@ use Craft;
 use craft\base\Component;
 use craft\helpers\App;
 use craft\helpers\Json;
+use craft\helpers\UrlHelper;
 use DateTime;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\RequestOptions;
@@ -15,126 +16,177 @@ use wedevstudios\quickseo\helpers\State;
 use wedevstudios\quickseo\Plugin;
 
 /**
- * The connection with Google, through the site's own app in Google Cloud. Nothing goes through anybody else's
- * server. The key Google gives for asking again later is stored encrypted, and is given back on disconnecting.
+ * The connection with Google. WeDevStudios has one app at Google for all sites, and a small service that does what
+ * takes the app's secret: it lets people in, and gives a site access for an hour at a time. The figures go straight
+ * from Google to the site.
+ *
+ * What Google gives for asking again later is sealed by the service before it comes here, and the service keeps no
+ * copy. It takes both, and the site's own secret, to use it.
  */
 class Google extends Component
 {
-    public const AUTH = 'https://accounts.google.com/o/oauth2/v2/auth';
-    public const TOKEN = 'https://oauth2.googleapis.com/token';
-    public const REVOKE = 'https://oauth2.googleapis.com/revoke';
-
-    /** What Quick SEO asks for: reading, or also submitting sitemaps. */
-    public const READ = 'https://www.googleapis.com/auth/webmasters.readonly';
-    public const WRITE = 'https://www.googleapis.com/auth/webmasters';
-
     public const STATE = 'google';
+
+    /** Pages of a property that may be checked in a day, until the service says something else. */
+    public const INSPECTIONS = 1800;
+
+    /** Where somebody sees everything that has access to their Google account. */
+    public const ACCOUNT = 'https://myaccount.google.com/connections';
+
+    private const SERVICE = 'https://connect.wedevstudios.com';
     private const CACHE = 'quick-seo:google:';
 
-    public function isConfigured(): bool
-    {
-        return $this->clientId() !== '' && $this->clientSecret() !== '';
-    }
-
-    /**
-     * Which of the two are set.
-     *
-     * @return array{id: bool, secret: bool}
-     */
-    public function whatIsSet(): array
-    {
-        return ['id' => $this->clientId() !== '', 'secret' => $this->clientSecret() !== ''];
-    }
+    /** Seconds over which sites spread what they do by themselves. */
+    private const SPREAD = 3000;
 
     public function isConnected(): bool
     {
-        return $this->isConfigured() && $this->refreshToken() !== null;
-    }
-
-    /**
-     * Whether the connection allows submitting sitemaps.
-     */
-    public function canWrite(): bool
-    {
-        return $this->isConnected() && in_array(self::WRITE, (array)($this->connection()['scopes'] ?? []), true);
+        return $this->keys() !== null;
     }
 
     /**
      * Who connected and when, and why the connection ended if it did.
      *
-     * @return array{token: ?string, scopes: string[], userId: ?int, date: string, ended: ?string}|null
+     * @return array{key: ?string, secret: ?string, host: string, environment: string, userId: ?int, date: string, ended: ?string, inspections: int}|null
      */
     public function connection(): ?array
     {
         $state = State::get(self::STATE);
 
-        return is_array($state) && isset($state['date']) ? $state : null;
+        return is_array($state) && isset($state['date'])
+            ? $state + ['key' => null, 'secret' => null, 'host' => '', 'environment' => '', 'userId' => null, 'ended' => null, 'inspections' => self::INSPECTIONS]
+            : null;
+    }
+
+    /**
+     * Why there's no connection any more, or null when there is one or never was.
+     */
+    public function whyEnded(): ?string
+    {
+        $connection = $this->connection();
+
+        // It can't be read when the site's security key has changed.
+        return $connection === null || $this->isConnected() ? null : ($connection['ended'] ?? GoogleException::ENDED);
+    }
+
+    /**
+     * Whether this is a copy of the site that was connected, such as a staging site with the live one's database. What
+     * it does then mustn't end the connection of the other one.
+     */
+    public function isCopy(): bool
+    {
+        $connection = $this->connection();
+        if ($connection === null || !$this->isConnected() || $connection['host'] === self::host(UrlHelper::cpUrl())) {
+            return false;
+        }
+        $hosts = array_map(static fn($site): string => self::host((string)$site->getBaseUrl()), Craft::$app->getSites()->getAllSites());
+
+        // A control panel can be open under the address of each site.
+        return $connection['environment'] !== Compat::environment() || !in_array($connection['host'], $hosts, true);
+    }
+
+    /**
+     * Whether the service brings people back to an address: only over https, or on their own computer.
+     */
+    public static function takesBack(string $callback): bool
+    {
+        $host = (string)parse_url($callback, PHP_URL_HOST);
+
+        return match (parse_url($callback, PHP_URL_SCHEME)) {
+            'https' => true,
+            'http' => in_array($host, ['localhost', '127.0.0.1', '[::1]'], true) || str_ends_with($host, '.localhost'),
+            default => false,
+        };
     }
 
     /**
      * Where to send somebody to let Quick SEO in.
      *
      * @param string $state Comes back with the answer, to prove that the request was ours
+     * @param string $proof What {@see connect()} needs later. Only its fingerprint goes through the browser.
      */
-    public function authUrl(string $callback, string $state, bool $canWrite): string
+    public function connectUrl(string $callback, string $state, string $proof): string
     {
-        return self::AUTH . '?' . http_build_query([
-            'client_id' => $this->clientId(),
-            'redirect_uri' => $callback,
-            'response_type' => 'code',
-            'scope' => $canWrite ? self::WRITE : self::READ,
-            'access_type' => 'offline',
-            // Without this, Google gives the key for later only the first time.
-            'prompt' => 'consent',
+        return self::service() . '/connect?' . http_build_query([
+            'back' => $callback,
             'state' => $state,
-        ]);
+            'proof' => hash('sha256', $proof),
+            'version' => self::version(),
+            'language' => Craft::$app->language,
+        ], '', '&', PHP_QUERY_RFC3986);
     }
 
     /**
-     * Trades the code Google sent somebody back with for a key.
+     * Trades the code somebody came back with for a sealed key.
      *
      * @throws GoogleException
      */
-    public function connect(string $code, string $callback, ?int $userId): void
+    public function connect(string $code, string $proof, ?int $userId): void
     {
-        $answer = $this->token(['grant_type' => 'authorization_code', 'code' => $code, 'redirect_uri' => $callback]);
-        $scopes = array_values(array_filter(explode(' ', (string)($answer['scope'] ?? ''))));
-        $token = (string)($answer['refresh_token'] ?? '');
-        if (array_intersect($scopes, [self::READ, self::WRITE]) === [] || $token === '') {
-            $this->revoke($token !== '' ? $token : (string)($answer['access_token'] ?? ''));
-            throw new GoogleException($token === '' ? GoogleException::OTHER : GoogleException::SCOPE);
+        $secret = bin2hex(random_bytes(32));
+        $key = $this->ask('redeem', ['code' => $code, 'proof' => $proof, 'secret' => $secret])['key'] ?? null;
+        if (!is_string($key) || $key === '') {
+            throw new GoogleException(GoogleException::SERVICE);
         }
-        $old = $this->refreshToken();
         State::set(self::STATE, [
-            'token' => Compat::encrypt($token),
-            'scopes' => $scopes,
+            'key' => Compat::encrypt($key),
+            'secret' => Compat::encrypt($secret),
+            'host' => self::host(UrlHelper::cpUrl()),
+            'environment' => Compat::environment(),
             'userId' => $userId,
             'date' => (new DateTime())->format(DATE_ATOM),
             'ended' => null,
+            'inspections' => self::INSPECTIONS,
         ]);
-        if ($old !== null) {
-            Craft::$app->getCache()->delete(self::cacheKey($old));
-        }
-        $this->keepAccess($token, $answer);
         Plugin::getInstance()->getActivity()->log(Activity::CONNECTION, Activity::ENABLED, 'Google Search Console');
     }
 
     /**
-     * Gives the key back to Google and forgets it.
+     * Ends the connection of this site and forgets it.
      *
-     * @return bool Whether Google confirmed it. The key is gone from here either way.
+     * @param bool $isEverywhere Whether Google also ends the access of all other sites that use the same Google account
+     * @return bool Whether that was confirmed. The key is gone from here either way.
      */
-    public function disconnect(): bool
+    public function disconnect(bool $isEverywhere = false): bool
     {
-        $token = $this->refreshToken();
-        State::set(self::STATE, null);
-        if ($token === null) {
+        if ($this->connection() === null) {
             return true;
         }
-        Craft::$app->getCache()->delete(self::cacheKey($token));
+        $keys = $this->keys();
+        $isDone = true;
+        if ($keys !== null && ($isEverywhere || !$this->isCopy())) {
+            try {
+                $answer = $this->ask('disconnect', ['key' => $keys[0], 'everywhere' => $isEverywhere], $keys[1]);
+                $isDone = $isEverywhere ? ($answer['revoked'] ?? null) === true : array_key_exists('revoked', $answer);
+            } catch (GoogleException) {
+                $isDone = false;
+            }
+        }
+        if ($keys !== null) {
+            Craft::$app->getCache()->delete(self::cacheKey($keys[1]));
+        }
+        State::set(self::STATE, null);
         Plugin::getInstance()->getActivity()->log(Activity::CONNECTION, Activity::DISABLED, 'Google Search Console');
 
-        return $this->revoke($token);
+        return $isDone;
+    }
+
+    /**
+     * How many pages of a property may be checked today. The service can lower it when all sites together ask too much.
+     */
+    public function inspections(): int
+    {
+        return max(0, $this->connection()['inspections'] ?? self::INSPECTIONS);
+    }
+
+    /**
+     * Seconds this site waits before it does something by itself. Without it, thousands of sites would ask on the hour.
+     */
+    public function delay(): int
+    {
+        $secret = $this->keys()[1] ?? null;
+
+        return $secret !== null ? crc32($secret) % self::SPREAD : 0;
     }
 
     /**
@@ -146,40 +198,46 @@ class Google extends Component
      */
     public function request(string $method, string $url, ?array $json = null): array
     {
-        [$status, $answer] = $this->send($method, $url, $this->accessToken(), $json);
+        [$status, $answer] = $this->askGoogle($method, $url, $this->accessToken(), $json);
         if ($status === 401) {
             // The access can end before its time.
-            [$status, $answer] = $this->send($method, $url, $this->accessToken(true), $json);
+            [$status, $answer] = $this->askGoogle($method, $url, $this->accessToken(true), $json);
         }
         if ($status >= 200 && $status < 300) {
             return $answer;
         }
         $problem = self::problem($status, $answer);
         if ($problem->reason === GoogleException::ENDED) {
-            $this->end();
+            $this->update($this->keys()[0] ?? null, ['key' => null, 'ended' => GoogleException::ENDED]);
         }
         throw $problem;
+    }
+
+    /**
+     * Has Google's PageSpeed Insights measure a page, as on a phone. That takes a key of the app, so it goes through
+     * the service. It only measures pages that the connected Google account sees in Search Console.
+     *
+     * @return array<string, mixed> What Google says
+     * @throws GoogleException
+     */
+    public function speed(string $url, string $language): array
+    {
+        $answer = $this->askSigned('speed', ['url' => $url, 'language' => $language], 120);
+
+        return isset($answer['lighthouseResult']) ? $answer : throw new GoogleException(GoogleException::SERVICE);
     }
 
     /**
      * @param array<string, mixed>|null $json
      * @return array{int, array<string, mixed>}
      */
-    private function send(string $method, string $url, string $access, ?array $json): array
+    private function askGoogle(string $method, string $url, string $access, ?array $json): array
     {
         try {
-            $response = Compat::httpClient()->request($method, $url, [
-                RequestOptions::HTTP_ERRORS => false,
-                RequestOptions::ALLOW_REDIRECTS => false,
-                RequestOptions::TIMEOUT => 60,
-                RequestOptions::CONNECT_TIMEOUT => 5,
-                RequestOptions::HEADERS => ['Authorization' => "Bearer $access", 'Accept' => 'application/json'],
-            ] + ($json !== null ? [RequestOptions::JSON => $json] : []));
+            return self::send($method, $url, 60, ['Authorization' => "Bearer $access"], $json !== null ? Json::encode($json) : null);
         } catch (GuzzleException $e) {
             throw new GoogleException(GoogleException::BUSY, $e->getMessage(), $e);
         }
-
-        return [$response->getStatusCode(), self::decode((string)$response->getBody())];
     }
 
     /**
@@ -187,133 +245,180 @@ class Google extends Component
      */
     private function accessToken(bool $isNew = false): string
     {
-        $token = $this->refreshToken() ?? throw new GoogleException(GoogleException::ENDED);
-        $cached = $isNew ? false : Craft::$app->getCache()->get(self::cacheKey($token));
+        [$key, $secret] = $this->keys() ?? throw new GoogleException($this->whyEnded() ?? GoogleException::ENDED);
+        $cached = $isNew ? false : Craft::$app->getCache()->get(self::cacheKey($secret));
         $access = is_string($cached) ? Compat::decrypt($cached) : null;
-
-        return $access ?? $this->keepAccess($token, $this->token(['grant_type' => 'refresh_token', 'refresh_token' => $token]));
-    }
-
-    /**
-     * @param array<string, mixed> $answer
-     */
-    private function keepAccess(string $token, array $answer): string
-    {
-        $access = (string)($answer['access_token'] ?? '');
-        if ($access === '') {
-            throw new GoogleException(GoogleException::OTHER);
+        if ($access !== null) {
+            return $access;
         }
-        $seconds = (int)($answer['expires_in'] ?? 0) - 120;
+        $answer = $this->askSigned('access');
+        $access = $answer['access'] ?? null;
+        if (!is_string($access) || $access === '') {
+            throw new GoogleException(GoogleException::SERVICE);
+        }
+        $seconds = (int)($answer['seconds'] ?? 0) - 120;
         if ($seconds > 0) {
-            Craft::$app->getCache()->set(self::cacheKey($token), Compat::encrypt($access), $seconds);
+            Craft::$app->getCache()->set(self::cacheKey($secret), Compat::encrypt($access), $seconds);
+        }
+        $news = [];
+        if (is_string($answer['key'] ?? null) && $answer['key'] !== '') {
+            // The service has a new seal, or Google a new key.
+            $news['key'] = Compat::encrypt($answer['key']);
+        }
+        if (is_int($answer['inspections'] ?? null) && $answer['inspections'] !== $this->inspections()) {
+            $news['inspections'] = $answer['inspections'];
+        }
+        if ($news !== []) {
+            $this->update($key, $news);
         }
 
         return $access;
     }
 
     /**
-     * @param array<string, string> $values
+     * Asks the service something in the name of the connection.
+     *
+     * @param array<string, mixed> $values
      * @return array<string, mixed>
+     * @throws GoogleException
      */
-    private function token(array $values): array
+    private function askSigned(string $what, array $values = [], int $timeout = 20): array
     {
+        [$key, $secret] = $this->keys() ?? throw new GoogleException($this->whyEnded() ?? GoogleException::ENDED);
         try {
-            $response = Compat::httpClient()->request('POST', self::TOKEN, [
-                RequestOptions::HTTP_ERRORS => false,
-                RequestOptions::ALLOW_REDIRECTS => false,
-                RequestOptions::TIMEOUT => 20,
-                RequestOptions::CONNECT_TIMEOUT => 5,
-                RequestOptions::FORM_PARAMS => $values + ['client_id' => $this->clientId(), 'client_secret' => $this->clientSecret()],
-            ]);
-        } catch (GuzzleException $e) {
-            throw new GoogleException(GoogleException::BUSY, $e->getMessage(), $e);
+            return $this->ask($what, ['key' => $key] + $values, $secret, $timeout);
+        } catch (GoogleException $e) {
+            if (in_array($e->reason, [GoogleException::ENDED, GoogleException::BLOCKED], true)) {
+                $this->update($key, ['key' => null, 'ended' => $e->reason]);
+            }
+            throw $e;
         }
-        $status = $response->getStatusCode();
-        $answer = self::decode((string)$response->getBody());
+    }
+
+    /**
+     * Asks the service something.
+     *
+     * @param array<string, mixed> $values
+     * @param string|null $secret What to sign it with. Only the first question has no signature, since it brings the secret.
+     * @return array<string, mixed>
+     * @throws GoogleException
+     */
+    private function ask(string $what, array $values, ?string $secret = null, int $timeout = 20): array
+    {
+        $path = "/v1/$what";
+        $body = Json::encode($values);
+        $send = static fn(int $time): array => self::send('POST', self::service() . $path, $timeout, [
+            'X-Quick-SEO-Version' => self::version(),
+        ] + ($secret !== null ? [
+            'X-Quick-SEO-Time' => (string)$time,
+            'X-Quick-SEO-Signature' => hash_hmac('sha256', implode("\n", ['POST', $path, $time, hash('sha256', $body)]), (string)hex2bin($secret)),
+        ] : []), $body);
+        try {
+            [$status, $answer] = $send(time());
+            if (($answer['error'] ?? null) === 'clock' && is_int($answer['time'] ?? null)) {
+                // This server's clock is wrong, and the answer has the right time.
+                [$status, $answer] = $send($answer['time']);
+            }
+        } catch (GuzzleException $e) {
+            throw new GoogleException(GoogleException::SERVICE, $e->getMessage(), $e);
+        }
         if ($status === 200) {
             return $answer;
         }
-        $error = is_string($answer['error'] ?? null) ? $answer['error'] : '';
-        Craft::warning("Google gave no access: status $status, $error", __METHOD__);
-        $reason = match (true) {
-            $error === 'invalid_grant' => GoogleException::ENDED,
-            in_array($error, ['invalid_client', 'unauthorized_client'], true) => GoogleException::CLIENT,
-            $status === 429 => GoogleException::QUOTA,
-            $status >= 500 => GoogleException::BUSY,
-            default => GoogleException::OTHER,
+        $error = is_string($answer['error'] ?? null) ? mb_substr($answer['error'], 0, 40) : '';
+        $reason = match ($error) {
+            'ended' => GoogleException::ENDED,
+            'blocked' => GoogleException::BLOCKED,
+            'code' => GoogleException::LATE,
+            'foreign' => GoogleException::FORBIDDEN,
+            'page' => GoogleException::PAGE,
+            'quota' => GoogleException::QUOTA,
+            'version' => GoogleException::VERSION,
+            'busy', 'limit' => GoogleException::BUSY,
+            // Even when it's about the key: a mistake at the service mustn't make every site forget its connection.
+            default => GoogleException::SERVICE,
         };
-        if ($reason === GoogleException::ENDED && $values['grant_type'] === 'refresh_token') {
-            $this->end();
+        if ($reason === GoogleException::SERVICE) {
+            Craft::warning("The connection service refused “{$what}” with status $status: $error", __METHOD__);
         }
         throw new GoogleException($reason);
     }
 
     /**
-     * Forgets a key that doesn't work any more, and remembers that there was one.
+     * @param array<string, string> $headers
+     * @return array{int, array<string, mixed>}
+     * @throws GuzzleException
      */
-    private function end(): void
+    private static function send(string $method, string $url, int $timeout, array $headers, ?string $body): array
+    {
+        $response = Compat::httpClient()->request($method, $url, [
+            RequestOptions::HTTP_ERRORS => false,
+            RequestOptions::ALLOW_REDIRECTS => false,
+            RequestOptions::TIMEOUT => $timeout,
+            RequestOptions::CONNECT_TIMEOUT => 5,
+            RequestOptions::HEADERS => $headers + ['Accept' => 'application/json'] + ($body !== null ? ['Content-Type' => 'application/json'] : []),
+        ] + ($body !== null ? [RequestOptions::BODY => $body] : []));
+        $answer = Json::decodeIfJson((string)$response->getBody());
+
+        return [$response->getStatusCode(), is_array($answer) ? $answer : []];
+    }
+
+    /**
+     * Changes what's stored about the connection, unless somebody ended it or connected anew in the meantime.
+     *
+     * @param array<string, mixed> $values
+     */
+    private function update(?string $key, array $values): void
     {
         $connection = $this->connection();
-        if ($connection !== null) {
-            State::set(self::STATE, ['token' => null, 'ended' => (new DateTime())->format(DATE_ATOM)] + $connection);
+        if ($connection !== null && $key !== null && ($this->keys()[0] ?? null) === $key) {
+            State::set(self::STATE, $values + $connection);
         }
     }
 
-    private function revoke(string $token): bool
+    /**
+     * The sealed key and the site's secret.
+     *
+     * @return array{string, string}|null
+     */
+    private function keys(): ?array
     {
-        try {
-            return $token === '' || Compat::httpClient()->request('POST', self::REVOKE, [
-                RequestOptions::HTTP_ERRORS => false,
-                RequestOptions::ALLOW_REDIRECTS => false,
-                RequestOptions::TIMEOUT => 20,
-                RequestOptions::CONNECT_TIMEOUT => 5,
-                RequestOptions::FORM_PARAMS => ['token' => $token],
-            ])->getStatusCode() === 200;
-        } catch (GuzzleException) {
-            return false;
-        }
-    }
+        $connection = $this->connection();
+        $read = static fn(mixed $value): ?string => is_string($value) ? Compat::decrypt($value) : null;
+        [$key, $secret] = [$read($connection['key'] ?? null), $read($connection['secret'] ?? null)];
 
-    private function refreshToken(): ?string
-    {
-        $token = $this->connection()['token'] ?? null;
-
-        return is_string($token) ? Compat::decrypt($token) : null;
-    }
-
-    private function clientId(): string
-    {
-        return self::fromEnvironment(Plugin::getInstance()->getSettings()->googleClientId);
-    }
-
-    private function clientSecret(): string
-    {
-        return self::fromEnvironment(Plugin::getInstance()->getSettings()->googleClientSecret);
+        return $key !== null && $secret !== null ? [$key, $secret] : null;
     }
 
     /**
-     * A setting that can be the name of an environment variable. Craft leaves the name of one that isn't set as it is.
+     * Where the service is. Another one is only for trying things out.
      */
-    private static function fromEnvironment(string $setting): string
+    private static function service(): string
     {
-        $value = trim((string)App::parseEnv($setting));
-
-        return str_starts_with($setting, '$') && $value === $setting ? '' : $value;
-    }
-
-    private static function cacheKey(string $token): string
-    {
-        return self::CACHE . sha1($token);
+        return rtrim((string)(App::env('QUICK_SEO_CONNECT_URL') ?: self::SERVICE), '/');
     }
 
     /**
-     * @return array<string, mixed>
+     * What the service can refuse when it's too old. A copy from the repository has the name of its branch instead.
      */
-    private static function decode(string $body): array
+    private static function version(): string
     {
-        $answer = $body !== '' ? Json::decodeIfJson($body) : [];
+        $plugin = Plugin::getInstance();
+        $version = $plugin->getVersion();
 
-        return is_array($answer) ? $answer : [];
+        return preg_match('/^\d/', $version) ? $version : $plugin->schemaVersion;
+    }
+
+    private static function host(string $url): string
+    {
+        $parts = parse_url($url);
+
+        return isset($parts['host']) ? strtolower($parts['host']) . (isset($parts['port']) ? ":{$parts['port']}" : '') : '';
+    }
+
+    private static function cacheKey(string $secret): string
+    {
+        return self::CACHE . sha1($secret);
     }
 
     /**
@@ -330,7 +435,8 @@ class Google extends Component
         $has = static fn(string ...$names): bool => array_intersect($names, $reasons) !== [];
         $reason = match (true) {
             $status === 429, $has('quotaExceeded', 'rateLimitExceeded', 'userRateLimitExceeded', 'dailyLimitExceeded', 'RESOURCE_EXHAUSTED') => GoogleException::QUOTA,
-            $has('accessNotConfigured', 'SERVICE_DISABLED') => GoogleException::DISABLED,
+            // The app isn't set up as it should be, which only WeDevStudios can change.
+            $has('accessNotConfigured', 'SERVICE_DISABLED') => GoogleException::SERVICE,
             $status === 401 => GoogleException::ENDED,
             $has('ACCESS_TOKEN_SCOPE_INSUFFICIENT') => GoogleException::SCOPE,
             $status === 403 => GoogleException::FORBIDDEN,

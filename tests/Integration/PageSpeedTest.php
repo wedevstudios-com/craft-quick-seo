@@ -1,13 +1,13 @@
 <?php
 
 use craft\db\Query;
-use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Psr7\Response;
 use wedevstudios\quickseo\db\Table;
-use wedevstudios\quickseo\helpers\Compat;
+use wedevstudios\quickseo\errors\GoogleException;
 use wedevstudios\quickseo\helpers\PublicHosts;
 use wedevstudios\quickseo\Plugin;
 use wedevstudios\quickseo\services\PageSpeed;
+use wedevstudios\quickseo\tests\Support\FakeGoogle;
 use wedevstudios\quickseo\tests\Support\SeedProject;
 
 function pageSpeed(): PageSpeed
@@ -43,12 +43,9 @@ function speedAnswer(float $score, array $more = []): array
 /** Has Google answer, and measures all pages. */
 function measure(Response ...$answers): array
 {
-    $requests = [];
-    Compat::$httpHandler = static function($request) use (&$requests, &$answers) {
-        $requests[] = $request;
-
-        return Create::promiseFor(count($answers) > 1 ? array_shift($answers) : $answers[0]);
-    };
+    $fake = connected(property: null);
+    // The last one is for all that come after it.
+    $fake->service['speed'] = [...$answers, ...array_fill(0, 6, end($answers))];
     $siteId = SeedProject::siteId('default');
     pageSpeed()->start(siteOf());
     foreach (array_keys(pageSpeed()->of($siteId)['pages'] ?? []) as $i) {
@@ -57,26 +54,21 @@ function measure(Response ...$answers): array
         }
     }
 
-    return $requests;
+    return array_values(array_filter($fake->requests, static fn(array $request): bool => str_ends_with($request['url'], '/v1/speed')));
 }
 
 beforeEach(function() {
-    putenv('QUICK_SEO_PAGESPEED_KEY=a-made-up-key');
-    $_SERVER['QUICK_SEO_PAGESPEED_KEY'] = $_ENV['QUICK_SEO_PAGESPEED_KEY'] = 'a-made-up-key';
     PublicHosts::$resolver = static fn(string $host): array => ['93.184.215.14'];
     indexAll();
 });
 
 afterEach(function() {
-    putenv('QUICK_SEO_PAGESPEED_KEY');
-    unset($_SERVER['QUICK_SEO_PAGESPEED_KEY'], $_ENV['QUICK_SEO_PAGESPEED_KEY']);
     PublicHosts::$resolver = null;
 });
 
 it('measures the home page and one page of each section', function() {
     $requests = measure(new Response(200, [], json_encode(speedAnswer(0.62))));
     $state = pageSpeed()->of(SeedProject::siteId('default'));
-    parse_str($requests[0]->getUri()->getQuery(), $query);
 
     // Craft 6's seed has a section less.
     $number = min(6, (int)(new Query())->select(['source'])->distinct()->from(Table::PAGES)->where(['siteId' => SeedProject::siteId('default')])->count());
@@ -91,10 +83,7 @@ it('measures the home page and one page of each section', function() {
             'field' => ['isSite' => false, 'lcp' => 2300, 'inp' => 250, 'cls' => 0.27],
             'tips' => [['title' => 'Improve image delivery', 'value' => 'Est savings of 210 KiB'], ['title' => 'Render blocking requests', 'value' => 'Est savings of 300 ms']],
         ])
-        ->and($query)->toBe(['url' => 'https://test.example.test/', 'strategy' => 'mobile', 'category' => 'performance', 'locale' => siteOf()->language])
-        // The key isn't in the address, which could end up in a log.
-        ->and((string)$requests[0]->getUri())->not->toContain('made-up')
-        ->and($requests[0]->getHeaderLine('X-Goog-Api-Key'))->toBe('a-made-up-key');
+        ->and(array_diff_key($requests[0]['body'], ['key' => true]))->toBe(['url' => 'https://test.example.test/', 'language' => siteOf()->language]);
 });
 
 it('keeps the last result to compare with', function() {
@@ -125,22 +114,23 @@ it('says why there’s no result, and stops when the others would fail too', fun
         ->and(count($requests))->toBe($isForAll ? 1 : count($pages))
         ->and(PageSpeed::explain($problem))->not->toBe('');
 })->with([
-    'a wrong key' => [new Response(400, [], '{"error":{"code":400,"message":"API key not valid.","details":[{"reason":"API_KEY_INVALID"}]}}'), PageSpeed::KEY, true],
-    'an API that’s off' => [new Response(403, [], '{"error":{"code":403,"details":[{"reason":"SERVICE_DISABLED"}]}}'), PageSpeed::DISABLED, true],
-    'too many requests' => [new Response(429, [], '{"error":{"code":429}}'), PageSpeed::QUOTA, true],
-    'a page that doesn’t load' => [new Response(500, [], '{"error":{"code":500,"message":"Lighthouse returned error: ERRORED_DOCUMENT_REQUEST."}}'), PageSpeed::PAGE, false],
-    'an error in the result' => [new Response(200, [], '{"lighthouseResult":{"runtimeError":{"code":"NO_FCP"},"categories":{"performance":{"score":null}}}}'), PageSpeed::PAGE, false],
-    'something else' => [new Response(502, [], '<html>'), PageSpeed::BUSY, false],
+    'a connection that ended' => [FakeGoogle::refuse('ended', 403), GoogleException::ENDED, true],
+    'a plugin that’s too old' => [FakeGoogle::refuse('version', 426), GoogleException::VERSION, true],
+    'enough for today' => [FakeGoogle::refuse('quota', 429), GoogleException::QUOTA, true],
+    'a page of somebody else' => [FakeGoogle::refuse('foreign', 403), GoogleException::FORBIDDEN, false],
+    'a page that doesn’t load' => [FakeGoogle::refuse('page', 422), GoogleException::PAGE, false],
+    'an error in the result' => [new Response(200, [], '{"lighthouseResult":{"runtimeError":{"code":"NO_FCP"},"categories":{"performance":{"score":null}}}}'), GoogleException::PAGE, false],
+    'too many at the same time' => [FakeGoogle::refuse('busy', 503), GoogleException::BUSY, false],
+    'something else' => [new Response(502, [], '<html>'), GoogleException::SERVICE, false],
 ]);
 
-it('sends Google nothing without a key, or about a site that isn’t public', function() {
+it('measures nothing without a connection, or on a site that isn’t public', function() {
     PublicHosts::$resolver = static fn(string $host): array => ['10.0.0.8'];
     $requests = measure(new Response(200, [], '{}'));
     expect($requests)->toBe([])
         ->and(pageSpeed()->of(SeedProject::siteId('default'))['pages'][0]['now']['problem'])->toBe(PageSpeed::PRIVATE);
 
-    putenv('QUICK_SEO_PAGESPEED_KEY');
-    unset($_SERVER['QUICK_SEO_PAGESPEED_KEY'], $_ENV['QUICK_SEO_PAGESPEED_KEY']);
+    google()->disconnect();
     expect(pageSpeed()->isSetUp())->toBeFalse()
         ->and(pageSpeed()->start(siteOf()))->toBeFalse();
 });

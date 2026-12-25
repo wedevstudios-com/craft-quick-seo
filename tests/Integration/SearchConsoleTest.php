@@ -2,6 +2,9 @@
 
 use craft\db\Query;
 use craft\helpers\Db;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Psr7\Request;
+use GuzzleHttp\Psr7\Response;
 use Psr\Http\Message\ResponseInterface;
 use wedevstudios\quickseo\db\Table;
 use wedevstudios\quickseo\errors\GoogleException;
@@ -16,7 +19,8 @@ use wedevstudios\quickseo\tests\Support\FakeGoogle;
 use wedevstudios\quickseo\tests\Support\SeedProject;
 use wedevstudios\quickseo\tests\Support\Web;
 
-const CALLBACK = 'https://test.example.test/admin/quick-seo/google/callback';
+const CALLBACK = 'https://test.example.test/admin/quick-seo/settings/google/callback';
+const PROOF = '6b1f0c5d6b1f0c5d6b1f0c5d6b1f0c5d6b1f0c5d6b1f0c5d6b1f0c5d6b1f0c5d';
 
 function google(): Google
 {
@@ -32,7 +36,7 @@ function searchConsole(): SearchConsole
 function connected(?FakeGoogle $fake = null, ?string $property = FakeGoogle::PROPERTY): FakeGoogle
 {
     Compat::$httpHandler = $fake ??= new FakeGoogle();
-    google()->connect('good', CALLBACK, null);
+    google()->connect('good', PROOF, null);
     if ($property !== null) {
         searchConsole()->setProperty(siteOf(), $property);
     }
@@ -80,75 +84,106 @@ function clicksOn(string $kind, string $day): array
         ->pairs());
 }
 
+/** What's stored about the connection, with other values. */
+function changeConnection(array $values): void
+{
+    State::set(Google::STATE, $values + State::get(Google::STATE));
+}
+
 beforeEach(function() {
-    putenv('QS_TEST_GOOGLE_ID=fake-id');
-    putenv('QS_TEST_GOOGLE_SECRET=fake-secret');
-    $_SERVER['QS_TEST_GOOGLE_ID'] = $_ENV['QS_TEST_GOOGLE_ID'] = 'fake-id';
-    $_SERVER['QS_TEST_GOOGLE_SECRET'] = $_ENV['QS_TEST_GOOGLE_SECRET'] = 'fake-secret';
-    $settings = Plugin::getInstance()->getSettings();
-    $settings->googleClientId = '$QS_TEST_GOOGLE_ID';
-    $settings->googleClientSecret = '$QS_TEST_GOOGLE_SECRET';
-    $settings->productionEnvironments = ['test'];
+    Plugin::getInstance()->getSettings()->productionEnvironments = ['test'];
 });
 
 afterEach(function() {
-    $settings = Plugin::getInstance()->getSettings();
-    $settings->googleClientId = '$QUICK_SEO_GOOGLE_CLIENT_ID';
-    $settings->googleClientSecret = '$QUICK_SEO_GOOGLE_CLIENT_SECRET';
-    $settings->productionEnvironments = [];
+    Plugin::getInstance()->getSettings()->productionEnvironments = [];
     Craft::$app->getCache()->flush();
 });
 
-it('needs a client ID and secret from the environment', function() {
-    $settings = Plugin::getInstance()->getSettings();
-    expect(google()->isConfigured())->toBeTrue()
-        ->and(google()->isConnected())->toBeFalse();
-    $settings->googleClientSecret = '$QS_TEST_NOT_SET';
-    expect(google()->isConfigured())->toBeFalse();
-    $settings->googleClientSecret = '$QS_TEST_GOOGLE_SECRET';
-    $settings->googleClientId = '$QS_TEST_NOT_SET';
-    expect(google()->isConfigured())->toBeFalse();
-
-    // The secret itself would end up in project config.
-    $settings->googleClientSecret = 'GOCSPX-typed';
-    expect($settings->validate(['googleClientSecret']))->toBeFalse();
-    $settings->googleClientSecret = '$QS_TEST_GOOGLE_SECRET';
-    expect($settings->validate(['googleClientSecret']))->toBeTrue();
+it('sends people to the connection service without telling it a secret', function() {
+    $url = google()->connectUrl(CALLBACK, 'a-state', $proof = str_repeat('ab', 32));
+    parse_str((string)parse_url($url, PHP_URL_QUERY), $query);
+    expect($url)->toStartWith(FakeGoogle::SERVICE . '/connect?')->not->toContain($proof)
+        ->and($query)->toMatchArray(['back' => CALLBACK, 'state' => 'a-state', 'proof' => hash('sha256', $proof), 'language' => Craft::$app->language])
+        ->and(array_keys($query))->toBe(['back', 'state', 'proof', 'version', 'language'])
+        ->and($query['version'])->toMatch('/^\d+\.\d+/');
 });
 
-it('asks Google for no more than it needs', function() {
-    parse_str((string)parse_url(google()->authUrl(CALLBACK, 'proof', false), PHP_URL_QUERY), $query);
-    expect($query)->toBe(['client_id' => 'fake-id', 'redirect_uri' => CALLBACK, 'response_type' => 'code', 'scope' => Google::READ, 'access_type' => 'offline', 'prompt' => 'consent', 'state' => 'proof'])
-        ->and(google()->authUrl(CALLBACK, 'proof', true))->toContain(rawurlencode(Google::WRITE));
-});
+it('knows which addresses the service brings people back to', function(string $address, bool $isGood) {
+    expect(Google::takesBack($address))->toBe($isGood);
+})->with([
+    ['https://example.com/admin/quick-seo', true],
+    ['http://example.com/admin/quick-seo', false],
+    ['http://localhost:8080/admin', true],
+    ['http://craft.localhost/admin', true],
+    ['http://127.0.0.1:8080/admin', true],
+    ['http://[::1]/admin', true],
+    ['http://mysite.test/admin', false],
+    ['http://notlocalhost/admin', false],
+    ['/admin', false],
+]);
 
-it('keeps the key to Google encrypted, and gives it back', function() {
+it('keeps the sealed key encrypted, and ends the connection at the service', function() {
     $fake = connected(property: null);
+    $secret = $fake->requests[0]['body']['secret'];
     expect(google()->isConnected())->toBeTrue()
-        ->and(google()->canWrite())->toBeFalse()
+        ->and($fake->requests[0])->toBe(['url' => FakeGoogle::SERVICE . '/v1/redeem', 'body' => ['code' => 'good', 'proof' => PROOF, 'secret' => $secret]])
+        ->and($secret)->toMatch('/^[0-9a-f]{64}$/')
         ->and(searchConsole()->properties())->toBe(['http://other.example.test/', FakeGoogle::PROPERTY, 'sc-domain:example.test']);
     $stored = json_encode((new Query())->from(Table::STATE)->all());
-    expect($stored)->not->toContain('refresh-secret')->not->toContain('access-1')->not->toContain('fake-secret');
+    expect($stored)->not->toContain('sealed-')->not->toContain($secret)->not->toContain('access-1')->not->toContain(PROOF);
 
     expect(google()->disconnect())->toBeTrue()
         ->and(google()->isConnected())->toBeFalse()
-        ->and(end($fake->requests))->toBe(['url' => Google::REVOKE, 'body' => ['token' => 'refresh-secret']])
-        ->and(google()->connection())->toBeNull();
+        ->and(google()->connection())->toBeNull()
+        // The other sites of the same Google account go on.
+        ->and($fake->ended)->toBe([false])
+        ->and(google()->disconnect())->toBeTrue()
+        ->and($fake->ended)->toHaveCount(1);
 });
 
-it('doesn’t connect without access to Search Console', function() {
-    $fake = new FakeGoogle();
-    $fake->scope = 'openid';
-    expect(fn() => connected($fake))->toThrow(GoogleException::class, 'scope')
-        ->and(google()->isConnected())->toBeFalse()
-        ->and($fake->log)->toContain('POST ' . Google::REVOKE)
-        ->and(function() {
-            Compat::$httpHandler = new FakeGoogle();
-            google()->connect('stolen', CALLBACK, null);
-        })->toThrow(GoogleException::class, 'ended');
-    putenv('QS_TEST_GOOGLE_SECRET=wrong');
-    $_SERVER['QS_TEST_GOOGLE_SECRET'] = $_ENV['QS_TEST_GOOGLE_SECRET'] = 'wrong';
-    expect(fn() => connected())->toThrow(GoogleException::class, 'client');
+it('ends the access of all sites only when somebody asks for it, and says when that wasn’t confirmed', function() {
+    $fake = connected(property: null);
+    expect(google()->disconnect(true))->toBeTrue()
+        ->and($fake->ended)->toBe([true]);
+
+    foreach ([
+        [false, FakeGoogle::refuse('busy', 503)],
+        [false, new Response(200, [], '<html>')],
+        [true, FakeGoogle::json(['revoked' => false])],
+        [true, FakeGoogle::refuse('blocked', 403)],
+    ] as [$isEverywhere, $answer]) {
+        $fake = connected(property: null);
+        $fake->service['disconnect'] = [$answer];
+        expect(google()->disconnect($isEverywhere))->toBeFalse()
+            ->and(google()->connection())->toBeNull();
+    }
+});
+
+it('leaves the live site connected when a copy of it disconnects', function() {
+    $fake = connected(property: null);
+    expect(google()->isCopy())->toBeFalse();
+    // The control panel is open under the address of another site.
+    changeConnection(['host' => 'uk.example.test']);
+    expect(google()->isCopy())->toBeFalse();
+    // The copy still has the live site's addresses, but knows that it's another environment.
+    changeConnection(['environment' => 'live']);
+    expect(google()->isCopy())->toBeTrue();
+    changeConnection(['host' => 'www.example.com', 'environment' => Compat::environment()]);
+    expect(google()->isCopy())->toBeTrue()
+        ->and(google()->disconnect())->toBeTrue()
+        ->and(google()->connection())->toBeNull()
+        ->and($fake->ended)->toBe([]);
+
+    $fake = connected(property: null);
+    changeConnection(['host' => 'www.example.com']);
+    google()->disconnect(true);
+    expect($fake->ended)->toBe([true]);
+});
+
+it('connects only with a code that’s still good', function() {
+    Compat::$httpHandler = new FakeGoogle();
+    expect(fn() => google()->connect('old', PROOF, null))->toThrow(GoogleException::class, 'late')
+        ->and(google()->connection())->toBeNull();
 });
 
 it('gets new access when the old one ends, and notices when there’s none any more', function() {
@@ -168,8 +203,101 @@ it('gets new access when the old one ends, and notices when there’s none any m
     $fake->isRevoked = true;
     expect(fn() => searchConsole()->properties())->toThrow(GoogleException::class, 'ended')
         ->and(google()->isConnected())->toBeFalse()
-        ->and(google()->connection()['ended'])->not->toBeNull()
-        ->and(google()->connection()['token'])->toBeNull();
+        ->and(google()->whyEnded())->toBe(GoogleException::ENDED)
+        ->and(google()->connection()['key'])->toBeNull();
+});
+
+it('works on a server whose clock is wrong', function() {
+    $fake = connected(property: null);
+    $fake->isBehind = 4000;
+    expect(searchConsole()->properties())->toHaveCount(3)
+        ->and($fake->tokens)->toBe(1);
+});
+
+it('takes over what the service changes: the seal, and how many pages may be checked', function() {
+    $fake = connected(property: null);
+    $fake->hasNewSeal = true;
+    $fake->inspections = 50;
+    searchConsole()->properties();
+    expect(google()->inspections())->toBe(50)
+        ->and(Plugin::getInstance()->getIndexMonitor()->aDay())->toBe(50);
+    Craft::$app->getCache()->flush();
+    searchConsole()->properties();
+    expect(end($fake->requests)['url'])->toEndWith('/v3/sites')
+        ->and($fake->requests[count($fake->requests) - 2]['body']['key'])->toStartWith('sealed-2-');
+    // It can't be raised above what Google allows.
+    changeConnection(['inspections' => 5000]);
+    expect(Plugin::getInstance()->getIndexMonitor()->aDay())->toBe(1800);
+});
+
+it('knows what the service’s errors mean, and only forgets the connection when it’s over', function(?Response $answer, string $reason, bool $isOver) {
+    $fake = connected(property: null);
+    $fake->service['access'] = [$answer ?? static fn(): never => throw new ConnectException('No route', new Request('POST', '/'))];
+    try {
+        searchConsole()->properties();
+        $found = null;
+    } catch (GoogleException $e) {
+        $found = $e->reason;
+    }
+    expect($found)->toBe($reason)
+        ->and(google()->isConnected())->toBe(!$isOver)
+        ->and(google()->whyEnded())->toBe($isOver ? $reason : null)
+        ->and(GoogleException::explain($reason))->not->toBe(GoogleException::explain('nope'));
+    if (!$isOver) {
+        expect(searchConsole()->properties())->toHaveCount(3);
+    }
+})->with([
+    'Google ended it' => [FakeGoogle::refuse('ended', 403), GoogleException::ENDED, true],
+    'somebody ended it' => [FakeGoogle::refuse('blocked', 403), GoogleException::BLOCKED, true],
+    'the plugin is too old' => [FakeGoogle::refuse('version', 426), GoogleException::VERSION, false],
+    'too much' => [FakeGoogle::refuse('limit', 429), GoogleException::BUSY, false],
+    'Google is down' => [FakeGoogle::refuse('busy', 503), GoogleException::BUSY, false],
+    // If the service made a mistake here, all sites would lose their connection.
+    'a key it can’t open' => [FakeGoogle::refuse('key', 401), GoogleException::SERVICE, false],
+    'a wrong signature' => [FakeGoogle::refuse('signature', 401), GoogleException::SERVICE, false],
+    'somebody else’s page' => [new Response(200, [], '<html>'), GoogleException::SERVICE, false],
+    'nobody there' => [null, GoogleException::SERVICE, false],
+]);
+
+it('doesn’t bring back a connection that somebody ended in the meantime', function() {
+    $fake = connected(property: null);
+    $fake->service['access'] = [static function(): Response {
+        State::set(Google::STATE, null);
+
+        return FakeGoogle::json(['access' => 'access-9', 'seconds' => 3599, 'inspections' => 7, 'key' => 'sealed-2-x']);
+    }];
+    searchConsole()->properties();
+    expect(google()->connection())->toBeNull();
+
+    // An old key's end isn't the end of a new one.
+    $fake = connected(property: null);
+    $fake->service['access'] = [static function(): Response {
+        google()->connect('good', PROOF, null);
+
+        return FakeGoogle::refuse('ended', 403);
+    }];
+    Craft::$app->getCache()->flush();
+    expect(fn() => searchConsole()->properties())->toThrow(GoogleException::class, 'ended')
+        ->and(google()->isConnected())->toBeTrue();
+});
+
+it('says that the connection ended when the site’s security key changed', function() {
+    connected(property: null);
+    changeConnection(['key' => 'not readable']);
+    expect(google()->isConnected())->toBeFalse()
+        ->and(google()->whyEnded())->toBe(GoogleException::ENDED)
+        ->and(google()->disconnect())->toBeTrue();
+});
+
+it('spreads what sites do by themselves', function() {
+    $delays = [];
+    for ($i = 0; $i < 5; $i++) {
+        connected(property: null);
+        $delays[] = google()->delay();
+    }
+    expect(google()->delay())->toBe(end($delays))
+        ->and(max($delays))->toBeLessThan(3000)
+        ->and(count(array_unique($delays)))->toBeGreaterThan(1);
 });
 
 it('knows what Google’s errors mean', function(int $status, string $name, string $reason, string $expected) {
@@ -186,7 +314,7 @@ it('knows what Google’s errors mean', function(int $status, string $name, stri
 })->with([
     'too much' => [429, 'RESOURCE_EXHAUSTED', 'rateLimitExceeded', GoogleException::QUOTA],
     'too much, as 403' => [403, 'PERMISSION_DENIED', 'quotaExceeded', GoogleException::QUOTA],
-    'the API is off' => [403, 'PERMISSION_DENIED', 'accessNotConfigured', GoogleException::DISABLED],
+    'the API is off' => [403, 'PERMISSION_DENIED', 'accessNotConfigured', GoogleException::SERVICE],
     'no access' => [403, 'PERMISSION_DENIED', 'forbidden', GoogleException::FORBIDDEN],
     'Google is down' => [503, 'UNAVAILABLE', 'backendError', GoogleException::BUSY],
 ]);
@@ -338,15 +466,13 @@ it('forgets figures after sixteen months, and with another property all of them'
     expect(searchConsole()->stateOf(siteOf()->id))->toBeNull();
 });
 
-it('asks for a page’s queries and hands over the sitemap', function() {
+it('asks for a page’s queries and what Google knows of the sitemap', function() {
     $fake = connected();
     $fake->history = 10;
     fetchFigures();
     expect(searchConsole()->queriesOf(SeedProject::element('about'), 7))->toHaveCount(2)
         ->and(end($fake->requests)['body']['dimensionFilterGroups'][0]['filters'][0]['expression'])->toBe('https://test.example.test/about');
-    searchConsole()->submitSitemap(siteOf());
-    expect(end($fake->log))->toBe('PUT https://www.googleapis.com/webmasters/v3/sites/https%3A%2F%2Ftest.example.test%2F/sitemaps/https%3A%2F%2Ftest.example.test%2Fsitemap.xml')
-        ->and(searchConsole()->sitemapState(siteOf()))->toBe(['isPending' => false, 'errors' => 0, 'warnings' => 1, 'lastRead' => '2026-12-20T10:00:00.123Z'])
+    expect(searchConsole()->sitemapState(siteOf()))->toBe(['isPending' => false, 'errors' => 0, 'warnings' => 1, 'lastRead' => '2026-12-20T10:00:00.123Z'])
         ->and(searchConsole()->sitemapState(siteOf('qsUk')))->toBeNull();
 });
 
@@ -426,7 +552,7 @@ it('shows the figures to those who may see them', function() {
         connected($fake);
         fetchFigures();
         Plugin::getInstance()->getIndexMonitor()->step(FakeGoogle::PROPERTY, 1, false);
-        // The site's own server knows no client ID, so it asks Google nothing and says that the connection ended.
+        changeConnection(['key' => null, 'ended' => GoogleException::ENDED]);
         $about = SeedProject::element('about');
         $page = static fn(string $name, int $id): ResponseInterface => Web::cp($name, 'actions/quick-seo/search-console/page', json: ['elementId' => $id, 'siteId' => $about->siteId]);
         asUser([Permissions::VIEW_OVERVIEW, Permissions::VIEW_SEARCH_CONSOLE, ...mayEditSection('qsPages')], function(string $name) use ($about, $page) {
@@ -444,8 +570,7 @@ it('shows the figures to those who may see them', function() {
             expect($answer->getStatusCode())->toBe(200)
                 ->and(html_entity_decode(json_decode((string)$answer->getBody(), true)['html']))->toContain('In Google’s index')->toContain('Average position')
                 ->and($page($name, (int)SeedProject::element('launch')->id)->getStatusCode())->toBe(403)
-                ->and($page($name, 999999)->getStatusCode())->toBe(404)
-                ->and(Web::cp($name, 'actions/quick-seo/search-console/submit-sitemap', ['site' => 'default'])->getStatusCode())->toBe(403);
+                ->and($page($name, 999999)->getStatusCode())->toBe(404);
         });
         asUser([Permissions::VIEW_OVERVIEW, ...mayEditSection('qsPages')], function(string $name) use ($about, $page) {
             expect($page($name, (int)$about->id)->getStatusCode())->toBe(403)
@@ -468,4 +593,80 @@ it('takes no answer from Google that this session didn’t ask for', function() 
             expect(Web::cp($name, "actions/quick-seo/google/$action")->getStatusCode())->toBeIn([400, 405]);
         }
     });
+});
+
+it('keeps the figures when the next account doesn’t have their property', function() {
+    $this->withoutTransaction();
+    $gone = 'https://before.example.test/';
+    try {
+        connected(property: $gone);
+        Db::update(Table::GSC_SITES, ['lastDay' => FakeGoogle::day(9), 'newestDay' => FakeGoogle::day(9), 'oldestDay' => FakeGoogle::day(90)], ['siteId' => siteOf()->id]);
+        asUser([Permissions::MANAGE_SETTINGS, Permissions::MANAGE_CONNECTIONS], function(string $name) use ($gone) {
+            // It stays chosen, so that saving something else on this screen doesn't delete them.
+            // Craft 6 sends the screen as JSON.
+            $html = str_replace(['\\u003C', '\\u003E', '\\"', '\\/'], ['<', '>', '"', '/'], (string)Web::cp($name, 'quick-seo/settings/google')->getBody());
+            expect($html)->toMatch('~<option value="' . preg_quote($gone, '~') . '" selected~')
+                ->and(screenText($name, 'quick-seo/settings/google'))->toContain('have this property, so no new figures come in');
+
+            expect(Web::cp($name, 'actions/quick-seo/google/save', ['properties' => ['default' => $gone]])->getStatusCode())->toBe(302)
+                ->and(searchConsole()->stateOf(siteOf()->id))->toMatchArray(['property' => $gone, 'newestDay' => FakeGoogle::day(9)])
+                ->and(Web::cp($name, 'actions/quick-seo/google/save', ['properties' => ['default' => 'https://foreign.example.test/']])->getStatusCode())->toBe(400);
+        });
+    } finally {
+        searchConsole()->forget();
+        State::set(Google::STATE, null);
+    }
+});
+
+it('connects and disconnects in the control panel', function() {
+    $this->withoutTransaction();
+    try {
+        asUser([Permissions::MANAGE_SETTINGS, Permissions::MANAGE_CONNECTIONS], function(string $name) {
+            // The session's cookies, which a browser would keep.
+            $cookies = [];
+            $open = static function(string $path, ?array $form = null) use ($name, &$cookies): ResponseInterface {
+                $answer = Web::cp($name, $path, $form, headers: ['Cookie' => implode('; ', array_map(static fn(string $key, string $value): string => "$key=$value", array_keys($cookies), $cookies))]);
+                foreach ($answer->getHeader('Set-Cookie') as $cookie) {
+                    [$key, $value] = explode('=', explode(';', $cookie)[0], 2);
+                    $cookies[$key] = $value;
+                }
+
+                return $answer;
+            };
+            $start = static function() use ($open): array {
+                $url = $open('actions/quick-seo/google/connect', ['a' => 1])->getHeaderLine('Location');
+                expect($url)->toStartWith(FakeGoogle::SERVICE . '/connect?');
+                parse_str((string)parse_url($url, PHP_URL_QUERY), $query);
+
+                return $query;
+            };
+            $callback = 'quick-seo/settings/google/callback?';
+            $text = static fn(): string => screenText($name, 'quick-seo/settings/google');
+            expect($text())->toContain('Connect with Google')->not->toContain('Google Cloud');
+
+            $query = $start();
+            expect($query['back'])->toBe(CALLBACK)
+                ->and($query['state'])->toMatch('/^[\w-]{40}$/')
+                // Somebody chose “Cancel”.
+                ->and($open("{$callback}state={$query['state']}&error=denied")->getStatusCode())->toBe(302)
+                ->and(google()->connection())->toBeNull()
+                // Each trip is good for one time, and only with its own state.
+                ->and($open("{$callback}state={$query['state']}&code=good")->getStatusCode())->toBe(400);
+            $start();
+            expect($open("{$callback}state={$query['state']}&code=good")->getStatusCode())->toBe(400);
+
+            $query = $start();
+            expect($open("{$callback}state={$query['state']}&code=good")->getStatusCode())->toBe(302)
+                ->and(google()->isConnected())->toBeTrue()
+                ->and(searchConsole()->stateOf(siteOf()->id)['property'])->toBe(FakeGoogle::PROPERTY)
+                ->and($text())->toContain('Quick SEO can only read Search Console')->toContain('Also end the access of all other sites');
+
+            expect($open('actions/quick-seo/google/disconnect', ['forget' => 1])->getStatusCode())->toBe(302)
+                ->and(google()->connection())->toBeNull()
+                ->and(searchConsole()->stateOf(siteOf()->id))->toBeNull();
+        });
+    } finally {
+        searchConsole()->forget();
+        State::set(Google::STATE, null);
+    }
 });

@@ -23,7 +23,7 @@ function leaveTraces(User $user): void
     Db::insert(Table::AI_USAGE, ['day' => date('Y-m-d'), 'siteId' => $siteId, 'userId' => $user->id, 'requests' => 3, 'inputTokens' => 100, 'outputTokens' => 20]);
     Db::insert(Table::SUGGESTIONS, ['siteId' => $siteId, 'elementId' => $page, 'userId' => $user->id, 'property' => 'title', 'state' => 'ready', 'text' => 'A suggestion']);
     Db::insert(Table::IMPORTS, ['kind' => 'retour', 'state' => 'done', 'userId' => $user->id, 'report' => '{}']);
-    State::set(Google::STATE, ['userId' => (int)$user->id, 'scopes' => ['a'], 'date' => '2026-12-01 10:00:00', 'token' => null, 'ended' => null]);
+    State::set(Google::STATE, ['userId' => (int)$user->id, 'date' => '2026-12-01 10:00:00', 'key' => null, 'secret' => null, 'ended' => null]);
     State::set(Assistants::STATE, ['userId' => (int)$user->id, 'date' => time()]);
 }
 
@@ -67,7 +67,7 @@ it('takes people out of everything, and keeps what they did', function() {
 
     expect(privacy('Forget', 'ada@example.test'))->toBe([0, "Taken out of 6 entries.\n"])
         ->and($counts())->toBe($before)
-        ->and(State::get(Google::STATE))->toMatchArray(['userId' => null, 'scopes' => ['a']])
+        ->and(State::get(Google::STATE))->toMatchArray(['userId' => null, 'date' => '2026-12-01 10:00:00'])
         ->and(State::get(Assistants::STATE)['userId'])->toBeNull()
         ->and((new Query())->from(Table::ACTIVITY)->where(['not', ['userId' => null]])->andWhere(['subject' => 'Settings'])->count())->toEqual(1);
     foreach (TABLES_WITH_USERS as $table) {

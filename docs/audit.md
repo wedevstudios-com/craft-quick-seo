@@ -32,8 +32,9 @@ a page looks different in search results from what you expect.
 
 ## PageSpeed
 
-With a free key for Google's PageSpeed Insights in `QUICK_SEO_PAGESPEED_KEY`, Quick SEO measures the home page and a page of each
-large section, once a month after an audit or when somebody asks. The addresses of those pages and the key are sent to Google.
+As soon as [Search Console is connected](search-console.md), Quick SEO also measures pages with Google's PageSpeed Insights: the home
+page and a page of each large section, once a month after an audit or when somebody asks. The addresses of those pages go to Google
+through the [connection service](privacy.md#the-connection-service). There's nothing else to set up.
 
 ## Alerts
 

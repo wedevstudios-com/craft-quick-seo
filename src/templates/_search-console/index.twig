@@ -173,7 +173,7 @@
         {% endif %}
         <p class="light">{{ 'This is what Google has stored, not a new visit to your pages. Quick SEO asks about each page every one to three weeks.'|t('quick-seo') }}</p>
       {% elseif isMonitoring %}
-        <p>{{ 'Google hasn’t been asked about your pages yet. That happens in the background, for up to {number, number} pages a day.'|t('quick-seo', {number: 1800}) }}</p>
+        <p>{{ 'Google hasn’t been asked about your pages yet. That happens in the background, for up to {number, number} pages a day.'|t('quick-seo', {number: aDay}) }}</p>
       {% else %}
         <p>{{ 'Asking Google about your pages is off here. It works on the live site, when it’s on in the settings.'|t('quick-seo') }}</p>
       {% endif %}
@@ -187,7 +187,7 @@
           <p class="light">{{ 'Links to your pages in AI Overviews and AI Mode. They’re part of the figures above. Google has counted them since 18 May 2026.'|t('quick-seo') }}</p>
         </section>
       {% endif %}
-      {% if sitemap is not same as(false) or canSubmit %}
+      {% if sitemap is not same as(false) %}
         <section class="qs-card" aria-labelledby="sitemap-heading">
           <h2 id="sitemap-heading">{{ 'Sitemap'|t('quick-seo') }}</h2>
           {% if sitemap %}
@@ -197,16 +197,8 @@
             {% if sitemap.errors or sitemap.warnings %}
               {{ ui.note(sitemap.errors ? 'bad' : 'warn', '{errors, plural, =0{No errors} =1{One error} other{# errors}}, {warnings, plural, =0{no warnings} =1{one warning} other{# warnings}}. Search Console has the details.'|t('quick-seo', {errors: sitemap.errors, warnings: sitemap.warnings})) }}
             {% endif %}
-          {% elseif sitemap is null %}
-            <p>{{ 'Nobody has given its address to Google. Google also finds it through robots.txt.'|t('quick-seo') }}</p>
-          {% endif %}
-          {% if canSubmit %}
-            <form method="post" accept-charset="UTF-8">
-              {{ csrfInput() }}
-              {{ actionInput('quick-seo/search-console/submit-sitemap') }}
-              {{ hiddenInput('site', site.handle) }}
-              <button type="submit" class="btn">{{ sitemap ? 'Submit it again'|t('quick-seo') : 'Submit the sitemap'|t('quick-seo') }}</button>
-            </form>
+          {% else %}
+            <p>{{ 'Nobody has given its address to Google. Google also finds it through robots.txt. To see here when Google reads it, submit it in Search Console once.'|t('quick-seo') }}</p>
           {% endif %}
         </section>
       {% endif %}

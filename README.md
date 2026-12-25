@@ -26,7 +26,8 @@ the Craft control panel. It works as soon as it's installed: every page gets its
 
 - Sitemaps with images, languages and Google News, for sites with 100,000 pages. robots.txt, ads.txt and security.txt for each site.
 - IndexNow tells Bing and others about changes right away.
-- Search Console: clicks, searches and Google's index in the control panel, through your own Google project. No third party in between.
+- Search Console: clicks, searches and Google's index in the control panel. Connect with one button; the figures come straight from
+  Google.
 
 **Redirects**
 

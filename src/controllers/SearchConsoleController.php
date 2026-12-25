@@ -4,7 +4,6 @@ namespace wedevstudios\quickseo\controllers;
 
 use Craft;
 use craft\base\ElementInterface;
-use craft\helpers\UrlHelper;
 use craft\models\Site;
 use wedevstudios\quickseo\errors\GoogleException;
 use wedevstudios\quickseo\helpers\Charts;
@@ -51,16 +50,14 @@ class SearchConsoleController extends BaseCpController
         $reports = $plugin->getSearchReports();
         $monitor = $plugin->getIndexMonitor();
         $state = $plugin->getSearchConsole()->stateOf((int)$site->id);
-        $connection = $plugin->getGoogle()->connection();
         $only = $this->request->getParam('state');
         $only = is_string($only) && $only !== '' ? $only : null;
         $index = $state !== null ? $monitor->counts((int)$site->id) : null;
         $trend = $reports->trend((int)$site->id, $days);
         $ai = $reports->trend((int)$site->id, $days, SearchConsole::AI);
         $problem = match (true) {
-            $connection === null, $state === null => null,
-            !$plugin->getGoogle()->isConnected() => GoogleException::ENDED,
-            default => $state['problem'],
+            $state === null, $plugin->getGoogle()->connection() === null => null,
+            default => $plugin->getGoogle()->whyEnded() ?? $state['problem'],
         };
 
         return $this->asCpScreen()
@@ -91,7 +88,7 @@ class SearchConsoleController extends BaseCpController
                 'missing' => $index !== null && $index['asked'] > 0 ? $this->missing($site, $only) : [],
                 'most' => self::MISSING,
                 'sitemap' => $this->sitemap($site, $state !== null && $problem === null),
-                'canSubmit' => $plugin->getGoogle()->canWrite() && Permissions::can(Permissions::MANAGE_CONNECTIONS) && $plugin->getSettings()->sitemap,
+                'aDay' => $monitor->aDay(),
             ]);
     }
 
@@ -120,22 +117,6 @@ class SearchConsoleController extends BaseCpController
         }
 
         return $this->answer($element);
-    }
-
-    public function actionSubmitSitemap(): Response
-    {
-        $this->requirePostRequest();
-        $this->requirePermission(Permissions::MANAGE_CONNECTIONS);
-        $site = $this->requestedSite();
-        try {
-            Plugin::getInstance()->getSearchConsole()->submitSitemap($site);
-            Craft::$app->getCache()->delete(self::sitemapKey($site));
-            $this->setSuccessFlash(Craft::t('quick-seo', 'Google has the address of the sitemap now.'));
-        } catch (GoogleException $e) {
-            $this->setFailFlash(GoogleException::explain($e->reason));
-        }
-
-        return $this->redirect(UrlHelper::cpUrl('quick-seo/search-console', ['site' => $site->handle]));
     }
 
     private function answer(ElementInterface $element, ?string $problem = null): Response

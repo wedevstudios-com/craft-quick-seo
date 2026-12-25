@@ -87,7 +87,6 @@ const WRITES = [
     'redirects/clear' => [Permissions::VIEW_REDIRECTS, Permissions::MANAGE_REDIRECTS],
     'redirects/import' => [Permissions::VIEW_REDIRECTS, Permissions::MANAGE_REDIRECTS],
     'search-console/inspect' => [Permissions::VIEW_SEARCH_CONSOLE],
-    'search-console/submit-sitemap' => [Permissions::VIEW_SEARCH_CONSOLE, Permissions::MANAGE_CONNECTIONS],
     'settings/save' => [Permissions::MANAGE_SETTINGS],
     'settings/test-alert' => [Permissions::MANAGE_SETTINGS],
     'settings/pause' => [Permissions::MANAGE_SETTINGS],

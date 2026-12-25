@@ -37,9 +37,7 @@ class Install extends Migration
     public function safeDown(): bool
     {
         // Nothing uses the access to Google any more.
-        if (Plugin::getInstance()->getGoogle()->isConnected()) {
-            Plugin::getInstance()->getGoogle()->disconnect();
-        }
+        Plugin::getInstance()->getGoogle()->disconnect();
 
         // Redirects and site identity are content, so they stay unless the settings say otherwise.
         if (!Plugin::getInstance()->getSettings()->deleteDataOnUninstall) {

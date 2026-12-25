@@ -215,7 +215,7 @@ class AuditController extends BaseCpController
             'isPublic' => (PublicHosts::resolve(Urls::page(Element::HOMEPAGE_URI, (int)$site->id)) ?? []) !== [],
             'date' => isset($state['date']) ? (new DateTime())->setTimestamp((int)$state['date']) : null,
             'pages' => array_map(static fn(array $page): array => ($names[$page['elementId']] ?? ['title' => $page['url'], 'editUrl' => null]) + $page + ['view' => self::speed($page)], $state['pages'] ?? []),
-            'canSetUp' => Permissions::can(Permissions::MANAGE_SETTINGS),
+            'canSetUp' => Permissions::can(Permissions::MANAGE_CONNECTIONS),
         ], $button);
     }
 

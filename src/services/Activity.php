@@ -53,7 +53,7 @@ class Activity extends Component
     private const MAX_CHANGES = 40;
 
     /** What isn't written down, only that it changed: it's about people, or tells where secrets are. */
-    private const PRIVATE = ['alertEmails', 'email', 'telephone', 'street', 'aiKey', 'pageSpeedKey', 'googleClientId', 'googleClientSecret', 'alertWebhook'];
+    private const PRIVATE = ['alertEmails', 'email', 'telephone', 'street', 'aiKey', 'alertWebhook'];
 
     /** @var WeakMap<ElementInterface, SeoValue>|null What pages had before they're saved */
     private ?WeakMap $before = null;

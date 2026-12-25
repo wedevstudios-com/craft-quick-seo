@@ -19,6 +19,10 @@ if (is_file($file)) {
 $_SERVER['SCRIPT_NAME'] = $_SERVER['PHP_SELF'] = '/index.php';
 $_SERVER['SCRIPT_FILENAME'] = getenv('QS_TEST_RUN') . '/web/index.php';
 unset($_SERVER['PATH_INFO']);
+if (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') {
+    // Craft 6 only believes the header from proxies it knows.
+    $_SERVER['HTTPS'] = 'on';
+}
 
 require getenv('QS_TEST_AUTOLOAD');
 if (getenv('QS_CRAFT6_ROOT')) {

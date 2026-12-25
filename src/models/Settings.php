@@ -79,12 +79,6 @@ class Settings extends Model
     /** Whether visits from AI assistants and by AI crawlers are counted. */
     public bool $aiTraffic = true;
 
-    /** The client ID of the site's own app in Google Cloud, or the environment variable that has it. */
-    public string $googleClientId = '$QUICK_SEO_GOOGLE_CLIENT_ID';
-
-    /** The environment variable that has the client secret. The secret itself doesn't belong in project config. */
-    public string $googleClientSecret = '$QUICK_SEO_GOOGLE_CLIENT_SECRET';
-
     /** Whether Google's index is asked about each page, a part of them every day. */
     public bool $indexMonitor = true;
 
@@ -93,9 +87,6 @@ class Settings extends Model
 
     /** Whether audits open the pages on other websites that this one links to, to see if they're still there. */
     public bool $checkLinks = true;
-
-    /** The environment variable that has the key for Google's PageSpeed Insights. */
-    public string $pageSpeedKey = '$QUICK_SEO_PAGESPEED_KEY';
 
     /** Who gets alerts: e-mail addresses, or an environment variable that has them, with commas between. */
     public string $alertEmails = '';
@@ -207,10 +198,7 @@ class Settings extends Model
     {
         return [
             [['automaticHead', 'alternatesAcrossGroups', 'jsonEndpoint', 'sitemap', 'sitemapImages', 'robotsTxt', 'indexNow', 'logNotFound', 'llmsTxt', 'markdownViews', 'apiCatalog', 'aiTraffic', 'indexMonitor', 'checkLinks', 'aiText', 'deleteDataOnUninstall'], 'boolean'],
-            [['googleClientId', 'googleClientSecret', 'pageSpeedKey', 'alertEmails', 'alertWebhook', 'aiUrl', 'aiKey', 'aiModel', 'aiNotes'], 'trim'],
-            [['googleClientId'], 'string', 'max' => 200],
-            [['googleClientSecret'], 'match', 'pattern' => '/^\$\w+$/', 'message' => Craft::t('quick-seo', 'Enter the name of an environment variable, such as {example}. The secret itself would end up in your project config files.', ['example' => '$QUICK_SEO_GOOGLE_CLIENT_SECRET'])],
-            [['pageSpeedKey'], 'match', 'pattern' => '/^\$\w+$/', 'message' => Craft::t('quick-seo', 'Enter the name of an environment variable, such as {example}. The key itself would end up in your project config files.', ['example' => '$QUICK_SEO_PAGESPEED_KEY'])],
+            [['alertEmails', 'alertWebhook', 'aiUrl', 'aiKey', 'aiModel', 'aiNotes'], 'trim'],
             [['alertWebhook'], 'match', 'pattern' => '/^\$\w+$/', 'message' => Craft::t('quick-seo', 'Enter the name of an environment variable, such as {example}. Whoever knows the address itself can post there.', ['example' => '$QUICK_SEO_ALERT_WEBHOOK'])],
             [['alertEmails'], 'string', 'max' => 500],
             [['alertEmails'], $this->checkEmails(...)],

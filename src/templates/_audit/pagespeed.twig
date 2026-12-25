@@ -8,11 +8,11 @@
     {% if not isSetUp %}
       <section class="qs-card" aria-labelledby="speed-heading">
         <h2 id="speed-heading">{{ 'See how fast your pages are'|t('quick-seo') }}</h2>
-        <p>{{ 'Google PageSpeed Insights loads a page like a phone does and says what slows it down. For well-visited sites it also shows how fast the page was for real people. It’s free, with an API key of your own.'|t('quick-seo') }}</p>
+        <p>{{ 'Google PageSpeed Insights loads a page like a phone does and says what slows it down. For well-visited sites it also shows how fast the page was for real people. It works as soon as Search Console is connected.'|t('quick-seo') }}</p>
         {% if canSetUp %}
-          <p><a class="btn submit" href="{{ cpUrl('quick-seo/settings/audit') }}#pagespeed">{{ 'Set up PageSpeed'|t('quick-seo') }}</a></p>
+          <p><a class="btn submit" href="{{ cpUrl('quick-seo/settings/google') }}">{{ 'Connect Search Console'|t('quick-seo') }}</a></p>
         {% else %}
-          <p>{{ 'Ask an administrator to set it up.'|t('quick-seo') }}</p>
+          <p>{{ 'Ask an administrator to connect it.'|t('quick-seo') }}</p>
         {% endif %}
       </section>
     {% else %}
