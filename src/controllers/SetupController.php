@@ -5,6 +5,7 @@ namespace wedevstudios\quickseo\controllers;
 use Craft;
 use wedevstudios\quickseo\helpers\OtherPlugins;
 use wedevstudios\quickseo\helpers\Permissions;
+use wedevstudios\quickseo\import\Importer;
 use wedevstudios\quickseo\models\Form;
 use wedevstudios\quickseo\models\SiteIdentity;
 use wedevstudios\quickseo\Plugin;
@@ -18,7 +19,7 @@ use yii\web\Response;
  */
 class SetupController extends BaseCpController
 {
-    private const STEPS = ['plugins', 'field', 'identity', 'titles', 'check'];
+    private const STEPS = ['field', 'plugins', 'identity', 'titles', 'check'];
 
     /** Titles most sites use one of. */
     private const TITLES = ['{title} {separator} {site.name}', '{site.name} {separator} {title}', '{title}'];
@@ -76,7 +77,7 @@ class SetupController extends BaseCpController
                 'form' => $form ?? Form::of($step === 'identity' ? $plugin->getIdentities()->get($site->id)->toArray() : []),
                 'found' => OtherPlugins::found(),
                 'withTags' => OtherPlugins::withTags(),
-                'importable' => $step === 'plugins' && Permissions::can(Permissions::IMPORT_DATA) ? array_map(static fn(string $importer): string => $importer::label(), $plugin->getImports()->plugins()) : [],
+                ...self::imports($step === 'plugins' && Permissions::can(Permissions::IMPORT_DATA) ? $plugin->getImports()->plugins() : []),
                 'places' => $step === 'field' ? $plugin->getFieldSetup()->places() : [],
                 'titles' => self::TITLES,
                 'separators' => array_values(array_unique([$current->text('separator'), ...self::SEPARATORS])),
@@ -110,6 +111,20 @@ class SetupController extends BaseCpController
             'titles' => $this->saveTitles(),
             default => throw new NotFoundHttpException(Craft::t('quick-seo', 'That step doesn’t exist.')),
         };
+    }
+
+    /**
+     * Which plugins' data can be taken over, and which has been.
+     *
+     * @param array<string, class-string<Importer>> $importers
+     * @return array{importable: string[], imported: string[]}
+     */
+    private static function imports(array $importers): array
+    {
+        $isDone = static fn(string $kind): bool => Plugin::getInstance()->getImports()->isDone($kind);
+        $names = static fn(bool $done): array => array_values(array_map(static fn(string $importer): string => $importer::label(), array_filter($importers, static fn(string $kind): bool => $isDone($kind) === $done, ARRAY_FILTER_USE_KEY)));
+
+        return ['importable' => $names(false), 'imported' => $names(true)];
     }
 
     private function saveField(): Response
@@ -164,8 +179,8 @@ class SetupController extends BaseCpController
     private function steps(): array
     {
         $labels = [
-            'plugins' => Craft::t('quick-seo', 'Other SEO plugins'),
             'field' => Craft::t('quick-seo', 'SEO field'),
+            'plugins' => Craft::t('quick-seo', 'Other SEO plugins'),
             'identity' => Craft::t('quick-seo', 'Whose site is this?'),
             'titles' => Craft::t('quick-seo', 'Titles'),
             'check' => Craft::t('quick-seo', 'Check'),

@@ -125,7 +125,7 @@ class CurrentPage extends Component
     public function noteOwnTitle(string $title): void
     {
         $element = $this->element();
-        $template = $element !== null ? (string)($element->getRoute()[1]['template'] ?? '') : '';
+        $template = $element !== null ? self::templateOf($element) : '';
         $cache = Craft::$app->getCache();
         $key = 'quick-seo:own-titles';
         $templates = $cache->get($key);
@@ -133,6 +133,17 @@ class CurrentPage extends Component
         if (!isset($templates[$template]) && count($templates) < 50) {
             $templates[$template] = Text::truncate(Text::plain($title), 100);
             $cache->set($key, $templates, 86400);
+        }
+    }
+
+    /**
+     * Forgets it, before the page is opened to see whether it's still so.
+     */
+    public function forgetOwnTitle(string $template): void
+    {
+        $templates = $this->ownTitles();
+        if (isset($templates[$template])) {
+            Craft::$app->getCache()->set('quick-seo:own-titles', array_diff_key($templates, [$template => true]), 86400);
         }
     }
 
@@ -146,6 +157,14 @@ class CurrentPage extends Component
         $templates = Craft::$app->getCache()->get('quick-seo:own-titles');
 
         return is_array($templates) ? $templates : [];
+    }
+
+    /**
+     * The template of an element's page. It can extend others.
+     */
+    public static function templateOf(ElementInterface $element): string
+    {
+        return (string)($element->getRoute()[1]['template'] ?? '');
     }
 
     private function overridden(PageSeo $page): PageSeo

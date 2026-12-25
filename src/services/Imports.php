@@ -233,6 +233,14 @@ class Imports extends Component
     }
 
     /**
+     * Whether an import of a kind, not only a check, has got to its end.
+     */
+    public function isDone(string $kind): bool
+    {
+        return $this->query()->where(['kind' => $kind, 'isDryRun' => false, 'state' => self::DONE])->exists();
+    }
+
+    /**
      * @param array<mixed> $data
      */
     private function add(string $kind, bool $isDryRun, bool $isReplacing, array $data, ?int $userId): ?int
@@ -250,7 +258,9 @@ class Imports extends Component
             'userId' => $userId,
         ]);
         $id = (int)(new Query())->from(Table::IMPORTS)->max('[[id]]');
-        $old = (new Query())->select(['id'])->from(Table::IMPORTS)->where(['kind' => $kind])->orderBy(['id' => SORT_DESC])->offset(self::KEPT)->limit(1000)->column();
+        // The last one that did something stays, however many checks came after it.
+        $done = (new Query())->from(Table::IMPORTS)->where(['kind' => $kind, 'isDryRun' => false, 'state' => self::DONE])->max('[[id]]');
+        $old = (new Query())->select(['id'])->from(Table::IMPORTS)->where(['kind' => $kind])->andWhere(['not', ['id' => (int)$done]])->orderBy(['id' => SORT_DESC])->offset(self::KEPT)->limit(1000)->column();
         if ($old !== []) {
             Db::delete(Table::IMPORTS, ['id' => $old]);
         }

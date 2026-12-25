@@ -284,6 +284,23 @@ it('follows the pages of a listing to see what they link to', function() {
         ->and($web->count('https://test.example.test/nowhere'))->toBe(0);
 });
 
+it('counts a page in the menu as one that many link to', function() {
+    foreach (range(1, 7) as $i) {
+        goodPage("Bicycle $i", "bicycle-$i");
+    }
+    indexAll();
+    $web = goodWeb();
+    foreach (range(1, 7) as $i) {
+        $web->pages["/bicycle-$i"]['around'] = '<nav>' . implode('', array_map(static fn(int $other): string => "<a href='/bicycle-$other'>$other</a>", range(1, 6))) . '</nav>';
+    }
+    audit();
+    $few = array_column(Plugin::getInstance()->getLinks()->fewest(SeedProject::siteId('default')) ?? [], 'to', 'uri');
+    // Each of the six is on every page, itself included. The seventh is only on the home page.
+    expect($few)->toHaveKey('bicycle-7')
+        ->and((int)$few['bicycle-7'])->toBe(1)
+        ->and(array_filter(array_keys($few), static fn(string $uri): bool => in_array($uri, array_map(static fn(int $i): string => "bicycle-$i", range(1, 6)), true)))->toBe([]);
+});
+
 it('can’t say which pages nobody links to before it saw them all', function() {
     goodPage('Saddles', 'saddles');
     indexAll();

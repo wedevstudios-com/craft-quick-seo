@@ -45,7 +45,7 @@
         {% include 'quick-seo/_import/_run.twig' with {id: kind, name: source.name, state: source.state} %}
       </quick-seo-import>
       {% if withTags[kind] is defined %}
-        {{ ui.note('warn', '{name} adds tags to your pages by itself. Switch it off once everything is here, or search engines find everything twice.'|t('quick-seo', {name: source.name})) }}
+        {{ ui.note('warn', '{name} adds tags to your pages by itself. Switch that off in its settings once everything is here, or search engines find everything twice. Keep it installed until its data is on your live site as well.'|t('quick-seo', {name: source.name})) }}
       {% endif %}
     </section>
     <hr>

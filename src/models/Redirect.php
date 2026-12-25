@@ -162,10 +162,16 @@ class Redirect extends Model
             return str_starts_with($lower, $start) ? [mb_substr($path, mb_strlen($start))] : null;
         }
         if ($matchType === self::REGEX) {
-            $subject = $query !== '' && str_contains($source, '\?') ? "$path?$query" : $path;
+            $search = $query !== '' && str_contains($source, '\?') ? "?$query" : '';
+            // An address is the same with and without a slash at the end, and a pattern can ask for one.
+            foreach ($path === '/' ? [$path] : [$path, "$path/"] as $subject) {
+                // False when the limit is reached: then it doesn't match.
+                if (@preg_match(self::expression($source), $subject . $search, $match) === 1) {
+                    return array_filter($match, is_int(...), ARRAY_FILTER_USE_KEY);
+                }
+            }
 
-            // False when the limit is reached: then it doesn't match.
-            return @preg_match(self::expression($source), $subject, $match) === 1 ? array_filter($match, is_int(...), ARRAY_FILTER_USE_KEY) : null;
+            return null;
         }
 
         return [];

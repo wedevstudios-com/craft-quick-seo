@@ -30,6 +30,8 @@ together. A site that has the adapter already needs neither.
 That's all it needs to work. Every public page now has a title, a description, a canonical URL, social tags and structured
 data, made from your content, and there's a sitemap at `/sitemap.xml` and a `/robots.txt`.
 
+A new Craft 6 site comes with a `robots.txt` in its web folder, which visitors get instead of Quick SEO's. Delete that file.
+
 **Is there SEOmatic, Retour or another SEO plugin on the site?** Read [Moving from SEOmatic or Retour](import.md) first. Two plugins
 that both add tags give search engines everything twice.
 
@@ -37,9 +39,9 @@ that both add tags give search engines everything twice.
 
 Open **SEO** and choose **Set up step by step**. It takes a few minutes, and each step can be skipped and come back to:
 
-1. **Other SEO plugins**, if you have any: take over what they've stored.
-2. **SEO field:** adds the field to the sections, category groups and product types you choose. Editors use it to write a
+1. **SEO field:** adds the field to the sections, category groups and product types you choose. Editors use it to write a
    page's title and description. Without the field, a page has what's in the defaults.
+2. **Other SEO plugins:** take over what they've stored. This step is only there when the site has one.
 3. **Whose site is this?** The name, logo and profiles that search engines show for your organization.
 4. **Titles:** how they end, such as “About us – Northwind”.
 5. **Check:** Quick SEO opens a page as a visitor would, and looks for its tags, the sitemap and robots.txt.

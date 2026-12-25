@@ -13,6 +13,7 @@ use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\HeadHtml;
 use wedevstudios\quickseo\helpers\Indexing;
 use wedevstudios\quickseo\helpers\PublicPages;
+use wedevstudios\quickseo\helpers\Text;
 use wedevstudios\quickseo\helpers\Urls;
 use wedevstudios\quickseo\models\PageSeo;
 use wedevstudios\quickseo\Plugin;
@@ -56,6 +57,7 @@ class Inspector extends Component
             $page = $plugin->getPages()->forElement($element, $place['page']);
             $result['page'] = Indexing::isAllowed() ? $page : $page->with(['noindex' => true, 'nofollow' => true]);
             $result['sources'] = $this->sources($element);
+            $plugin->getCurrentPage()->forgetOwnTitle(CurrentPage::templateOf($element));
         }
 
         try {
@@ -80,7 +82,7 @@ class Inspector extends Component
      * Where the main values of an element's page come from.
      *
      * @return array<string, string> `field`, `entryType`, `section` and so on (with `:site` for one site only),
-     * or `content`
+     * or `content`. A page that says something else gets it from its `template`.
      */
     public function sources(ElementInterface $element): array
     {
@@ -168,23 +170,35 @@ class Inspector extends Component
         $this->checkStructuredData($html, $result['element'], $issue);
 
         $page = $result['page'];
+        $changes = [];
         if ($page === null) {
             $issue('info', Craft::t('quick-seo', 'This page isn’t an element’s, so its title comes from its template and the rest from the site’s defaults.'));
 
             return $result;
         }
-        if ($titles !== [] && $titles[0] !== $page->title && count($titles) === 1) {
-            $issue('warning', Craft::t('quick-seo', 'The page shows another title than Quick SEO’s. Its template sets it, or a static cache still has an old copy.'));
+        // What a template says with craft.quickSeo.set() comes before the field and the defaults.
+        foreach ([['title', $titles], ['description', $descriptions]] as [$name, $found]) {
+            if (count($found) === 1 && $found[0] !== '' && Text::plain($found[0]) !== Text::plain((string)$page->$name)) {
+                $changes[$name] = $found[0];
+            }
+        }
+        if (isset($changes['title'])) {
+            $issue('info', Craft::t('quick-seo', 'The page has another title than its SEO field and the defaults say. Its template sets it, or a static cache still has an old copy.'));
         }
         if ($canonicals === []) {
             $issue('error', Craft::t('quick-seo', 'Quick SEO’s tags aren’t in the page. Turn on “Add the tags to every page by itself”, or print them in your template with craft.quickSeo.head().'));
+            $changes = [];
         } elseif ($page->canonical !== null && !Urls::same($canonicals[0], $page->canonical)) {
             $issue('warning', Craft::t('quick-seo', 'The page shows another canonical URL than Quick SEO’s.'));
+            $changes['canonical'] = $canonicals[0];
         }
-        $template = (string)($result['element']?->getRoute()[1]['template'] ?? '');
-        $own = Plugin::getInstance()->getCurrentPage()->ownTitles();
-        if (isset($own[$template])) {
-            $issue('info', Craft::t('quick-seo', 'The template “{template}” has a title of its own, which Quick SEO replaces. You can remove it.', ['template' => $template]));
+        if ($changes !== []) {
+            $result['page'] = $page->with($changes);
+            $result['sources'] = array_fill_keys(array_keys($changes), 'template') + $result['sources'];
+        }
+        $template = $result['element'] !== null ? CurrentPage::templateOf($result['element']) : '';
+        if (isset(Plugin::getInstance()->getCurrentPage()->ownTitles()[$template])) {
+            $issue('info', Craft::t('quick-seo', 'The template “{template}”, or one it extends, has a title of its own, which Quick SEO replaces. You can remove it.', ['template' => $template]));
         }
 
         return $result;

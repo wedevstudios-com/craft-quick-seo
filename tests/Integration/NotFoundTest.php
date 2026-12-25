@@ -153,6 +153,18 @@ it('forgets addresses that a redirect answers', function() {
         ->toBe(['/other ' . SeedProject::siteId('default'), '/old ' . SeedProject::siteId('qsDe')]);
 });
 
+it('forgets addresses that have a page now', function() {
+    foreach (['/brand-new', '/later', '/other'] as $path) {
+        miss($path);
+    }
+    miss('/brand-new', site: 'qsDe');
+    SeedProject::newEntry('qsPages', 'qsPage', 'Brand new', 'brand-new');
+    SeedProject::newEntry('qsPages', 'qsPage', 'Later', 'later', attributes: ['enabled' => false]);
+    indexAll();
+    expect(array_map(static fn(array $row): string => "$row[path] $row[siteId]", misses()))
+        ->toBe(['/later ' . SeedProject::siteId('default'), '/other ' . SeedProject::siteId('default')]);
+});
+
 it('lists, ignores and clears addresses', function() {
     foreach (['/a', '/b', '/c'] as $path) {
         miss($path);

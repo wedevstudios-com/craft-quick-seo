@@ -60,8 +60,8 @@ it('reads files from other plugins and spreadsheets', function(string $csv, arra
     'semicolons, a byte order mark and Windows line ends' => ["\xEF\xBB\xBFFrom;To;Status\r\n/a;/b;302\r\n", ['exact /a 302 /b all']],
     'an old encoding' => ["from\tto\n/caf\xE9\t/b\n", ['exact /café 301 /b all']],
     'Retour' => [
-        "\"Legacy URL Pattern\",\"Redirect To\",\"Match Type\",\"HTTP Status\",\"Site ID\",\"Priority\"\n/old,/new,exactmatch,301,,5\n^/x-(.*)$,/y/\$1,regexmatch,302,,5\n",
-        ['exact /old 301 /new all', 'regex ^/x-(.*)$ 302 /y/$1 all'],
+        "\"Legacy URL Pattern\",\"Redirect To\",\"Match Type\",\"HTTP Status\",\"Site ID\",\"Priority\"\n/old,/new,exactmatch,301,,5\n^/x-(.*)$,/y/\$1,regexmatch,302,,5\n^/blog/,/news/,regexmatch,301,,5\n",
+        ['exact /old 301 /new all', 'regex ^/x-(.*)$ 302 /y/$1 all', 'regex ^/blog/(.*)$ 301 /news/$1 all'],
     ],
 ]);
 

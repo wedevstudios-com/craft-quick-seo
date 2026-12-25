@@ -14,6 +14,7 @@ use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\helpers\Csv;
 use wedevstudios\quickseo\helpers\PublicPages;
 use wedevstudios\quickseo\helpers\Urls;
+use wedevstudios\quickseo\import\RetourPattern;
 use wedevstudios\quickseo\models\Redirect;
 use wedevstudios\quickseo\Plugin;
 
@@ -26,6 +27,9 @@ class RedirectFiles extends Component
     public const MAX_BYTES = 5 * 1024 * 1024;
 
     private const CHUNK = 500;
+
+    /** What Retour calls a pattern in its own files. */
+    private const RETOUR_PATTERN = 'regexmatch';
 
     /** What the columns of an import can be called, in lowercase and without anything but letters. */
     private const HEADINGS = [
@@ -297,11 +301,14 @@ class RedirectFiles extends Component
     {
         $isYes = static fn(string $text, bool $default): bool => $text === '' ? $default : in_array(mb_strtolower($text), ['1', 'yes', 'y', 'true', 'on', 'x'], true);
         $match = (string)preg_replace('/[^a-z]+/', '', mb_strtolower($cell('matchType')));
+        ['source' => $source, 'target' => $target] = $match === self::RETOUR_PATTERN
+            ? RetourPattern::convert($cell('source'), $cell('target'))
+            : ['source' => $cell('source'), 'target' => $cell('target')];
 
         return new Redirect([
             'siteId' => $site?->id,
-            'source' => $cell('source'),
-            'target' => $cell('target') !== '' ? $cell('target') : null,
+            'source' => $source,
+            'target' => $target !== '' ? $target : null,
             'statusCode' => preg_match('/\d{3}/', $cell('statusCode'), $number) ? (int)$number[0] : 301,
             'matchType' => match (true) {
                 str_starts_with($match, 'reg') => Redirect::REGEX,

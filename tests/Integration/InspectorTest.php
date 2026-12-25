@@ -1,9 +1,11 @@
 <?php
 
 use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Psr7\Response;
 use wedevstudios\quickseo\helpers\Compat;
 use wedevstudios\quickseo\Plugin;
+use wedevstudios\quickseo\tests\Support\SeedProject;
 use wedevstudios\quickseo\tests\Support\SeedSamples;
 
 function inspected(string $path, Response ...$responses): array
@@ -43,6 +45,35 @@ it('finds what a template does twice or wrong', function() {
         ->toContain('isn’t valid JSON')
         ->toContain('“FAQ”')
         ->not->toContain('How-to');
+});
+
+it('says when a page’s template has the last word', function() {
+    $html = str_replace('About us – Quick SEO Tests', 'About us (archive)', pageHtml('about'));
+    $result = inspected('/about', new Response(200, [], $html));
+
+    expect($result['issues'])->toHaveCount(1)
+        ->and($result['issues'][0]['level'])->toBe('info')
+        ->and($result['issues'][0]['message'])->toContain('another title')
+        ->and($result['page']->title)->toBe('About us (archive)')
+        ->and($result['sources'])->toMatchArray(['title' => 'template', 'canonical' => 'url']);
+});
+
+it('mentions a title in a template only as long as it’s there', function() {
+    $current = Plugin::getInstance()->getCurrentPage();
+    $template = $current::templateOf(SeedProject::element('about'));
+    Craft::$app->getCache()->set('quick-seo:own-titles', [$template => 'Old', 'other' => 'Too']);
+    expect(inspected('/about', new Response(200, [], pageHtml('about')))['issues'])->toBe([])
+        ->and($current->ownTitles())->toBe(['other' => 'Too']);
+
+    // Opening the page notes it again.
+    Compat::$httpHandler = static function() use ($template) {
+        Craft::$app->getCache()->set('quick-seo:own-titles', [$template => 'Old']);
+
+        return Create::promiseFor(new Response(200, [], pageHtml('about')));
+    };
+    $issues = Plugin::getInstance()->getInspector()->inspect('https://test.example.test/about')['issues'];
+    expect(array_column($issues, 'message'))->toHaveCount(1)
+        ->and($issues[0]['message'])->toContain($template)->toContain('or one it extends');
 });
 
 it('says which properties the structured data misses', function() {

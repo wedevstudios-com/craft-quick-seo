@@ -11,6 +11,7 @@ For each page, Quick SEO takes the first of these that has something:
 4. **The page's own content**: its title, and for the description a summary field or the start of its text
 
 So an empty field is never a missing tag. **SEO → Audit → Page inspector** shows any page's tags, and says where each came from.
+When a page's title or description isn't what its field and the defaults say, it names the template.
 
 ## The SEO field
 
@@ -29,7 +30,8 @@ In **Settings → Fields** you choose which tabs a field shows.
 ### The score
 
 It weighs what's known to help people find and read a page: a title that fits, a description, headings, enough text, links,
-alternative text, and how easily it reads. Focus keywords add checks about where they're used. Readability knows English,
+alternative text, and how easily it reads. It counts the words in all text fields of the page, also in a summary, and expects
+about 300. Focus keywords add checks about where they're used. Readability knows English,
 German, French, Spanish and Dutch; in other languages the checks that need it are left out. No score is sent to anybody, and
 Google doesn't use one.
 

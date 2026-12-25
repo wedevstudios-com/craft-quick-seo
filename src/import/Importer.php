@@ -3,6 +3,7 @@
 namespace wedevstudios\quickseo\import;
 
 use Craft;
+use wedevstudios\quickseo\helpers\Names;
 
 /**
  * Something to import from. Its work is cut into parts, and each part into steps that are short enough for a queue job.
@@ -69,7 +70,7 @@ abstract class Importer
     }
 
     /**
-     * Says so when only some of something's values are taken over, since it counts as one.
+     * Says which when only some of something's values are taken over, since it counts as one.
      *
      * @param array<string, string> $outcomes
      * @param bool $isCounted Whether the numbers say so when nothing is taken over
@@ -77,7 +78,7 @@ abstract class Importer
     protected function noteKept(string $part, array $outcomes, string $subject, bool $isCounted = true): void
     {
         if (in_array(Report::KEPT, $outcomes, true) && (!$isCounted || array_diff($outcomes, [Report::KEPT, Report::SAME]) !== [])) {
-            $this->report->note($part, Craft::t('quick-seo', 'Something else is set here for some of the values, and stays.'), $subject);
+            $this->report->note($part, Craft::t('quick-seo', 'Something else is set here for these values, and stays.'), $subject . ': ' . implode(', ', array_unique(array_map(static fn(string $name): string => Names::of(explode('.', $name)[0]), array_keys($outcomes, Report::KEPT, true)))));
         }
     }
 

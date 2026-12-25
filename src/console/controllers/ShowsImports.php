@@ -29,7 +29,7 @@ trait ShowsImports
         }
         $report = $run['report'];
         $parts = $imports->importer($kind)::parts();
-        $names = [Report::NEW => 'new', Report::REPLACED => $isDryRun ? 'to replace' : 'replaced', Report::KEPT => 'different here, kept', Report::SAME => 'the same already', Report::LEFT => $isDryRun ? 'can’t be imported' : 'not imported'];
+        $names = [Report::NEW => 'new', Report::REPLACED => $isDryRun ? 'to replace' : 'replaced', Report::KEPT => 'different here, kept', Report::SAME => 'the same already', Report::LEFT => 'left out'];
         foreach ($parts as $part => $label) {
             $counts = array_filter($report->counts($part));
             if ($counts !== []) {

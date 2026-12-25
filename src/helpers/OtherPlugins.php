@@ -39,12 +39,19 @@ final class OtherPlugins
     }
 
     /**
-     * Those that put tags into pages without being asked.
+     * Those that put tags into pages without being asked, unless that's switched off in their settings.
      *
      * @return array<string, string> Names by handle
      */
     public static function withTags(): array
     {
-        return array_filter(self::found(), static fn(string $handle): bool => self::KNOWN[$handle]['tags'], ARRAY_FILTER_USE_KEY);
+        return array_filter(self::found(), static fn(string $handle): bool => self::KNOWN[$handle]['tags'] && self::isSwitchedOn($handle), ARRAY_FILTER_USE_KEY);
+    }
+
+    private static function isSwitchedOn(string $handle): bool
+    {
+        $settings = $handle === 'seomatic' ? Craft::$app->getPlugins()->getPlugin($handle)?->getSettings() : null;
+
+        return $settings === null || (bool)(get_object_vars($settings)['renderEnabled'] ?? true);
     }
 }

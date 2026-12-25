@@ -9,6 +9,7 @@ use craft\models\Site;
 use DateTime;
 use DateTimeZone;
 use wedevstudios\quickseo\helpers\Addresses;
+use wedevstudios\quickseo\helpers\PublicPages;
 use wedevstudios\quickseo\helpers\Urls;
 use wedevstudios\quickseo\models\Redirect;
 use wedevstudios\quickseo\Plugin;
@@ -26,6 +27,12 @@ final class Retour extends Importer
 
     /** What Retour gives a redirect when nobody says anything. */
     private const PRIORITY = 5;
+
+    /** @var array{exact: array<string, true>, patterns: Redirect[]}|null The rules an import would add, by site and address */
+    private ?array $planned = null;
+
+    /** @var array<int, true> Patterns that may lead somewhere else than with Retour */
+    private array $unsure = [];
 
     public static function label(): string
     {
@@ -57,13 +64,7 @@ final class Retour extends Importer
 
     private function redirects(int $after): ?int
     {
-        $rows = (new Query())
-            ->select(['id', 'siteId', 'enabled', 'redirectSrcUrl', 'redirectSrcMatch', 'redirectMatchType', 'redirectDestUrl', 'redirectHttpCode', 'priority', 'hitCount', 'hitLastTime'])
-            ->from('{{%retour_static_redirects}}')
-            ->where(['>', 'id', $after])
-            ->orderBy(['id' => SORT_ASC])
-            ->limit(self::CHUNK)
-            ->all();
+        $rows = self::rules()->where(['>', 'id', $after])->limit(self::CHUNK)->all();
         $redirects = [];
         foreach ($rows as $row) {
             $redirect = $this->redirect($row);
@@ -72,6 +73,9 @@ final class Retour extends Importer
                 $this->report->note(self::REDIRECTS, $redirect, (string)$row['redirectSrcUrl']);
             } else {
                 $redirects[(int)$row['id']] = $redirect;
+                if (isset($this->unsure[(int)$row['id']])) {
+                    $this->report->note(self::REDIRECTS, Craft::t('quick-seo', 'This pattern may lead somewhere else than with Retour. Try it under “Test an address”.'), (string)$row['redirectSrcUrl']);
+                }
             }
         }
         $result = Plugin::getInstance()->getRedirectFiles()->take($redirects, $this->isReplacing, null, $this->isDryRun);
@@ -87,6 +91,17 @@ final class Retour extends Importer
         }
 
         return count($rows) === self::CHUNK ? (int)end($rows)['id'] : null;
+    }
+
+    /**
+     * @return Query<array-key, array<string, mixed>>
+     */
+    private static function rules(): Query
+    {
+        return (new Query())
+            ->select(['id', 'siteId', 'enabled', 'redirectSrcUrl', 'redirectSrcMatch', 'redirectMatchType', 'redirectDestUrl', 'redirectHttpCode', 'priority', 'hitCount', 'hitLastTime', 'associatedElementId'])
+            ->from('{{%retour_static_redirects}}')
+            ->orderBy(['id' => SORT_ASC]);
     }
 
     /**
@@ -107,6 +122,13 @@ final class Retour extends Importer
         $target = $this->target((string)$row['redirectDestUrl'], $isPattern, $siteId);
         ['siteId' => $siteId, 'source' => $source, 'target' => $target] = self::inSite($siteId, $source, $target);
         $status = (int)$row['redirectHttpCode'];
+        // One that leads to an element always leads to that one.
+        if ($isPattern && (int)$row['associatedElementId'] === 0 && !in_array($status, Redirect::GONE, true)) {
+            ['source' => $source, 'target' => $target, 'isSure' => $isSure] = RetourPattern::convert($source, $target);
+            if (!$isSure) {
+                $this->unsure[(int)$row['id']] = true;
+            }
+        }
 
         return new Redirect([
             'siteId' => $siteId,
@@ -208,8 +230,10 @@ final class Retour extends Importer
             $path = $typed['path'] ?? null;
             $isNew = null;
             $reason = null;
-            if ($row['handledByRetour'] || ($path !== null && Plugin::getInstance()->getRedirects()->resolve($site, $path) !== null)) {
+            if ($row['handledByRetour'] || ($path !== null && (Plugin::getInstance()->getRedirects()->resolve($site, $path) !== null || $this->isPlanned($site, $path)))) {
                 $reason = Craft::t('quick-seo', 'A redirect takes care of it.');
+            } elseif ($path !== null && PublicPages::find($path, $site) !== null) {
+                $reason = Craft::t('quick-seo', 'There’s a page now.');
             } elseif ($path !== null && isset($seen["$site->id " . Addresses::hash($path)])) {
                 $reason = Craft::t('quick-seo', 'It’s on the list twice.');
             } elseif ($room <= 0) {
@@ -232,6 +256,39 @@ final class Retour extends Importer
         }
 
         return count($rows) === self::CHUNK ? $offset + self::CHUNK : null;
+    }
+
+    /**
+     * Whether an import would add a rule for an address. By the time an import gets to the addresses it has, but a
+     * check adds nothing.
+     */
+    private function isPlanned(Site $site, string $path): bool
+    {
+        if (!$this->isDryRun) {
+            return false;
+        }
+        if ($this->planned === null) {
+            $this->planned = ['exact' => [], 'patterns' => []];
+            foreach (self::rules()->where(['enabled' => true])->each() as $row) {
+                $redirect = $this->redirect($row);
+                if (is_string($redirect)) {
+                    continue;
+                }
+                $redirect->tidy();
+                if ($redirect->hasErrors() || !$redirect->validate(null, false)) {
+                    continue;
+                }
+                if ($redirect->matchType === Redirect::EXACT) {
+                    $this->planned['exact']["$redirect->siteId " . $redirect->sourceHash()] = true;
+                } else {
+                    $this->planned['patterns'][] = $redirect;
+                }
+            }
+        }
+        $hash = Addresses::hash($path);
+
+        return isset($this->planned['exact']["$site->id $hash"]) || isset($this->planned['exact'][" $hash"])
+            || array_filter($this->planned['patterns'], static fn(Redirect $redirect): bool => ($redirect->siteId === null || $redirect->siteId === (int)$site->id) && $redirect->covers($path)) !== [];
     }
 
     private static function date(mixed $date): ?DateTime

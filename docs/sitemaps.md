@@ -21,7 +21,8 @@ A change shows at once. Files that didn't change are kept, so a sitemap with 100
 
 Under **Settings → robots.txt and other files** you can write your own rules for `robots.txt`, and the texts of `ads.txt` and
 `security.txt`. The line with the sitemap, the rules for [AI crawlers](ai-search.md) and the date until which `security.txt` is
-valid are added by themselves. Quick SEO warns about lines that crawlers wouldn't understand.
+valid are added by themselves. On a copy of the site that [isn't live](install.md#environments), `robots.txt` is another one without the
+sitemap. It keeps crawlers out, except for those of Google and Bing: they have to open a page to see that it's `noindex`. Quick SEO warns about lines that crawlers wouldn't understand.
 
 These files are for a whole host. Sites that share one, such as `example.com` and `example.com/de/`, share the files.
 

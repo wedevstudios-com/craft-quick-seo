@@ -307,6 +307,18 @@ class NotFound extends Component
     }
 
     /**
+     * Forgets addresses that have a page now.
+     *
+     * @param string[] $uris
+     */
+    public function forgetPages(int $siteId, array $uris): void
+    {
+        if ($uris !== []) {
+            Db::delete(Table::NOT_FOUND, ['siteId' => $siteId, 'pathHash' => array_map(static fn(string $uri): string => Addresses::hash(Addresses::ofUri($uri)), $uris)]);
+        }
+    }
+
+    /**
      * Deletes rows nobody asked for in a while.
      *
      * @return int How many

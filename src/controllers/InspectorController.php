@@ -41,6 +41,7 @@ class InspectorController extends BaseCpController
             'field' => Craft::t('quick-seo', 'SEO field'),
             'content' => Craft::t('quick-seo', 'The page’s content'),
             'url' => Craft::t('quick-seo', 'The page’s URL'),
+            'template' => Craft::t('quick-seo', 'Its template, or an old copy'),
             'builtIn' => Craft::t('quick-seo', 'Quick SEO’s default'),
         ];
         foreach ([

@@ -144,10 +144,19 @@ it('takes over what Retour has, after showing what would happen', function() {
 it('offers the data of other plugins while setting up', function() {
     $this->withoutTransaction();
     asUser([Permissions::MANAGE_SETTINGS, Permissions::IMPORT_DATA], function(string $name) {
-        expect(screenText($name, 'quick-seo/setup'))->not->toContain('quick-seo/settings/import');
+        expect(screenText($name, 'quick-seo/setup'))->not->toContain('quick-seo/setup/plugins');
         OtherPluginData::retour();
         try {
-            expect(screenText($name, 'quick-seo/setup'))->toContain('quick-seo/settings/import')->toContain('Retour');
+            expect(screenText($name, 'quick-seo/setup'))->toContain('quick-seo/setup/plugins')
+                ->and(screenText($name, 'quick-seo/setup/plugins'))->toContain('quick-seo/settings/import')->toContain('Retour')->not->toContain('has been imported');
+
+            // Once it's done the step says so, however many checks come after it.
+            $imports = Plugin::getInstance()->getImports();
+            $imports->run('retour', false);
+            foreach (range(1, 8) as $_) {
+                $imports->run('retour', true);
+            }
+            expect(screenText($name, 'quick-seo/setup/plugins'))->toContain('has been imported: Retour')->not->toContain('can take over the data');
         } finally {
             forgetImports();
         }

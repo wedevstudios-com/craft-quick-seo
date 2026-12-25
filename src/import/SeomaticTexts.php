@@ -38,7 +38,7 @@ final class SeomaticTexts
         'ItemList' => 'CollectionPage',
     ];
 
-    /** @var string[] What can't be brought over, for people */
+    /** @var array<string, string> What can't be brought over, for people, with the code it's about */
     public array $problems = [];
 
     /**
@@ -78,14 +78,20 @@ final class SeomaticTexts
         }
         $converted = TwigTexts::convert($text, $this->isField);
         if ($converted === null) {
-            $this->problems[] = match ($name) {
-                'seoTitle' => Craft::t('quick-seo', 'The title is made by Twig code. Write it again with placeholders.'),
-                'seoDescription' => Craft::t('quick-seo', 'The description is made by Twig code. Write it again with placeholders.'),
-                default => Craft::t('quick-seo', 'The title or description for social media is made by Twig code. Write it again with placeholders.'),
-            };
+            $this->addProblem(match ($name) {
+                'seoTitle' => Craft::t('quick-seo', 'The title is made by Twig code. Write it again with placeholders, or in your template.'),
+                'seoDescription' => Craft::t('quick-seo', 'The description is made by Twig code. Write it again with placeholders, or in your template.'),
+                default => Craft::t('quick-seo', 'The title or description for social media is made by Twig code. Write it again with placeholders, or in your template.'),
+            }, $text);
         }
 
         return $converted !== '' ? $converted : null;
+    }
+
+    public function addProblem(string $message, string $code = ''): void
+    {
+        $codes = array_filter([$this->problems[$message] ?? '', $code], static fn(string $text): bool => $text !== '');
+        $this->problems[$message] = implode(' ', count($codes) === 2 && str_contains($codes[0], $codes[1]) ? [$codes[0]] : $codes);
     }
 
     /**
@@ -106,21 +112,31 @@ final class SeomaticTexts
     }
 
     /**
-     * The title and description for social media. SEOmatic has them twice, for Open Graph and for X.
+     * The title for social media, if it isn't the one for search. SEOmatic has it twice, for Open Graph and for X.
+     */
+    public function ownSocialTitle(): ?string
+    {
+        return $this->text('ogTitle') ?? $this->text('twitterTitle');
+    }
+
+    /**
+     * The title and description for social media. SEOmatic takes the title for search when there's no other, but has
+     * the site's name in it only when that's chosen for social media too.
      *
+     * @param string $position Where the site's name goes in social titles
+     * @param string|null $otherwise The social title there would be without one; null when that isn't known
      * @return array{socialTitle?: string, socialDescription?: string}
      */
-    public function social(string $position): array
+    public function social(string $position, ?string $otherwise): array
     {
-        $values = [];
-        foreach (['socialTitle' => 'Title', 'socialDescription' => 'Description'] as $key => $name) {
-            $text = $this->text("og$name") ?? $this->text("twitter$name");
-            if ($text !== null && $text !== $this->text("seo$name")) {
-                $values[$key] = $name === 'Title' ? self::withSiteName($text, $position) : $text;
-            }
-        }
+        $title = $this->ownSocialTitle() ?? $this->text('seoTitle');
+        $title = $title !== null ? self::withSiteName($title, $position) : null;
+        $description = $this->text('ogDescription') ?? $this->text('twitterDescription');
 
-        return $values;
+        return array_filter([
+            'socialTitle' => $title !== $otherwise ? $title : null,
+            'socialDescription' => $description !== $this->text('seoDescription') ? $description : null,
+        ], is_string(...));
     }
 
     /**
@@ -139,7 +155,7 @@ final class SeomaticTexts
                 return (int)$id;
             }
             if ($source === 'fromUrl') {
-                $this->problems[] = Craft::t('quick-seo', 'The social image is a URL. Quick SEO takes images from Craft’s assets.');
+                $this->addProblem(Craft::t('quick-seo', 'The social image is a URL. Quick SEO takes images from Craft’s assets.'));
 
                 return null;
             }
@@ -181,7 +197,7 @@ final class SeomaticTexts
                 return $type;
             }
         }
-        $this->problems[] = Craft::t('quick-seo', 'Quick SEO has no structured data of the type “{type}”.', ['type' => $names[0]]);
+        $this->addProblem(Craft::t('quick-seo', 'Quick SEO has no structured data of the type “{type}”.', ['type' => $names[0]]));
 
         return null;
     }

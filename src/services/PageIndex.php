@@ -291,7 +291,7 @@ class PageIndex extends Component
         }
         $urls = $places = [];
         foreach (array_chunk($ids, self::CHUNK) as $chunk) {
-            $before = [];
+            $before = $opened = [];
             foreach ((new Query())->from(Table::PAGES)->where(['elementId' => $chunk])->all() as $row) {
                 $before["{$row['elementId']}:{$row['siteId']}"] = self::stored($row);
             }
@@ -311,8 +311,14 @@ class PageIndex extends Component
                         $places["$element->siteId $row[source]"] = [(int)$element->siteId, $row['source']];
                     }
                     array_push($urls, ...self::changedUrls((int)$element->siteId, $old, $new));
+                    if (($old['uri'] ?? null) !== $new['uri'] && PublicPages::isPublic($element)) {
+                        $opened[(int)$element->siteId][] = $new['uri'];
+                    }
                 }
                 Plugin::getInstance()->getLinks()->index($element, $report->links);
+            }
+            foreach ($opened as $siteId => $uris) {
+                Plugin::getInstance()->getNotFound()->forgetPages($siteId, $uris);
             }
             // What's left has no page any more.
             foreach ($before as $key => $old) {

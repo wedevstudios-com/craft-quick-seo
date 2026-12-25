@@ -6,6 +6,7 @@ use Craft;
 use craft\base\Component;
 use craft\base\Element;
 use craft\db\Query;
+use craft\helpers\DateTimeHelper;
 use craft\helpers\Db;
 use craft\helpers\Json;
 use craft\helpers\UrlHelper;
@@ -54,8 +55,17 @@ class Overview extends Component
             }
         }
         $this->addAlerts($site, $check, $add);
-        foreach (OtherPlugins::withTags() as $name) {
-            $add('warn', Craft::t('quick-seo', '{plugin} adds tags to your pages too', ['plugin' => $name]), Craft::t('quick-seo', 'Search engines then find everything twice. Switch one of them off.'));
+        foreach (OtherPlugins::withTags() as $handle => $name) {
+            $canImport = Permissions::can(Permissions::IMPORT_DATA) && isset(Plugin::getInstance()->getImports()->plugins()[$handle]);
+            $add(
+                'warn',
+                Craft::t('quick-seo', '{plugin} adds tags to your pages too', ['plugin' => $name]),
+                $canImport
+                    ? Craft::t('quick-seo', 'Search engines then find everything twice. Import its data, then switch its tags off in its settings.')
+                    : Craft::t('quick-seo', 'Search engines then find everything twice. Switch its tags off in its settings.'),
+                $canImport ? Craft::t('quick-seo', 'Go to the import') : null,
+                $canImport ? UrlHelper::cpUrl('quick-seo/settings/import') : null,
+            );
         }
         if ($counts['no-description'] > 0) {
             $add(
@@ -104,7 +114,7 @@ class Overview extends Component
     /**
      * What the last audit and the alerts say that matters most.
      *
-     * @param array{date: string, url: string, error: ?string, robots: ?string, sitemap: ?string}|null $check
+     * @param array{date: DateTime, url: string, error: ?string, robots: ?string, sitemap: ?string}|null $check
      * @param callable(string, string, string, ?string, ?string): void $add
      */
     private function addAlerts(Site $site, ?array $check, callable $add): void
@@ -262,14 +272,14 @@ class Overview extends Component
     /**
      * The last check of a site's head; null before the first.
      *
-     * @return array{date: string, url: string, error: ?string, robots: ?string, sitemap: ?string}|null
+     * @return array{date: DateTime, url: string, error: ?string, robots: ?string, sitemap: ?string}|null
      */
     public function headCheck(int $siteId): ?array
     {
         $check = (new Query())->select(['headCheck'])->from(Table::SITES)->where(['siteId' => $siteId])->scalar();
         $check = $check ? Json::decodeIfJson((string)$check) : null;
 
-        return is_array($check) ? ['date' => (string)$check['date'], 'url' => (string)$check['url'], 'error' => $check['error'] ?? null, 'robots' => $check['robots'] ?? null, 'sitemap' => $check['sitemap'] ?? null] : null;
+        return is_array($check) ? ['date' => DateTimeHelper::toDateTime((string)$check['date']) ?: new DateTime(), 'url' => (string)$check['url'], 'error' => $check['error'] ?? null, 'robots' => $check['robots'] ?? null, 'sitemap' => $check['sitemap'] ?? null] : null;
     }
 
     /**

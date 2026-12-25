@@ -38,7 +38,7 @@ class Links extends Component
     public const BROKEN = 'broken';
     public const UNSURE = 'unsure';
 
-    /** A link that's on every page is noted for this many of them. */
+    /** From this many pages on, a page has enough links. One that's on every page is noted for one more, itself. */
     private const SOURCES = 5;
 
     private const MAX_LINKS = 1000;
@@ -99,7 +99,7 @@ class Links extends Component
             'auditId' => $auditId,
         ], ['id' => $ids])->execute();
         $inContent = $elementId !== null ? array_map(intval(...), (new Query())->select(['addressId'])->from(Table::LINKS)->where($source + ['inContent' => true])->column()) : [];
-        $new = (new Query())->select(['id'])->from(Table::ADDRESSES)->where(['id' => array_diff($ids, $inContent)])->andWhere(['<=', 'pages', self::SOURCES])->column();
+        $new = (new Query())->select(['id'])->from(Table::ADDRESSES)->where(['id' => array_diff($ids, $inContent)])->andWhere(['<=', 'pages', self::SOURCES + 1])->column();
         $this->insert(array_map(static fn(mixed $id): array => [$siteId, $elementId, $fromId, (int)$id, false, $auditId], $new));
     }
 

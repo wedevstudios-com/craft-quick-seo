@@ -9,7 +9,7 @@
   of what Google requires.
 - Content analysis with up to five focus keywords, readability in English, German, French, Spanish and Dutch, and a score for each page.
 - A table of all pages to compare and change titles and descriptions, with CSV import and export.
-- Sitemaps with images, languages and Google News, for sites with 100,000 pages and more.
+- Sitemaps with images, languages and Google News, for sites with 100,000 pages.
 - robots.txt, ads.txt and security.txt for each site, and IndexNow.
 - Redirects made by themselves when pages move or are deleted, redirects by hand with prefixes and patterns, and a list of missing addresses.
 - Search Console through your own Google project: clicks, searches, countries, devices, AI features and Google's index.
@@ -20,6 +20,6 @@
 - Tools for AI assistants through Craft's MCP server.
 - GraphQL, JSON for headless sites, events, and console commands.
 - Imports from SEOmatic and Retour, with a check first.
-- Craft Commerce products, Blitz, and Craft Cloud.
+- Craft Commerce products, clearing Blitz's cache, and redirects for Craft Cloud's gateway.
 - An activity log, fourteen permissions, and commands for requests about personal data.
 - Translations into German, French, Spanish and Dutch, and right-to-left layouts.

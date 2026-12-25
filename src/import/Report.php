@@ -23,11 +23,12 @@ final class Report
 
     private const MAX_NOTES = 100;
     private const MAX_SUBJECTS = 20;
+    private const MAX_CODE = 300;
 
     /** @var array<string, array<string, int>> By part and outcome */
     private array $counts = [];
 
-    /** @var array<string, array{part: string, message: string, count: int, subjects: string[]}> */
+    /** @var array<string, array{part: string, message: string, count: int, subjects: string[], isCode?: bool}> */
     private array $notes = [];
 
     /** @var array<string, int> How many outcomes a part will have, where that's known */
@@ -53,8 +54,9 @@ final class Report
 
     /**
      * @param string $subject What it's about, such as a page's title
+     * @param string $code The code it's about, to show next to that
      */
-    public function note(string $part, string $message, string $subject = ''): void
+    public function note(string $part, string $message, string $subject = '', string $code = ''): void
     {
         $key = "$part $message";
         if (!isset($this->notes[$key]) && count($this->notes) >= self::MAX_NOTES) {
@@ -62,8 +64,13 @@ final class Report
         }
         $this->notes[$key] ??= ['part' => $part, 'message' => $message, 'count' => 0, 'subjects' => []];
         $this->notes[$key]['count']++;
+        $subject = mb_strimwidth($subject, 0, 120, '…');
+        if ($code !== '') {
+            $subject .= ': ' . mb_strimwidth((string)preg_replace('/\s+/', ' ', $code), 0, self::MAX_CODE, '…');
+            $this->notes[$key]['isCode'] = true;
+        }
         if ($subject !== '' && count($this->notes[$key]['subjects']) < self::MAX_SUBJECTS && !in_array($subject, $this->notes[$key]['subjects'], true)) {
-            $this->notes[$key]['subjects'][] = mb_strimwidth($subject, 0, 120, '…');
+            $this->notes[$key]['subjects'][] = $subject;
         }
     }
 
@@ -121,7 +128,7 @@ final class Report
     }
 
     /**
-     * @return array<int, array{part: string, message: string, count: int, subjects: string[]}>
+     * @return array<int, array{part: string, message: string, count: int, subjects: string[], isCode?: bool}>
      */
     public function notes(): array
     {
@@ -129,7 +136,7 @@ final class Report
     }
 
     /**
-     * @return array{counts: array<string, array<string, int>>, expected: array<string, int>, notes: array<int, array{part: string, message: string, count: int, subjects: string[]}>}
+     * @return array{counts: array<string, array<string, int>>, expected: array<string, int>, notes: array<int, array{part: string, message: string, count: int, subjects: string[], isCode?: bool}>}
      */
     public function toArray(): array
     {

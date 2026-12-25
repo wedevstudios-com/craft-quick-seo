@@ -24,7 +24,7 @@ the Craft control panel. It works as soon as it's installed: every page gets its
 
 **Finding your site**
 
-- Sitemaps with images, languages and Google News, for 100,000 pages and more. robots.txt, ads.txt and security.txt for each site.
+- Sitemaps with images, languages and Google News, for sites with 100,000 pages. robots.txt, ads.txt and security.txt for each site.
 - IndexNow tells Bing and others about changes right away.
 - Search Console: clicks, searches and Google's index in the control panel, through your own Google project. No third party in between.
 
@@ -50,7 +50,7 @@ the Craft control panel. It works as soon as it's installed: every page gets its
 
 - Everything in GraphQL and as JSON for headless sites. Events, console commands and settings for each environment.
 - Imports SEOmatic's and Retour's data, with a check first that shows what will change.
-- Works with Craft Commerce, Blitz and Craft Cloud. A cached page needs no database query, also with 50 sites.
+- Works with Craft Commerce and Blitz, and is made for Craft Cloud too. A cached page needs no database query, also with 50 sites.
 - Fourteen permissions, an activity log, and nothing stored about visitors.
 - In English, German, French, Spanish and Dutch, with right-to-left layouts.
 

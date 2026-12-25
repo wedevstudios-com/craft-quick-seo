@@ -126,7 +126,7 @@ final class Kinds
             'blocked' => [Craft::t('quick-seo', 'robots.txt closes off pages'), Craft::t('quick-seo', 'They’re open to search, but Google may not read them.')],
             'no-title' => [Craft::t('quick-seo', 'Pages have no title'), Craft::t('quick-seo', 'Search results need one.')],
             'no-tags' => [Craft::t('quick-seo', 'Quick SEO’s tags are missing'), Craft::t('quick-seo', 'What you enter doesn’t reach these pages. Turn on “Add the tags to every page by itself”, or print them in your template.')],
-            'double-tags' => [Craft::t('quick-seo', 'Pages have tags twice'), Craft::t('quick-seo', 'Search engines may take the wrong one. Remove those in your template.')],
+            'double-tags' => [Craft::t('quick-seo', 'Pages have tags twice'), Craft::t('quick-seo', 'Search engines may take the wrong one. Remove those in your template, or switch off the other plugin that adds them.')],
             'other-canonical' => [Craft::t('quick-seo', 'Pages show another canonical URL'), Craft::t('quick-seo', 'A template sets its own, so search engines may list the wrong address.')],
             'lost-canonical' => [Craft::t('quick-seo', 'Pages say they’re copies of one that can’t be found'), Craft::t('quick-seo', 'Their canonical URL leads to a page that’s missing, hidden from search or a copy itself.')],
             'schema' => [Craft::t('quick-seo', 'Structured data is incomplete'), Craft::t('quick-seo', 'Google can’t show these pages in a special way.')],

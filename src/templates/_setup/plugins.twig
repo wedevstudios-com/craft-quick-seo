@@ -8,10 +8,14 @@
     </ul>
   {% endif %}
   {% if importable %}
-    <p>{{ 'Quick SEO can take over the data of these plugins: {plugins}. You see what would happen before anything changes.'|t('quick-seo', {plugins: importable|join(', ')}) }}</p>
+    <p>{{ 'Quick SEO can take over the data of these plugins: {plugins}. You see what would happen before anything changes. Do it before the next steps: what’s set there stays as it is.'|t('quick-seo', {plugins: importable|join(', ')}) }}</p>
     <p><a class="btn" href="{{ cpUrl('quick-seo/settings/import') }}">{{ 'Go to the import'|t('quick-seo') }}</a></p>
   {% endif %}
+  {% if imported %}
+    {{ ui.note('good', 'The data of these plugins has been imported: {plugins}.'|t('quick-seo', {plugins: imported|join(', ')})) }}
+    {% if not importable %}<p><a class="btn" href="{{ cpUrl('quick-seo/settings/import') }}">{{ 'Go to the import'|t('quick-seo') }}</a></p>{% endif %}
+  {% endif %}
   {% if withTags %}
-    {{ ui.note('warn', 'Your pages get tags from {plugins} too. Until that’s switched off, search engines find everything twice.'|t('quick-seo', {plugins: withTags|join(', ')})) }}
+    {{ ui.note('warn', 'Your pages get tags from {plugins} too. Until you switch that off in its settings, search engines find everything twice. Keep it installed until its data is on your live site as well.'|t('quick-seo', {plugins: withTags|join(', ')})) }}
   {% endif %}
 {% endblock %}

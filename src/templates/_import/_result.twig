@@ -8,7 +8,7 @@
   replaced: 'To replace'|t('quick-seo'),
   kept: 'Different here, stays'|t('quick-seo'),
   same: 'The same already'|t('quick-seo'),
-  left: 'Can’t be used'|t('quick-seo'),
+  left: 'Left out'|t('quick-seo'),
 } : {
   new: 'New'|t('quick-seo'),
   replaced: 'Replaced'|t('quick-seo'),
@@ -65,7 +65,9 @@
         {{ note.message }}
         {% if note.subjects %}
           <span class="light qs-break">
-            {{- parts|length > 1 ? parts[note.part] ~ ': ' }}{{ note.subjects|join(', ') }}
+            {{- parts|length > 1 ? parts[note.part] ~ ': ' }}
+            {%- if note.isCode ?? false %}{% for subject in note.subjects %}<br>{{ subject }}{% endfor %}
+            {%- else %}{{ note.subjects|join(', ') }}{% endif %}
             {%- if note.count > note.subjects|length %} {{ 'and {number, number} more'|t('quick-seo', {number: note.count - note.subjects|length}) }}{% endif -%}
           </span>
         {% endif %}

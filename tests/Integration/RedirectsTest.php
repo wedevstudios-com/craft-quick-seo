@@ -98,6 +98,18 @@ it('matches prefixes, and carries over the rest', function() {
         ->and(answerFor('/promo'))->toBeNull();
 });
 
+it('takes an address with and without a slash at the end for the same in patterns too', function() {
+    savedRule('^/blog/(.*)$', '/news/$1', ['matchType' => 'regex']);
+    savedRule('^/shop/$', '/products', ['matchType' => 'regex']);
+    savedRule('^/tag/(\w+)/\?page=(\d)$', '/topics/$1?p=$2', ['matchType' => 'regex']);
+    expect(answerFor('/blog/'))->toBe([301, 'https://test.example.test/news'])
+        ->and(answerFor('/blog'))->toBe([301, 'https://test.example.test/news'])
+        ->and(answerFor('/blog/spring/'))->toBe([301, 'https://test.example.test/news/spring'])
+        ->and(answerFor('/shop'))->toBe([301, 'https://test.example.test/products'])
+        ->and(answerFor('/shop/bells'))->toBeNull()
+        ->and(answerFor('/tag/bells/', 'page=2'))->toBe([301, 'https://test.example.test/topics/bells?p=2']);
+});
+
 it('matches patterns, and puts their groups into the target', function() {
     savedRule('^/(\d{4})/(\d{2})/(.+)$', '/news/$3?year=$1', ['matchType' => 'regex']);
     savedRule('^/index\.php\?page=(\w+)$', '/$1', ['matchType' => 'regex']);

@@ -1,12 +1,16 @@
 <?php
 
 use craft\db\Query;
+use craft\helpers\Db;
+use craft\helpers\Json;
+use craft\helpers\StringHelper;
 use wedevstudios\quickseo\db\Table;
 use wedevstudios\quickseo\fields\SeoField;
 use wedevstudios\quickseo\helpers\StoredSettings;
 use wedevstudios\quickseo\import\Report;
 use wedevstudios\quickseo\import\Retour;
 use wedevstudios\quickseo\import\Seomatic;
+use wedevstudios\quickseo\import\SeomaticTexts;
 use wedevstudios\quickseo\import\TwigTexts;
 use wedevstudios\quickseo\models\Redirect;
 use wedevstudios\quickseo\Plugin;
@@ -29,12 +33,14 @@ function outcomes(Report $report, string $part): array
     return array_filter($report->counts($part));
 }
 
-/** What a note says about something. */
+/** What a note says about something, with what it says it's about. */
 function noteOn(Report $report, string $subject): ?string
 {
     foreach ($report->notes() as $note) {
-        if (in_array($subject, $note['subjects'], true)) {
-            return $note['message'];
+        foreach ($note['subjects'] as $about) {
+            if ($about === $subject || str_starts_with($about, "$subject: ")) {
+                return "$note[message] $about";
+            }
         }
     }
 
@@ -84,13 +90,15 @@ it('brings Retour’s redirects over, with counts that match', function() {
         ->and($rule('/Old-Team')->statusCode)->toBe(302)
         ->and($rule('/closed'))->toMatchArray(['statusCode' => 410, 'target' => null])
         ->and($rule('/off')->enabled)->toBeFalse()
-        ->and($rule('/blog/(.*)'))->toMatchArray(['matchType' => 'regex', 'target' => '/news/$1', 'priority' => 0])
+        // Retour keeps what's before the part that a pattern matches.
+        ->and($rule('^(.*?)/blog/(.*)'))->toMatchArray(['matchType' => 'regex', 'target' => '/$1/news/$2', 'priority' => 0])
         ->and($rule('/campaign?ref=1'))->toMatchArray(['siteId' => SeedProject::siteId('default'), 'target' => '/news']);
 
     // They work, whichever way Retour wrote them.
     $site = Craft::$app->getSites()->getPrimarySite();
     $leads = static fn(string $path, string $query = ''): ?string => Plugin::getInstance()->getRedirects()->resolve($site, $path, $query)['url'] ?? null;
-    expect($leads('/blog/a-ride'))->toEndWith('/news/a-ride')
+    expect($leads('/blog/a-ride'))->toBe('https://test.example.test/news/a-ride')
+        ->and($leads('/shop-2/blog/a-ride'))->toBe('https://test.example.test/shop-2/news/a-ride')
         ->and($leads('/shop/12/'))->toBe('https://shop.example.test/item/12')
         ->and($leads('/café'))->toEndWith('/about')
         ->and($leads('/campaign', 'ref=1'))->toEndWith('/news');
@@ -110,6 +118,48 @@ it('brings Retour’s missing addresses over, without who asked for them', funct
         ['/weg', 1, SeedProject::siteId('qsDe')],
     ]);
 });
+
+it('knows in a check which missing addresses a redirect will take care of', function() {
+    OtherPluginData::retour();
+    $row = array_diff_key((new Query())->from('{{%retour_stats}}')->where(['redirectSrcUrl' => '/missing-page'])->one(), ['id' => true]);
+    foreach (['exactmatch' => ['/no-page', '/no-page'], 'regexmatch' => ['^/none/(.*)$', '/none/at-all']] as $kind => [$source, $address]) {
+        $rule = array_diff_key((new Query())->from('{{%retour_static_redirects}}')->where(['enabled' => true, 'redirectHttpCode' => 301])->one(), ['id' => true]);
+        Db::insert('{{%retour_static_redirects}}', ['siteId' => null, 'redirectMatchType' => $kind, 'redirectSrcMatch' => 'pathonly', 'redirectSrcUrl' => $source, 'redirectSrcUrlParsed' => $source, 'redirectDestUrl' => '/about', 'uid' => StringHelper::UUID()] + $rule);
+        Db::insert('{{%retour_stats}}', ['redirectSrcUrl' => $address, 'handledByRetour' => false, 'uid' => StringHelper::UUID()] + $row);
+    }
+    $dry = import('retour', isDryRun: true);
+    expect(outcomes($dry, Retour::MISSING))->toBe(['new' => 3, 'left' => 4])
+        ->and(noteOn($dry, '/none/at-all'))->toContain('redirect takes care')
+        ->and(import('retour')->toArray())->toBe($dry->toArray());
+});
+
+it('leaves out missing addresses that have a page now', function() {
+    OtherPluginData::retour();
+    Db::update('{{%retour_stats}}', ['redirectSrcUrl' => '/about'], ['redirectSrcUrl' => '/missing-page'], [], false);
+    $dry = import('retour', isDryRun: true);
+    expect(noteOn($dry, '/about'))->toContain('a page now')
+        ->and(outcomes($dry, Retour::MISSING))->toBe(['new' => 2, 'left' => 3])
+        ->and(import('retour')->toArray())->toBe($dry->toArray());
+});
+
+it('says which patterns may lead somewhere else than with Retour', function(string $source, string $target, int $elementId, bool $isSure, string $written) {
+    OtherPluginData::retour();
+    Craft::$app->getDb()->createCommand()->delete('{{%retour_static_redirects}}')->execute();
+    $now = '2026-05-01 10:00:00';
+    OtherPluginData::insert('retour_static_redirects', [
+        'associatedElementId' => $elementId, 'enabled' => true, 'redirectMatchType' => 'regexmatch', 'redirectSrcUrl' => $source, 'redirectSrcUrlParsed' => $source,
+        'redirectDestUrl' => $target, 'dateCreated' => $now, 'dateUpdated' => $now, 'uid' => StringHelper::UUID(),
+    ]);
+    $report = import('retour');
+    $rule = (new Query())->select(['source', 'target'])->from(Table::REDIRECTS)->where(['origin' => 'import'])->orderBy(['id' => SORT_DESC])->one();
+    expect(outcomes($report, Retour::REDIRECTS))->toBe(['new' => 1])
+        ->and("$rule[source] → $rule[target]")->toBe($written)
+        ->and(str_contains((string)json_encode($report->toArray(), JSON_UNESCAPED_SLASHES), 'may lead somewhere else'))->toBe(!$isSure);
+})->with([
+    'one it can rewrite' => ['^/journal/', '/news/', 0, true, '^/journal/(.*)$ → /news/$1'],
+    'one it can’t' => ['/(\w+)/\1/', '/$1/', 0, false, '/(\w+)/\1/ → /$1/'],
+    'one that leads to an element' => ['^/journal/', '/news', 12, true, '^/journal/ → /news'],
+]);
 
 it('takes an address from an environment variable, but no secret', function(string $value, array $outcome) {
     OtherPluginData::retour();
@@ -212,16 +262,16 @@ it('brings over what applies to each kind of pages', function() {
     expect($report->total(Seomatic::DEFAULTS))->toBe(count($found));
 
     expect(Plugin::getInstance()->getDefaults()->get('site'))->toEqual(['title' => '{site.name} {separator} {title}', 'separator' => '|', 'xCard' => 'summary'])
-        ->and(seoDefaults('qsHome', 'default'))->toEqual(['title' => '{site.name} {separator} Bicycles in the old town', 'description' => 'City bikes, repairs and rentals.'])
-        ->and(seoDefaults('qsPages', 'default'))->toEqual(['title' => '{title} | {section.name}', 'description' => '{field:qsBody}', 'socialImage' => 'field:qsImage'])
+        ->and(seoDefaults('qsHome', 'default'))->toEqual(['title' => '{site.name} {separator} Bicycles in the old town', 'description' => 'City bikes, repairs and rentals.', 'socialTitle' => 'Bicycles in the old town'])
+        ->and(seoDefaults('qsPages', 'default'))->toEqual(['title' => '{title} | {section.name}', 'description' => '{field:qsBody}', 'socialImage' => 'field:qsImage', 'socialTitle' => '{title} | {section.name}'])
         ->and(seoDefaults('qsNews', 'default'))->toEqual(['description' => '{field:qsSummary}', 'socialImage' => 'field:qsImage', 'news' => true, 'schemaType' => 'NewsArticle'])
-        ->and(seoDefaults('qsNews', 'qsDe'))->toEqual(['xCard' => 'summary_large_image', 'title' => '{site.name} {separator} Aktuell: {title}', 'description' => '{field:qsSummary}'])
+        ->and(seoDefaults('qsNews', 'qsDe'))->toEqual(['xCard' => 'summary_large_image', 'title' => '{site.name} {separator} Aktuell: {title}', 'description' => '{field:qsSummary}', 'socialTitle' => 'Aktuell: {title}'])
         ->and(seoDefaults('qsSamples', 'default'))->toEqual(['description' => 'An example of {type.name}.', 'noindex' => true, 'nofollow' => true, 'sitemap' => false])
         // SEOmatic's sections have a card of their own, which isn't the site's. What's the same in all sites is saved once.
         ->and(seoDefaults('qsNewsIndex'))->toBe(['xCard' => 'summary_large_image'])
         ->and(seoDefaults('qsNewsIndex', 'default'))->toBe([]);
     $site = Craft::$app->getSites()->getPrimarySite()->getName();
-    expect(noteOn($report, "Samples – $site"))->toContain('Twig code')
+    expect(noteOn($report, "Samples – $site"))->toContain('Twig code')->toContain('{%')
         // A single has one page, so its image can go there.
         ->and(seoOf('home'))->toBe(['socialImage' => (int)SeedProject::element('wideImage')->id]);
 });
@@ -247,9 +297,9 @@ it('brings over what editors have said about pages', function() {
             'socialImage' => (int)SeedProject::element('wideImage')->id,
         ])
         // Editors don't see where the site's name goes, so SEOmatic ignores that one says something else.
-        ->and(seoOf('about', 'qsDe'))->toBe(['title' => '{site.name} {separator} Wer wir sind'])
+        ->and(seoOf('about', 'qsDe'))->toBe(['title' => '{site.name} {separator} Wer wir sind', 'socialTitle' => 'Wer wir sind'])
         ->and(seoOf('team'))->toBe(['noindex' => true, 'canonical' => '/about', 'sitemap' => false])
-        ->and(seoOf('history'))->toBe(['title' => '{title} since 1998', 'description' => '{field:qsSummary}', 'keywords' => ['history', 'workshop', 'kettle']])
+        ->and(seoOf('history'))->toBe(['title' => '{title} since 1998', 'description' => '{field:qsSummary}', 'keywords' => ['history', 'workshop', 'kettle'], 'socialTitle' => '{title} since 1998'])
         ->and(seoOf('launch'))->toBe(['socialImage' => (int)SeedProject::element('image')->id])
         ->and(noteOn($report, 'Spring launch – ' . Craft::$app->getSites()->getPrimarySite()->getName()))->toContain('Twig code');
 });
@@ -258,6 +308,29 @@ it('brings over further addresses for the sitemap', function() {
     OtherPluginData::seomatic();
     expect(outcomes(import('seomatic'), Seomatic::ADDRESSES))->toBe(['new' => 1])
         ->and(StoredSettings::get()->sitemapPages)->toContain(['site' => 'default', 'path' => 'shop-window']);
+});
+
+it('keeps social titles as SEOmatic makes them', function(array $vars, string $position, ?string $otherwise, ?string $expected) {
+    $texts = new SeomaticTexts($vars, [], static fn(): bool => false);
+    expect($texts->social($position, $otherwise)['socialTitle'] ?? null)->toBe($expected);
+})->with([
+    'the title for search, without the site’s name' => [['seoTitle' => 'Sale'], 'none', 'Sale {separator} {site.name}', 'Sale'],
+    'the same as there would be anyway' => [['seoTitle' => 'Sale'], 'after', 'Sale {separator} {site.name}', null],
+    'the title of each page' => [['seoTitle' => '{title}'], 'none', '{title}', null],
+    'the title of each page, with the site’s name' => [['seoTitle' => '{title}'], 'before', '{title}', '{site.name} {separator} {title}'],
+    'one of its own' => [['seoTitle' => 'Sale', 'ogTitle' => 'Big sale'], 'none', 'Sale', 'Big sale'],
+    'only one for X' => [['seoTitle' => 'Sale', 'ogTitle' => '{{ seomatic.meta.seoTitle }}', 'twitterTitle' => 'Big sale'], 'none', 'Sale', 'Big sale'],
+    'nothing' => [[], 'none', null, null],
+]);
+
+it('gives a page its own social title where its kind has another', function() {
+    OtherPluginData::seomatic();
+    foreach ((new Query())->from('{{%seomatic_metabundles}}')->where(['sourceHandle' => 'qsPages', 'sourceSiteId' => SeedProject::siteId('qsDe')])->all() as $row) {
+        Db::update('{{%seomatic_metabundles}}', ['metaGlobalVars' => Json::encode(['siteNamePosition' => 'after', 'ogSiteNamePosition' => 'after'] + Json::decode($row['metaGlobalVars']))], ['id' => $row['id']], [], false);
+    }
+    import('seomatic');
+    expect(seoDefaults('qsPages', 'qsDe')['socialTitle'])->toEndWith('{separator} {site.name}')
+        ->and(seoOf('about', 'qsDe'))->toBe(['title' => 'Wer wir sind {separator} {site.name}', 'socialTitle' => 'Wer wir sind {separator} {site.name}']);
 });
 
 it('changes nothing when SEOmatic is imported again', function() {
@@ -276,6 +349,8 @@ it('changes nothing when SEOmatic is imported again', function() {
     $again = import('seomatic');
     expect($again->hasChanges())->toBeFalse()
         ->and(outcomes($again, Seomatic::PAGES))->toBe(['same' => 5])
+        // SEOmatic's own robots.txt, which nobody has changed.
+        ->and(outcomes($again, Seomatic::FILES))->toHaveKey('same')
         ->and($state())->toBe($after);
 
     // What somebody has changed since stays, unless they say otherwise.
@@ -286,7 +361,7 @@ it('changes nothing when SEOmatic is imported again', function() {
     Plugin::getInstance()->getDefaults()->save('site', null, null, ['separator' => '·'] + Plugin::getInstance()->getDefaults()->get('site'));
     $kept = import('seomatic');
     expect(outcomes($kept, Seomatic::PAGES))->toBe(['kept' => 1, 'same' => 4])
-        ->and(noteOn($kept, mainSite()->getName()))->toContain('stays')
+        ->and(noteOn($kept, mainSite()->getName()))->toContain('stays')->toEndWith(': Separator')
         ->and(seoOf('about')['title'])->toBe('Mine')
         ->and(Plugin::getInstance()->getDefaults()->get('site')['separator'])->toBe('·')
         ->and(outcomes(import('seomatic', isReplacing: true), Seomatic::PAGES))->toBe(['replaced' => 1, 'same' => 4])

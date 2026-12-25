@@ -5,14 +5,15 @@
 An audit opens every page of a site as a visitor would, a few at a time, and lists what's broken or missing, the most important
 first. It also checks links to other websites, robots.txt, the sitemap and your redirects.
 
-Start one with **SEO → Audit → Check now**. The live site also runs one every week by itself, or as often as you choose in the
-settings. An audit runs in the queue, so you can leave the page.
+Start one with **SEO → Audit → Check now**. One also runs every week by itself, or as often as you choose in the settings, if the
+[scheduled work](install.md#scheduled-work) runs. An audit runs in the queue, so you can leave the page. **Check now** on the overview is smaller: it
+opens the home page, the sitemap and robots.txt.
 
 **Important:** pages that show an error, links and redirects to pages that don't exist, pages that something else hides from
 search, tags that are missing or there twice, and structured data that lacks what Google requires.
 
-**Worth fixing:** missing descriptions, titles that several pages share, images without alternative text, pages with little
-text or no main heading, pages nothing links to, and links that take a detour through a redirect.
+**Worth fixing:** missing descriptions, titles that several pages share, images without alternative text, pages with fewer than
+100 words or no main heading (the home page and pages that list others may have less), pages nothing links to, and links that take a detour through a redirect.
 
 - Each finding has a link to where you can fix it. When it's fixed, it goes with the next audit, or as soon as you save the page
   where Quick SEO can tell.

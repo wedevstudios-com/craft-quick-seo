@@ -128,7 +128,7 @@ final class Seomatic extends Importer
             }
             $outcomes = $this->compare($values, $current);
             $this->report->count(self::IDENTITY, Report::of($outcomes) ?? Report::SAME);
-            $this->notes(self::IDENTITY, $source->problems, $site->getName());
+            $this->notes(self::IDENTITY, array_fill_keys($source->problems, ''), $site->getName());
             $this->noteKept(self::IDENTITY, $outcomes, $site->getName());
             $changes = self::changes($values, $outcomes);
             if ($changes === [] || $this->isDryRun) {
@@ -195,7 +195,7 @@ final class Seomatic extends Importer
      * @param Bundle $bundle
      * @param Place $place
      * @param array<string, mixed> $everywhere
-     * @return array{values: array<string, mixed>, problems: string[]}
+     * @return array{values: array<string, mixed>, problems: array<string, string>}
      */
     private function placeDefaults(array $bundle, array $place, Site $site, array $everywhere): array
     {
@@ -211,13 +211,13 @@ final class Seomatic extends Importer
             'sitemap' => ($sitemap['sitemapUrls'] ?? true) ? null : false,
             'news' => ($sitemap['newsSitemap'] ?? false) ? true : null,
             'schemaType' => $texts->schemaType(),
-        ] + $texts->social($this->position($site->id, $vars, 'ogSiteNamePosition')) + $texts->robots();
+        ] + $texts->social($this->position($site->id, $vars, 'ogSiteNamePosition'), '{title}') + $texts->robots();
         if (is_int($image)) {
             $this->placeImage($image, $place, $site, $texts);
         }
         $values = array_filter($values, static fn(mixed $value, string $name): bool => $value !== null && $value !== ($everywhere[$name] ?? DefaultValues::BUILT_IN[$name] ?? null), ARRAY_FILTER_USE_BOTH);
 
-        return ['values' => DefaultValues::sanitize($values), 'problems' => array_values(array_unique($texts->problems))];
+        return ['values' => DefaultValues::sanitize($values), 'problems' => $texts->problems];
     }
 
     /**
@@ -230,7 +230,7 @@ final class Seomatic extends Importer
         $section = $place['sectionId'] !== null ? Craft::$app->getEntries()->getSectionById($place['sectionId']) : null;
         $entry = $section !== null && Compat::isSingle($section) ? Entry::find()->sectionId($section->id)->siteId($site->id)->status(null)->one() : null;
         if ($entry === null || SeoField::of($entry) === null) {
-            $texts->problems[] = Craft::t('quick-seo', 'All its pages share one social image. Choose an image field for them, or use the one of the site’s identity.');
+            $texts->addProblem(Craft::t('quick-seo', 'All its pages share one social image. Choose an image field for them, or use the one of the site’s identity.'));
 
             return;
         }
@@ -242,7 +242,7 @@ final class Seomatic extends Importer
     /**
      * Saves what one place has in each site. What's the same in all of them is saved once, for all.
      *
-     * @param array<int, array{place: Place|null, values: array<string, mixed>, problems: string[]}> $bySite
+     * @param array<int, array{place: Place|null, values: array<string, mixed>, problems: array<string, string>}> $bySite
      */
     private function saveDefaults(array $bySite): void
     {
@@ -289,6 +289,10 @@ final class Seomatic extends Importer
         $defaults = Plugin::getInstance()->getDefaults();
         foreach ($this->everywhere() as [$site, $bundle]) {
             foreach ($this->site($bundle)->files() as $name => $text) {
+                if ($text === '') {
+                    $this->report->count(self::FILES, Report::SAME);
+                    continue;
+                }
                 $label = ['robotsTxt' => 'robots.txt', 'adsTxt' => 'ads.txt', 'securityTxt' => 'security.txt'][$name] . " – {$site->getName()}";
                 $problem = $text === null
                     ? Craft::t('quick-seo', 'The file is made by Twig code. Copy the lines you need by hand.')
@@ -409,9 +413,21 @@ final class Seomatic extends Importer
             unset($settings['siteType'], $settings['siteSubType'], $settings['siteSpecificType']);
         }
         $siteId = (int)$element->siteId;
-        $kind = $this->bundleOf($element)['vars'] ?? [];
-        $texts = $this->texts($vars, $settings, $this->handlesOf($element));
+        $bundle = $this->bundleOf($element);
+        $kind = $bundle['vars'] ?? [];
+        $handles = $this->handlesOf($element);
+        $texts = $this->texts($vars, $settings, $handles);
         $title = $texts->text('seoTitle');
+        $title = $title !== null ? SeomaticTexts::withSiteName($title, $this->position($siteId, $vars, 'siteNamePosition', $kind)) : null;
+        $social = $texts->social($this->position($siteId, $vars, 'ogSiteNamePosition', $kind), $title);
+        $ofKind = $this->texts($kind, $bundle['settings'] ?? [], $handles);
+        if ($ofKind->ownSocialTitle() !== null && $texts->ownSocialTitle() === null && !isset($vars['ogTitle'])) {
+            // The title for social media that all pages of its kind have.
+            unset($social['socialTitle']);
+        } elseif ($title !== null && !isset($social['socialTitle']) && isset($ofKind->social($this->position($siteId, $kind, 'ogSiteNamePosition'), '{title}')['socialTitle'])) {
+            // It would get the one of its kind instead of its own.
+            $social['socialTitle'] = $title;
+        }
         $image = $texts->image();
         if (is_string($image)) {
             $image = $this->imageIn($element, substr($image, 6));
@@ -419,22 +435,22 @@ final class Seomatic extends Importer
         $canonical = is_scalar($vars['canonicalUrl'] ?? null) ? trim((string)$vars['canonicalUrl']) : '';
         if (TwigTexts::hasCode($canonical)) {
             if (!preg_match('/^\{+\s*((entry|category|product)\.)?url\s*\}+$/', $canonical)) {
-                $texts->problems[] = Craft::t('quick-seo', 'The canonical URL is made by Twig code. Enter it again on the page.');
+                $texts->addProblem(Craft::t('quick-seo', 'The canonical URL is made by Twig code. Enter it again on the page.'), $canonical);
             }
             $canonical = '';
         }
         $values = [
-            'title' => $title !== null ? SeomaticTexts::withSiteName($title, $this->position($siteId, $vars, 'siteNamePosition', $kind)) : null,
+            'title' => $title,
             'description' => $texts->text('seoDescription'),
             'keywords' => is_string($vars['seoKeywords'] ?? null) && !TwigTexts::hasCode($vars['seoKeywords']) ? $vars['seoKeywords'] : null,
             'socialImage' => $image,
             'canonical' => $canonical !== '' && $canonical !== $element->getUrl() ? $canonical : null,
             'sitemap' => in_array($sitemap['sitemapUrls'] ?? null, [false, 0, '0'], true) ? false : null,
             'schemaType' => $texts->schemaType(),
-        ] + $texts->social($this->position($siteId, $vars, 'ogSiteNamePosition', $kind)) + $texts->robots();
+        ] + $social + $texts->robots();
         $values = SeoValue::from($values)->toArray();
         $problems = Plugin::getInstance()->getPages()->problems(SeoValue::from($values));
-        $this->notes(self::PAGES, [...array_unique($texts->problems), ...array_values($problems)], $this->labelOf($element));
+        $this->notes(self::PAGES, $texts->problems + array_fill_keys(array_values($problems), ''), $this->labelOf($element));
         $values = array_diff_key($values, $problems);
         if ($values === []) {
             return $texts->problems !== [] || $problems !== [] ? Report::LEFT : null;
@@ -624,12 +640,12 @@ final class Seomatic extends Importer
     }
 
     /**
-     * @param string[] $messages
+     * @param array<string, string> $messages With the code they're about
      */
     private function notes(string $part, array $messages, string $subject): void
     {
-        foreach (array_unique($messages) as $message) {
-            $this->report->note($part, $message, $subject);
+        foreach ($messages as $message => $code) {
+            $this->report->note($part, $message, $subject, $code);
         }
     }
 

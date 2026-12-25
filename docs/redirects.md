@@ -19,8 +19,8 @@ Redirects** you can have visitors led to the page above it instead, or nothing d
 | Everything that starts with it | `/shop/*` → `/store/*` | A folder. The star at the end of the new address stands for the rest. Without it, everything leads to one page. |
 | A pattern | `^/blog/(\d+)/(.+)$` → `/news/$2` | A regular expression for the address after the domain, with `$1` to `$9` for its groups |
 
-Upper and lower case count as the same, and so do addresses with and without a slash at the end. A pattern is only compared
-with the query string if it has `\?` in it.
+Upper and lower case count as the same, and so do addresses with and without a slash at the end: `^/blog/$` and `^/blog$` are both
+for `/blog` and `/blog/`. A pattern is only compared with the query string if it has `\?` in it.
 
 What can't work is refused, with the reason: a pattern that isn't valid or takes too long, or redirects that go round in
 circles. When redirects lead to other redirects, visitors still get to the last address in one step.
@@ -41,7 +41,8 @@ A redirect for exactly one address comes before folders and patterns, and one fo
 ## Missing addresses
 
 **Redirects → Not found** lists what visitors asked for in vain: how often, when, and which website links there. If a page has
-a similar address it's suggested, and one click makes the redirect. Addresses that only scanners ask for, such as
+a similar address it's suggested, and **Redirect** fills in the form for you. An address that gets a page goes from the list.
+Addresses that only scanners ask for, such as
 `/wp-login.php`, are left out.
 
 Quick SEO keeps the address, a count and the host of the website that links to it. No IP addresses, browsers or query strings.

@@ -1031,7 +1031,45 @@ quick-seo-audit { display: block; }
 .qs-running {
   margin-block-end: 18px;
 
-  & progress { inline-size: 100%; accent-color: var(--qs-link); }
+  /* Craft 5's reset takes the browser's own bar away, so this one is drawn here. */
+  & progress {
+    --qs-bar-animation: none;
+    --qs-bar-time: 1.5s;
+    display: block;
+    container-type: inline-size;
+    overflow: clip;
+    appearance: none;
+    inline-size: 100%;
+    block-size: 8px;
+    border: 0 solid;
+    border-radius: 4px;
+    background: var(--qs-line);
+  }
+  & progress:indeterminate { --qs-bar-animation: qs-bar var(--qs-bar-time) infinite linear; }
+  & progress:indeterminate:dir(rtl) { --qs-bar-animation: qs-bar var(--qs-bar-time) infinite linear reverse; }
+}
+.qs-running progress::-webkit-progress-bar { background: none; }
+.qs-running progress::-webkit-progress-value {
+  border-radius: 4px;
+  background: var(--qs-link);
+  transition: inline-size .3s;
+  animation: var(--qs-bar-animation);
+}
+.qs-running progress::-moz-progress-bar {
+  border-radius: 4px;
+  background: var(--qs-link);
+  animation: var(--qs-bar-animation);
+}
+@keyframes qs-bar {
+  from, to { inline-size: 30%; margin-right: auto; }
+  from { translate: -100%; }
+  to { translate: 100cqi; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qs-running progress { --qs-bar-time: 10s; }
+}
+@media (forced-colors: active) {
+  .qs-running progress { --qs-line: Canvas; --qs-link: Highlight; outline: 1px solid CanvasText; forced-color-adjust: none; }
 }
 .qs-findings {
   display: grid;

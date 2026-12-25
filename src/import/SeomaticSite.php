@@ -102,7 +102,8 @@ final class SeomaticSite
                 continue;
             }
             $text = $handle === 'robots' ? $this->robots($file['templateString']) : self::file($file['templateString']);
-            if ($text !== '') {
+            // SEOmatic's own robots.txt says the same as the one here.
+            if ($text !== '' || $handle === 'robots') {
                 $found[$name] = $text;
             }
         }
