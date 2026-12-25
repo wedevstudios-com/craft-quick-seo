@@ -52,6 +52,7 @@ Nothing, until you switch one of these on. Links to other websites are the one e
 | Google PageSpeed Insights | Addresses of a few public pages, through the connection service | When Search Console is connected |
 | The connection service of WeDevStudios | See below | When Search Console is connected |
 | Your AI provider | The name and text of the page, your notes on style | When somebody asks for a text |
+| Assistants on Craft's MCP server | What they ask for and their user may see, [figures from Search Console](ai.md#tools-for-ai-assistants) too | When somebody signed in with one |
 | Your webhook | The site's name and address, what's wrong, a few examples | When there's an alert |
 
 ### The connection service
